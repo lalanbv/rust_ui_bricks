@@ -18,6 +18,8 @@
 
 **本機開發預覽**已在 Apple 晶片的 macOS 驗證。五種框架各有獨立診斷入口，正式使用者只需一個鏽磚應用。各框架皆以相同的原生元件繪製和輸入判定進行配對驗收。跨系統、讀屏、真實輸入法及長時間穩定性仍需另驗。
 
+[核心跨目標執行紀錄與重跑方式](research/native-architecture/核心執行.md)涵蓋 Apple 晶片原生執行、Intel 指令轉譯與 WebAssembly（32 位元可攜式執行環境）。故障隔離與程序中止分開驗證。
+
 ## 從設計到驗收
 
 [第九版元件設計](hosts/元件設計與驗收.md)說明如何拆分正式值、輸入草稿與繪製，並以[89 項情境](hosts/元件契約.tsv)定義逐項驗收。執行 `python3 -B hosts/portable_map.py` 後開啟 `target/portable-kit/元件接入地圖.html`，可依五種框架篩選、查看實際入口並複製相依設定。地圖分列原生功能、示範流程與平台驗收狀態。詳見[離線地圖與 125 組相依片段的回歸方法](research/portable-design/README.md)。
