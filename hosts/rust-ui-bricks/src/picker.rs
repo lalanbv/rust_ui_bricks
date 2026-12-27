@@ -66,6 +66,57 @@ fn title(item: &ComboboxOption<'_>) -> String {
     }
 }
 impl View<'_> {
+    /// <summary>繪製受控搜尋單選。回傳帶來源版次的輸入和組字狀態，應用決定核准、拒絕或延後。</summary>
+    pub fn combobox_editor(
+        &mut self,
+        label_text: &str,
+        placeholder: &str,
+        model: &bricks_components::ControlledCombobox<'_, String>,
+    ) -> (
+        egui::Response,
+        Option<bricks_components::Proposal<bricks_components::ComboboxAction<String>>>,
+        bool,
+    ) {
+        self.combobox_editor_contrast(label_text, placeholder, model, false)
+    }
+    /// <summary>在應用啟用高對比或強制色時，同時加深候選面板的邊界與高亮。</summary>
+    pub fn combobox_editor_contrast(
+        &mut self,
+        label_text: &str,
+        placeholder: &str,
+        model: &bricks_components::ControlledCombobox<'_, String>,
+        strong: bool,
+    ) -> (
+        egui::Response,
+        Option<bricks_components::Proposal<bricks_components::ComboboxAction<String>>>,
+        bool,
+    ) {
+        let t = self.t;
+        let local = &mut *self.theme;
+        let summary = model.summary().as_ref().map(title);
+        let label = summary.as_deref().unwrap_or(placeholder);
+        bricks_egui::combobox_with_palette(
+            self.ui,
+            bricks_egui::ComboboxPalette {
+                colors: &t.semantic(),
+                radius: t.cards.control_radius(13),
+                strong,
+            },
+            label_text,
+            label,
+            model.field(),
+            model.rows(),
+            |ui, id, title, hint, text| {
+                // 和主搜尋同用已發布的色盤、密度及焦點線，避免自訂材質在展開篩選時退回框架預設。
+                let mut field = View {
+                    ui,
+                    theme: local,
+                    t,
+                };
+                field.labeled_input(id, title, hint, text, false)
+            },
+        )
+    }
     /// <summary>非搜尋單選，點擊或使用上下鍵開啟，僅回傳正式確認的選項鍵。</summary>
     pub fn select(
         &mut self,

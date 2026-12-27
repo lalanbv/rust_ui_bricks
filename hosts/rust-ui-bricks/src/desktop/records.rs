@@ -5,7 +5,7 @@ use crate::{
     skin::{Palette as Colors, sized},
 };
 use bricks_tokens::{BricksError, ThemeMode};
-use bricks_workbench::{ChoiceIntent, Group};
+use bricks_workbench::{ChoiceIntent, Group, RecordStationEvent};
 use egui::{Response, vec2};
 
 /// <summary>保留搜尋、選取、欄位順序和當前頁的印件紀錄瀏覽器。只有確認匯出才會寫入資料。</summary>
@@ -140,6 +140,9 @@ pub(super) struct Page<'a> {
 }
 #[derive(Default)]
 pub(super) struct Events {
+    pub station: Option<RecordStationEvent>,
+    pub station_focus: bool,
+    pub station_composing: bool,
     pub command: Option<Action>,
     pub commands: bool,
     pub back: bool,
@@ -347,14 +350,17 @@ fn group(app: &mut Page<'_>, body: &mut View<'_>, group: &Group, out: &mut Event
         };
         card.ui.spacing_mut().item_spacing = vec2(8., 4.);
         card.section(icon, &group.title);
-        let ui = &mut *card.ui;
         if group.filters() {
             view.filter_details(
-                ui,
+                card.ui,
                 app.data.records.scope_counts(),
                 app.data.filter_panel().expanded,
             );
+            if app.data.filter_panel().expanded {
+                station_filter(card, app.data, out);
+            }
         }
+        let ui = &mut *card.ui;
         if group.header_count() > 0 {
             table(ui, app, group, t, out);
         } else if app.data.records.view_mode == RecordViewMode::CardGrid
@@ -368,6 +374,51 @@ fn group(app: &mut Page<'_>, body: &mut View<'_>, group: &Group, out: &mut Event
             controls(ui, app, group, t, out);
         }
     });
+}
+
+/// <summary>按需元件庫的搜尋框直接借用目前的明暗主題，寬窄窗共用換行與按鈕。</summary>
+fn station_filter(card: &mut View<'_>, data: &Workbench, out: &mut Events) {
+    let station = data.record_station();
+    let state = station.field();
+    let appearance = data.theme().appearance;
+    let (response, input, composing) = card.combobox_editor_contrast(
+        "站點快選",
+        "搜尋站名或地區",
+        station,
+        appearance.high_contrast || appearance.forced_colors,
+    );
+    let ui = &mut *card.ui;
+    let t = card.t;
+    out.station_focus = response.has_focus() || response.lost_focus();
+    out.station_composing = composing;
+    out.station = input.map(RecordStationEvent::Edit);
+    let apply = data.station_apply();
+    let editing = state.spec("", "").unresolved;
+    ui.horizontal_wrapped(|ui| {
+        let apply_button = egui::Button::new("套用站點").min_size(vec2(94., 32.));
+        if ui
+            .add_enabled(!composing && apply.is_some(), apply_button)
+            .clicked()
+        {
+            out.station = apply;
+        }
+        if ui
+            .add_enabled(
+                !composing && (editing || station.summary().is_some()),
+                egui::Button::new("清空草稿").min_size(vec2(94., 32.)),
+            )
+            .clicked()
+        {
+            out.station = Some(RecordStationEvent::Clear(state.stamp()));
+        }
+        let hint = if editing {
+            "請選擇站點或取消搜尋"
+        } else {
+            "套用後取代地區條件"
+        };
+        ui.colored_label(if editing { t.marked } else { t.dim }, hint);
+    });
+    ui.add_space(4.);
 }
 
 /// <summary>表格使用獨立的標題與列識別，保留原生水平捲動、排序和輔助技術語義。</summary>

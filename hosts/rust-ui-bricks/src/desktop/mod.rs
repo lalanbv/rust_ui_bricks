@@ -136,6 +136,9 @@ impl App {
         let trigger;
         let field_response;
         let mut station_response = None;
+        let mut record_station = None;
+        let mut station_editing = false;
+        let mut station_preedit = false;
         let changed;
         // 同一視窗內的兩個頁面均有第一個編輯欄，分開命名可防止游標、復原和組字資料跨頁。
         let key = if self.embedded && self.data.screen == Screen::Records {
@@ -203,6 +206,9 @@ impl App {
             pending_choice = result.choice;
             focus_radio = result.focus;
             row_event = result.row;
+            station_editing = result.station_focus;
+            station_preedit = result.station_composing;
+            record_station = result.station;
             field_response = result.field;
             changed = field_response.as_ref().is_some_and(egui::Response::changed);
             open |= result.commands;
@@ -225,7 +231,7 @@ impl App {
             }
         } else if let Some(field) = &field_response {
             let owner = self.composition.check_focus(ctx);
-            let composing = owner.is_some();
+            let composing = owner.is_some() || station_preedit;
             let station_focused = station_response
                 .as_ref()
                 .is_some_and(|r| r.has_focus() || r.lost_focus());
@@ -242,14 +248,23 @@ impl App {
                 self.data.search_station(&self.station_buffer);
                 ctx.request_repaint();
             }
-            self.data.settings.form.set_composing(owner.map(|id| {
-                if id == station_id {
-                    bricks_components::apps::FIELD_STATION
-                } else {
-                    bricks_components::apps::FIELD_WORKSPACE_NAME
-                }
-            }));
-            if !ime && !composing && station_focused && !self.station_buffer.is_empty() {
+            // 站點草稿與主搜尋使用不同編輯器。正式輸入先交付，預編輯鎖只影響尚未確認的文字。
+            if let Some(event) = record_station {
+                self.data.settings.form.set_composing(None);
+                let _result = self.data.record_station_event(event);
+                ctx.request_repaint();
+            }
+            self.data.settings.form.set_composing(
+                owner.or(station_preedit.then_some(station_id)).map(|id| {
+                    if id == station_id {
+                        bricks_components::apps::FIELD_STATION
+                    } else {
+                        bricks_components::apps::FIELD_WORKSPACE_NAME
+                    }
+                }),
+            );
+            if !ime && !composing && station_focused && self.data.settings.combobox.is_unresolved()
+            {
                 if ctx.input(|i| i.key_pressed(Key::ArrowDown)) {
                     self.data.move_station(true);
                 } else if ctx.input(|i| i.key_pressed(Key::ArrowUp)) {
@@ -267,6 +282,7 @@ impl App {
                 {
                     command = Some(Action::Save);
                 } else if self.data.screen == Screen::Records
+                    && !station_editing
                     && (field.has_focus() || field.lost_focus())
                     && ctx.input(|i| i.key_pressed(Key::Escape))
                 {
@@ -274,6 +290,7 @@ impl App {
                     self.data.edit("");
                     field.request_focus();
                 } else if self.data.screen == Screen::Records
+                    && !station_editing
                     && !field.has_focus()
                     && ctx.input(|i| i.modifiers.is_none() && i.key_pressed(Key::Slash))
                 {

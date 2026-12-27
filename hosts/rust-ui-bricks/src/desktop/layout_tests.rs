@@ -93,6 +93,7 @@ fn horizontal_fit_for_both_apps() -> Result<(), Box<dyn Error>> {
                             | Role::RadioButton
                             | Role::Switch
                             | Role::SpinButton
+                            | Role::EditableComboBox
                             | Role::TextInput
                     ) {
                         continue;
@@ -436,5 +437,140 @@ fn settings_search_and_sticky_actions() -> Result<(), Box<dyn Error>> {
         app.data.settings.draft.station_id
     );
     assert!(!app.data.settings.is_dirty());
+    Ok(())
+}
+
+/// <summary>CMB-24。以實際組合框節點送入點擊、組字、兩次向下和確認，再由套用按鈕觸發條件查詢。</summary>
+#[test]
+fn station_editor_in_the_records_panel() -> Result<(), Box<dyn Error>> {
+    use egui::{Event, ImeEvent};
+    for (width, scale) in [(360., 1.25), (840., 2.)] {
+        let ctx = Context::default();
+        ctx.enable_accesskit();
+        fonts(&ctx);
+        let dir = tempfile::tempdir()?;
+        let mut app = App::new(Workbench::at(Screen::Records, dir.path().into())?, false)?;
+        app.data.dispatch(Action::Panel(true));
+        app.data.edit("241");
+        app.buffer = "241".into();
+        let before = app.data.records.current_page_keys();
+        let frame = |app: &mut App, events| draw_frame(&ctx, app, width, 1200., scale, events);
+        let press = |app: &mut App, pos| {
+            for pressed in [true, false] {
+                frame(
+                    app,
+                    vec![
+                        Event::PointerMoved(pos),
+                        Event::PointerButton {
+                            pos,
+                            button: egui::PointerButton::Primary,
+                            pressed,
+                            modifiers: Modifiers::NONE,
+                        },
+                    ],
+                );
+            }
+        };
+        let key = |app: &mut App, key| {
+            for pressed in [true, false] {
+                frame(
+                    app,
+                    vec![Event::Key {
+                        key,
+                        physical_key: Some(key),
+                        pressed,
+                        repeat: false,
+                        modifiers: Modifiers::NONE,
+                    }],
+                );
+            }
+        };
+        let output = rendered(&ctx, &mut app, width, 1200., scale);
+        let rect = output
+            .platform_output
+            .accesskit_update
+            .as_ref()
+            .ok_or("缺少節點")?
+            .nodes
+            .iter()
+            .find(|(_, n)| n.role() == Role::EditableComboBox && n.label() == Some("站點快選"))
+            .and_then(|(_, n)| n.bounds())
+            .ok_or("缺少站點欄位")?;
+        // 驗證兩個實際編輯區的文字起點、可用寬度和高度，避免預設外觀再度擠成窄條。
+        let main = output
+            .platform_output
+            .accesskit_update
+            .as_ref()
+            .ok_or("缺少搜尋節點")?
+            .nodes
+            .iter()
+            .find(|(_, n)| n.label() == Some("輸入關鍵字搜尋印件"))
+            .and_then(|(_, n)| n.bounds())
+            .ok_or("缺少主搜尋欄位")?;
+        assert!(
+            (rect.x0 - main.x0).abs() <= 1.
+                && (rect.x1 - main.x1).abs() <= 1.
+                && (rect.height() - main.height()).abs() <= 1.,
+            "站點 {rect:?}，主搜尋 {main:?}"
+        );
+        press(
+            &mut app,
+            egui::pos2(
+                (rect.x0 + rect.x1) as f32 / 2.,
+                (rect.y0 + rect.y1) as f32 / 2.,
+            ),
+        );
+        frame(
+            &mut app,
+            vec![
+                Event::Ime(ImeEvent::Enabled),
+                Event::Ime(ImeEvent::Preedit("bei".into())),
+            ],
+        );
+        assert!(app.data.settings.form.is_composing());
+        assert_eq!(app.data.record_station().field().query(), "");
+        assert_eq!(app.data.records.current_page_keys(), before);
+        frame(
+            &mut app,
+            vec![
+                Event::Ime(ImeEvent::Commit("北".into())),
+                Event::Ime(ImeEvent::Disabled),
+            ],
+        );
+        assert!(!app.data.settings.form.is_composing());
+        assert_eq!(app.data.record_station().field().query(), "北");
+        key(&mut app, Key::ArrowDown);
+        assert_eq!(app.data.record_station().field().active_key(), Some(7));
+        key(&mut app, Key::ArrowDown);
+        assert_eq!(app.data.record_station().field().active_key(), Some(8));
+        let drawn = rendered(&ctx, &mut app, width, 1200., scale);
+        let selected: Vec<_> = drawn
+            .platform_output
+            .accesskit_update
+            .as_ref()
+            .ok_or("缺少候選")?
+            .nodes
+            .iter()
+            .filter(|(_, n)| n.role() == Role::ListBoxOption && n.is_selected() == Some(true))
+            .map(|(_, n)| n.label())
+            .collect();
+        assert_eq!(selected, [Some("北站  港區")]);
+        key(&mut app, Key::Enter);
+        assert_eq!(app.data.record_station().value().map(|id| id.key), Some(8));
+        assert_eq!(app.data.records.current_page_keys(), before);
+        let drawn = rendered(&ctx, &mut app, width, 1200., scale);
+        press(
+            &mut app,
+            find_button(&drawn, "套用站點")
+                .ok_or("缺少套用按鈕")?
+                .center(),
+        );
+        assert_eq!(
+            app.data.records.current_page_keys(),
+            [2418, 2415, 2411, 0, 0, 0]
+        );
+        assert_eq!(app.data.text(), "241");
+        assert_eq!(dir.path().read_dir()?.count(), 0);
+    }
     Ok(())
 }
