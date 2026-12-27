@@ -43,6 +43,8 @@ manipulation_contract 通過 17 另行隔離 0
 mixed_pressure 通過 2 另行隔離 0
 number_stepper 通過 2 另行隔離 0
 otp_delivery 通過 5 另行隔離 0
+生命週期 overlay_session authority_cannot_be_swapped_mid_handoff back_is_a_single_interceptable_input debug_never_serializes_overlay_contents detached_menu_bubbling_and_manual_open detached_surfaces_follow_source_and_keep_independent_recipes dragging_in_either_direction_consumes_backdrop_capture empty_tip_keyboard_and_zero fallback_respects_kind_and_modal_permission initial_focus_and_restore_are_conditional internal_scroll_viewport_and_threshold_use_distinct_paths invalid_open_never_owns_a_lock logical_menu_navigation_has_explicit_leave parent_detach_retires_the_entire_lineage relayout_cancels_only_geometric_interception scoped_lock_restores_original_only_at_last_handoff scroll_never_bypasses_pending_interception tauri_reload_fences_position_interception_and_delivery thousand_reopens_balance_every_subscription top_tooltip_consumes_one_escape_only unversioned_reply_never_settles_another_request
+overlay_session 通過 20 另行隔離 0
 portable 通過 3 另行隔離 0
 presentation 通過 5 另行隔離 0
 record_detail 通過 2 另行隔離 0
@@ -78,95 +80,95 @@ window_cleanup 通過 12 另行隔離 4
 zero_gc_proof 通過 1 另行隔離 0
 [CONTROL] nested_rejected=true host_total=[1, 0, 1, 48, 0, 0, 48]
 [CONTROL] alloc,realloc,dealloc,allocated_bytes,old_bytes,new_bytes,freed_bytes positive=[1, 1, 1, 64, 64, 128, 128] empty=[0, 0, 0, 0, 0, 0, 0]
-[LIST SCALE] filter_sort rows=32 samples=200 counts=0/0/0/0/0/0/0 p50=2167ns p99=2417ns max=2500ns over_60hz=0
-[LIST SCALE] filter_sort rows=512 samples=200 counts=0/0/0/0/0/0/0 p50=74250ns p99=125959ns max=132166ns over_60hz=0
-[LIST SCALE] filter_sort rows=4096 samples=200 counts=0/0/0/0/0/0/0 p50=814542ns p99=1533166ns max=3025583ns over_60hz=0
-[LIST SCALE] focus_window rows=100000 samples=200 counts=0/0/0/0/0/0/0 p50=208ns p99=583ns max=14708ns over_60hz=0
-[0GC PROOF] portable_preset                    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=8459ns
-[0GC PROOF] portable_button                    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=250ns
-[0GC PROOF] portable_switch                    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=375ns
-[0GC PROOF] portable_badge                     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=84ns max=250ns
-[0GC PROOF] controlled_commit                  iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=84ns max=15416ns
-[0GC PROOF] checkbox_mixed                     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=54917ns
-[0GC PROOF] radio_select                       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=84ns max=13625ns
-[0GC PROOF] select_bind                        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=24833ns
-[0GC PROOF] slider_last_tick                   iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=31541ns
-[0GC PROOF] text_commit_check                  iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=84ns max=5750ns
-[0GC PROOF] textarea_commit_check              iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=375ns
-[0GC PROOF] password_blur                      iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=45791ns
-[0GC PROOF] combobox_reply                     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=583ns p95=791ns p99=917ns max=31250ns
-[0GC PROOF] snapshot_32x256_handoff            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=1834ns p95=2250ns p99=7583ns max=2859292ns
-[0GC PROOF] snapshot_32x256_stale              iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=1292ns p95=1542ns p99=3709ns max=32750ns
-[0GC PROOF] snapshot_reused_request            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=292ns p95=333ns p99=375ns max=30875ns
-[0GC PROOF] text_cross_window_rejection        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=84ns max=18458ns
-[0GC PROOF] mixed_turn_full                    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=13625ns p95=20625ns p99=38333ns max=2068667ns
-[0GC PROOF] rejected_turn                      iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=84ns p95=125ns p99=166ns max=16708ns
-[0GC PROOF] currency_convert_and_swap          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=166ns p99=208ns max=2875ns
-[0GC PROOF] number_stepper_change              iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=20084ns
-[0GC PROOF] style_query                        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=16417ns
-[0GC PROOF] button_and_intent_cycle            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=125ns p99=125ns max=8125ns
-[0GC PROOF] form_and_combobox                  iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=167ns p95=333ns p99=625ns max=12584ns
-[0GC PROOF] anchored_measure_correct_ack       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=292ns p95=375ns p99=583ns max=23208ns
-[0GC PROOF] overlay_manipulation_motion        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=167ns p95=208ns p99=250ns max=19250ns
-[0GC PROOF] list_selection_and_virtual_range   iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=1167ns p95=1292ns p99=2500ns max=693667ns
-[0GC PROOF] tree_nav_and_cascade               iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=84ns max=26000ns
-[0GC PROOF] calendar_grid_and_nav              iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=625ns p95=709ns p99=917ns max=25167ns
-[0GC PROOF] segment_delivery                   iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=166ns p95=167ns p99=250ns max=23875ns
-[0GC PROOF] stepper_hold                       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=208ns p95=250ns p99=334ns max=375167ns
-[0GC PROOF] range_drag                         iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=167ns p95=208ns p99=250ns max=15083ns
-[0GC PROOF] half_star                          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=167ns p99=167ns max=16041ns
-[0GC PROOF] calendar_delivery                  iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=1583ns p95=1916ns p99=3084ns max=26083ns
-[0GC PROOF] tabs_menu_toast_cycle              iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=15791ns
-[0GC PROOF] mobile_gestures_cycle              iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=84ns max=7542ns
-[0GC PROOF] variable_virtual_fenwick_cols      iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=125ns p99=208ns max=14833ns
-[0GC PROOF] host_adapter_projections           iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=125ns p99=167ns max=11417ns
-[0GC PROOF] custom_color_and_stylized_query    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=500ns p95=583ns p99=667ns max=20625ns
-[0GC PROOF] zone_and_block_layout_cycle        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=125ns p99=167ns max=6250ns
-[0GC PROOF] v6_sonner_stack_and_promise        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=21541ns
-[0GC PROOF] v6_cmdk_fuzzy_filter_rank          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=208ns p95=250ns p99=292ns max=21875ns
-[0GC PROOF] v6_dnd_kit_sortable_cycle          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=166ns p95=167ns p99=250ns max=172042ns
-[0GC PROOF] v6_tanstack_table_cycle            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=583ns p95=667ns p99=750ns max=24125ns
-[0GC PROOF] v6_input_otp_cycle                 iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=10375ns
-[0GC PROOF] otp_delivery                       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=84ns p95=125ns p99=167ns max=11666ns
-[0GC PROOF] v6_number_flow_roll_format         iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=167ns p99=208ns max=875ns
-[0GC PROOF] v6_embla_carousel_cycle            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=19375ns
-[0GC PROOF] v6_react_dropzone_cycle            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=84ns max=1459ns
-[0GC PROOF] v6_floating_ui_middleware          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=84ns p95=125ns p99=167ns max=14250ns
-[0GC PROOF] v6_bento_seatmap_cycle             iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=15750ns
-[0GC PROOF] v7_segmented_stepper_pagination    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=9125ns
-[0GC PROOF] v7_rate_time_range_slider          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=9417ns
-[0GC PROOF] v7_transfer_and_tag_input          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=125ns max=459ns
-[0GC PROOF] v7_multi_surface_style_queries     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=25125ns
-[0GC PROOF] v7_registry_lookup_and_filter      iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=167ns p99=208ns max=18875ns
-[0GC PROOF] v7_universal_host_projection       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=250ns p95=291ns p99=333ns max=35791ns
-[0GC PROOF] v7_component_host_plan_eval        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=27375ns
-[0GC PROOF] v8_focus_manager_trap_and_tab      iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=8542ns
-[0GC PROOF] v8_shortcut_router_dispatch        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=8541ns
-[0GC PROOF] v8_responsive_layout_and_gutter    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=84ns max=9583ns
-[0GC PROOF] v8_undo_redo_ring_coalesce         iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=125ns max=12625ns
-[0GC PROOF] v8_a11y_node_projection            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=8583ns
-[0GC PROOF] v8_focused_queries_and_color_lut   iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=14667ns
-[0GC PROOF] v8_tauri_universal_projection      iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=125ns p99=167ns max=19625ns
-[0GC PROOF] records_filter_sort_ticket         iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=750ns p95=875ns p99=1041ns max=41750ns
-[0GC PROOF] action_activate_complete           iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=84ns max=28375ns
-[0GC PROOF] intent_enqueue_dispatch            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=7375ns
-[0GC PROOF] text_local_255_256                 iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=833ns p95=1083ns p99=1250ns max=87709ns
-[0GC PROOF] text_backfill_256                  iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=375ns p95=459ns p99=917ns max=54959ns
-[0GC PROOF] text_257_reject_recover            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=167ns p95=209ns p99=250ns max=11791ns
-[0GC PROOF] text_stale_reply                   iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=84ns max=17250ns
-[0GC PROOF] text_unchanged                     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=20750ns
-[0GC PROOF] choice_state                       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=84ns max=40959ns
-[0GC PROOF] tooltip_position_and_dismiss       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=167ns p99=167ns max=292ns
-[0GC PROOF] tooltip_host_receipt               iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=250ns p95=333ns p99=375ns max=46250ns
-[0GC PROOF] record_detail_and_range            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=1000ns p95=1584ns p99=1916ns max=104167ns
-[0GC PROOF] record_summary                     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=125ns p99=167ns max=23666ns
-[0GC PROOF] record_table_sort                  iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=458ns p95=583ns p99=625ns max=51417ns
-[0GC PROOF] record_table_layout                iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=125ns p99=166ns max=33459ns
-[0GC PROOF] window_reuse_ledger                iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=2250ns
-[0GC PROOF] record_filters_scope               iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=917ns p95=1000ns p99=1125ns max=66000ns
-[0GC PROOF] dialog_handoff_and_forced_exit     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=167ns p95=208ns p99=250ns max=31083ns
+[LIST SCALE] filter_sort rows=32 samples=200 counts=0/0/0/0/0/0/0 p50=1875ns p99=7375ns max=18750ns over_60hz=0
+[LIST SCALE] filter_sort rows=512 samples=200 counts=0/0/0/0/0/0/0 p50=65625ns p99=102000ns max=136042ns over_60hz=0
+[LIST SCALE] filter_sort rows=4096 samples=200 counts=0/0/0/0/0/0/0 p50=783541ns p99=1039750ns max=1080000ns over_60hz=0
+[LIST SCALE] focus_window rows=100000 samples=200 counts=0/0/0/0/0/0/0 p50=208ns p99=292ns max=1208ns over_60hz=0
+[0GC PROOF] portable_preset                    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=22209ns
+[0GC PROOF] portable_button                    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=9750ns
+[0GC PROOF] portable_switch                    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=84ns max=167ns
+[0GC PROOF] portable_badge                     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=84ns max=13708ns
+[0GC PROOF] controlled_commit                  iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=125ns max=14666ns
+[0GC PROOF] checkbox_mixed                     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=84ns max=6292ns
+[0GC PROOF] radio_select                       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=84ns max=583ns
+[0GC PROOF] select_bind                        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=18459ns
+[0GC PROOF] slider_last_tick                   iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=84ns max=10250ns
+[0GC PROOF] text_commit_check                  iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=125ns max=10042ns
+[0GC PROOF] textarea_commit_check              iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=7375ns
+[0GC PROOF] password_blur                      iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=84ns max=11000ns
+[0GC PROOF] combobox_reply                     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=542ns p95=667ns p99=833ns max=17459ns
+[0GC PROOF] snapshot_32x256_handoff            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=1792ns p95=2292ns p99=11458ns max=33625ns
+[0GC PROOF] snapshot_32x256_stale              iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=1291ns p95=1500ns p99=2292ns max=24375ns
+[0GC PROOF] snapshot_reused_request            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=291ns p95=375ns p99=417ns max=19792ns
+[0GC PROOF] text_cross_window_rejection        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=84ns max=14916ns
+[0GC PROOF] mixed_turn_full                    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=14708ns p95=21708ns p99=36250ns max=87541ns
+[0GC PROOF] rejected_turn                      iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=84ns p95=125ns p99=166ns max=30709ns
+[0GC PROOF] currency_convert_and_swap          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=167ns p99=208ns max=16875ns
+[0GC PROOF] number_stepper_change              iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=250ns p99=333ns max=18875ns
+[0GC PROOF] style_query                        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=9375ns
+[0GC PROOF] button_and_intent_cycle            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=209ns
+[0GC PROOF] form_and_combobox                  iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=125ns p99=208ns max=14292ns
+[0GC PROOF] anchored_measure_correct_ack       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=292ns p95=583ns p99=750ns max=16083ns
+[0GC PROOF] overlay_manipulation_motion        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=166ns p95=208ns p99=250ns max=18375ns
+[0GC PROOF] list_selection_and_virtual_range   iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=1167ns p95=2291ns p99=3292ns max=33084ns
+[0GC PROOF] tree_nav_and_cascade               iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=11375ns
+[0GC PROOF] calendar_grid_and_nav              iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=625ns p95=875ns p99=1125ns max=20416ns
+[0GC PROOF] segment_delivery                   iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=167ns p99=250ns max=38625ns
+[0GC PROOF] stepper_hold                       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=167ns p95=209ns p99=250ns max=42875ns
+[0GC PROOF] range_drag                         iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=167ns p95=208ns p99=250ns max=19667ns
+[0GC PROOF] half_star                          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=167ns p99=208ns max=76167ns
+[0GC PROOF] calendar_delivery                  iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=1583ns p95=1958ns p99=7500ns max=81791ns
+[0GC PROOF] tabs_menu_toast_cycle              iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=17417ns
+[0GC PROOF] mobile_gestures_cycle              iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=84ns max=875ns
+[0GC PROOF] variable_virtual_fenwick_cols      iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=166ns p99=208ns max=38042ns
+[0GC PROOF] host_adapter_projections           iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=15583ns
+[0GC PROOF] custom_color_and_stylized_query    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=459ns p95=625ns p99=792ns max=67959ns
+[0GC PROOF] zone_and_block_layout_cycle        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=84ns p95=125ns p99=167ns max=34000ns
+[0GC PROOF] v6_sonner_stack_and_promise        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=84ns max=27958ns
+[0GC PROOF] v6_cmdk_fuzzy_filter_rank          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=208ns p95=250ns p99=334ns max=15542ns
+[0GC PROOF] v6_dnd_kit_sortable_cycle          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=167ns p99=209ns max=11292ns
+[0GC PROOF] v6_tanstack_table_cycle            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=542ns p95=708ns p99=1125ns max=75250ns
+[0GC PROOF] v6_input_otp_cycle                 iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=46167ns
+[0GC PROOF] otp_delivery                       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=84ns p95=125ns p99=167ns max=59958ns
+[0GC PROOF] v6_number_flow_roll_format         iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=167ns p99=209ns max=17709ns
+[0GC PROOF] v6_embla_carousel_cycle            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=125ns p99=125ns max=54875ns
+[0GC PROOF] v6_react_dropzone_cycle            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=11917ns
+[0GC PROOF] v6_floating_ui_middleware          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=125ns p99=125ns max=102958ns
+[0GC PROOF] v6_bento_seatmap_cycle             iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=84ns max=12500ns
+[0GC PROOF] v7_segmented_stepper_pagination    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=66167ns
+[0GC PROOF] v7_rate_time_range_slider          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=125ns p99=167ns max=417ns
+[0GC PROOF] v7_transfer_and_tag_input          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=833ns
+[0GC PROOF] v7_multi_surface_style_queries     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=34834ns
+[0GC PROOF] v7_registry_lookup_and_filter      iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=166ns p95=167ns p99=209ns max=36125ns
+[0GC PROOF] v7_universal_host_projection       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=250ns p95=292ns p99=334ns max=42917ns
+[0GC PROOF] v7_component_host_plan_eval        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=333ns
+[0GC PROOF] v8_focus_manager_trap_and_tab      iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=125ns p99=166ns max=37834ns
+[0GC PROOF] v8_shortcut_router_dispatch        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=51042ns
+[0GC PROOF] v8_responsive_layout_and_gutter    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=84ns max=78041ns
+[0GC PROOF] v8_undo_redo_ring_coalesce         iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=84ns max=78000ns
+[0GC PROOF] v8_a11y_node_projection            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=166ns max=4500ns
+[0GC PROOF] v8_focused_queries_and_color_lut   iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=19958ns
+[0GC PROOF] v8_tauri_universal_projection      iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=125ns p99=167ns max=18875ns
+[0GC PROOF] records_filter_sort_ticket         iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=708ns p95=875ns p99=1125ns max=81209ns
+[0GC PROOF] action_activate_complete           iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=84ns max=36667ns
+[0GC PROOF] intent_enqueue_dispatch            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=84ns max=33834ns
+[0GC PROOF] text_local_255_256                 iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=875ns p95=1042ns p99=1584ns max=55792ns
+[0GC PROOF] text_backfill_256                  iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=375ns p95=459ns p99=500ns max=14667ns
+[0GC PROOF] text_257_reject_recover            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=167ns p95=250ns p99=292ns max=18458ns
+[0GC PROOF] text_stale_reply                   iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=84ns max=18167ns
+[0GC PROOF] text_unchanged                     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=84ns max=5542ns
+[0GC PROOF] choice_state                       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=84ns max=5292ns
+[0GC PROOF] tooltip_position_and_dismiss       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=208ns p99=500ns max=51542ns
+[0GC PROOF] tooltip_host_receipt               iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=250ns p95=333ns p99=375ns max=79333ns
+[0GC PROOF] record_detail_and_range            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=1000ns p95=1250ns p99=1458ns max=24875ns
+[0GC PROOF] record_summary                     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=84ns p95=125ns p99=167ns max=9875ns
+[0GC PROOF] record_table_sort                  iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=458ns p95=500ns p99=625ns max=26042ns
+[0GC PROOF] record_table_layout                iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=125ns p99=166ns max=17334ns
+[0GC PROOF] window_reuse_ledger                iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=11750ns
+[0GC PROOF] record_filters_scope               iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=875ns p95=1042ns p99=1209ns max=33833ns
+[0GC PROOF] dialog_handoff_and_forced_exit     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=208ns p95=292ns p99=500ns max=32875ns
 [DROP] connected=true iters=10000 allocs=0 reallocs=0 deallocs=0
 [DROP] connected=false iters=10000 allocs=0 reallocs=0 deallocs=50000
-[0GC PROOF] host_cleanup_reuse                 iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=125ns p99=167ns max=11917ns
-量測 84 項，最大第 99 百分位 38333 奈秒
-wasm32-wasip2 測試檔 52 一般通過 298 獨立預期中止 4
+[0GC PROOF] host_cleanup_reuse                 iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=84ns p95=125ns p99=167ns max=41125ns
+量測 84 項，最大第 99 百分位 36250 奈秒
+wasm32-wasip2 測試檔 53 一般通過 318 獨立預期中止 4
