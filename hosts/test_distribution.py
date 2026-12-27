@@ -18,6 +18,7 @@ import pairs
 import package
 import portable_kit
 import verify_integrated
+import verify_scenarios
 import verify_vectors
 from verify_distribution import delivery, delivery_manifest, executables
 from verify_preview import BASE, EVIDENCE, verify_core, verify_gallery
@@ -25,6 +26,40 @@ from verify_preview import BASE, EVIDENCE, verify_core, verify_gallery
 
 class IntegratedEvidenceTest(unittest.TestCase):
     """<summary>確定本輪驗收器會拒絕偽造的零配置或重複視窗結案。</summary>"""
+
+    def test_scenario_fingerprint_and_ownership(self):
+        """<summary>單一測試可支援多個不同情境，但不能改掛目標、複製結果或沿用換版前紀錄。</summary>"""
+        original = verify_scenarios.REPORT.read_text(encoding="utf-8")
+        cases = verify_scenarios.verify(original)
+        self.assertEqual(len(cases), 24)
+        self.assertEqual(sum("one_input_one_intent_and_one_terminal" in text for text in cases.values()), 3)
+        lines = original.splitlines()
+        self.assertEqual(len(lines[3:]), 38)
+        for change in (lines[:-1], lines[:-1] + [lines[3]], lines + [lines[3]],
+                       lines[:3] + [lines[3].replace("presentation ", "replay ")] + lines[4:]):
+            with self.assertRaisesRegex(ValueError, "核心案例測試"):
+                verify_scenarios.verify("\n".join(change))
+        with patch.object(verify_scenarios, "fingerprint", return_value="0" * 64), self.assertRaisesRegex(
+                ValueError, "來源"):
+            verify_scenarios.verify(original)
+
+    def test_scenario_output_and_frozen_baseline(self):
+        """<summary>總數相符時仍要拒收漏步、改寫已保存值、重複測試和不正確的結案。</summary>"""
+        case = verify_scenarios.FOUR_MODES
+        log = "\n".join(["running 1 test", f"test {case} ... ok", "", "successes:", "",
+                         f"---- {case} stdout ----", *verify_scenarios.trace_rows(), "", "successes:",
+                         f"    {case}", "",
+                         "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.01s"])
+        self.assertEqual(verify_scenarios.check_result("presentation", [case], log),
+                         [f"presentation test {case} ... ok"])
+        for old, new in (("MVC,5,丙,3,乙", "MVC,5,丙,3,丙"), ("MVU,7", "MVU,6"), ("0 failed", "1 failed"),
+                         ("... ok", "... ignored"), ("... ok", f"... ok\ntest {case} ... ok"),
+                         ("running 1 test", "running 2 tests"), ("----\nMVC,0", "----\nMVC,1"),
+                         ("1 passed", "2 passed"), ("MVVM,0", "MVVM,0\nMVVM,0")):
+            altered = log.replace(old, new, 1)
+            self.assertNotEqual(log, altered)
+            with self.subTest(fragment=old), self.assertRaises(ValueError):
+                verify_scenarios.check_result("presentation", [case], altered)
 
     def test_catalog_round_trip_rejects_stale_or_incomplete_proofs(self):
         """<summary>兩輪各十張、建置數與搬移案例須同時相符，不能只看集合或總數。</summary>"""
@@ -470,6 +505,7 @@ class DistributionTest(unittest.TestCase):
             delivery(assemble=False)
         self.incoming.write_bytes(self.delivered.read_bytes())
         for stale in ("過期錯誤資料", original.replace("ARCH-01", "ARCH-02", 1),
+                      original.replace("four_presentations_preserve_one_frozen_write", "obsolete_test", 1),
                       original.replace('"images":[]', '"images":["AA=="]', 1),
                       original.replace("const data=", "const obsolete=", 1)):
             self.assertNotEqual(original, stale)
