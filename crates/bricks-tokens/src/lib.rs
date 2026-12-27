@@ -10,6 +10,8 @@ pub mod custom;
 pub mod error;
 pub mod id;
 pub mod palette;
+mod sizing;
+pub use sizing::{ResizeTicket, SizeLimits, SizeValue};
 pub mod visual;
 
 pub use color::{Color, ContrastThreshold, auto_foreground};
