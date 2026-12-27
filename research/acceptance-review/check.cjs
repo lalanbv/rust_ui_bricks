@@ -1,10 +1,79 @@
 'use strict';
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
 const {chromium} = require('playwright-core');
 const dir = path.resolve(__dirname, '../../target');
 const review = pathToFileURL(path.join(dir, 'rust-ui-bricks/驗收盤點.html')).href;
+
+/// <summary>在離線頁讀出展廳像素。取卡片內側空白帶，避開會隨字型、翻譯和應用名稱改變的文字。</summary>
+async function galleryProfile(input) {
+    const image=new Image();
+    image.src='data:image/png;base64,'+(input===null ? data.screens[0].png : input);
+    await image.decode();
+    if (image.naturalWidth!==1180 || image.naturalHeight!==1910) {
+        throw new Error('展廳基準須為 1180 × 1910 像素');
+    }
+    const canvas=document.createElement('canvas');
+    canvas.width=1180;
+    canvas.height=1910;
+    const ctx=canvas.getContext('2d');
+    ctx.drawImage(image,0,0);
+    const pixels=ctx.getImageData(0,0,1180,1910).data;
+    /// <summary>回傳實際像素，透明背景也會影響比對。</summary>
+    function color(x,y) {
+        const index=4*(1180*y+x);
+        return Array.from(pixels.subarray(index,index+4)).join(',');
+    }
+    /// <summary>由各卡片內部雙向量測連續白色表面，包含起點與終點。</summary>
+    function span(x,y,horizontal=false) {
+        const white=t=>color(horizontal?t:x,horizontal?y:t)==='255,255,255,255';
+        let first=horizontal?x:y;
+        let last=first;
+        if (!white(first)) {throw new Error('卡片缺失或內容侵入留白 '+x+','+y);}
+        while (first>0 && white(first-1)) {first--;}
+        while (last<(horizontal?1179:1909) && white(last+1)) {last++;}
+        return [first,last];
+    }
+    return {
+        columns:[120,440,810,1080].map(x=>span(x,240,true)),
+        left:[305,585,736,920,1260].map(y=>span(33,y)),
+        middle:[247,360,675,1050].map(y=>span(317,y)),
+        right:[350,830].map(y=>span(744,y)),
+        footer:[1340,1600].map(y=>span(717,y)),
+        colors:[color(10,1080),color(30,475),color(1050,460),color(990,800)]
+    };
+}
+
+/// <summary>內建基準取自圖一。可另指定本機參考圖交叉核對，檔案不寫入交付物。</summary>
+async function checkGallery(page) {
+    const baseline={
+        columns:[[23,286],[309,713],[736,975],[996,1156]],
+        left:[[230,508],[531,685],[708,786],[809,1012],[1148,1589]],
+        middle:[[231,271],[295,546],[570,945],[969,1121]],
+        right:[[231,511],[535,909]], footer:[[1147,1460],[1481,1787]],
+        colors:['243,245,249,255','255,255,255,255','34,92,227,255','34,92,227,255']
+    };
+    const path=process.env.BRICKS_GALLERY_REFERENCE;
+    if (path) {
+        const reference=await page.evaluate(galleryProfile,fs.readFileSync(path).toString('base64'));
+        assert.deepEqual(reference,baseline,'參考圖與圖一的量測位置或配色不符');
+    }
+    const actual=await page.evaluate(galleryProfile,null);
+    assert.deepEqual(actual.colors,baseline.colors,'展廳底色、表面或品牌選取色不符');
+    let maximum=0;
+    // 允許圓角邊緣因光柵化相差一個像素，不將文字或標誌列入逐像素相等判定。
+    for (const group of ['columns','left','middle','right','footer']) {
+        const observed=actual[group].flat();
+        for (const [i,edge] of baseline[group].flat().entries()) {
+            const delta=Math.abs(observed[i]-edge);
+            assert.ok(delta<=1,group+' 邊界 '+i+' 偏移 '+delta+' 像素');
+            maximum=Math.max(maximum,delta);
+        }
+    }
+    console.log('展廳 34 處邊界最大偏移 '+maximum+' 像素，4 處配色相符'+(path?'，本機參考圖已核對':''));
+}
 
 /// <summary>逐頁檢查完整清單，避免換頁時重複或跳過資料。頁內結果由使用者可見的摘要讀取。</summary>
 async function countUnique(page, expected) {
@@ -37,6 +106,7 @@ async function inspect(browser, width, scheme) {
     assert.deepEqual(await page.locator('.facts b').allTextContents(), ['445 / 445','0','0','36']);
     assert.match(await page.textContent('#count'), /89 種元件.+445 筆/);
     if (width>1000) {
+        await checkGallery(page);
         await countUnique(page,445);
         const verified=await page.evaluate(async()=>{
             // PNG 解碼後按原生畫布相同的位元組順序計算 FNV-1a。高低 32 位分開以免失去精度。
@@ -45,11 +115,16 @@ async function inspect(browser, width, scheme) {
             canvas.height=620;
             const ctx=canvas.getContext('2d',{willReadFrequently:true});
             let count=0;
+            let minimum=Infinity;
+            const unique=new Set();
             for (const [key,frame] of Object.entries(data.frames)){
+                let before;
+                if (![0,4].includes(frame.images.length)) {throw new Error(key+' 畫布缺漏');}
                 for(const [i,png] of frame.images.entries()){
                     const image=new Image();
                     image.src='data:image/png;base64,'+png;
                     await image.decode();
+                    if (image.naturalWidth!==560 || image.naturalHeight!==620) {throw new Error(key+' 畫布尺寸不符');}
                     ctx.clearRect(0,0,560,620);
                     ctx.drawImage(image,0,0);
                     const rgba=ctx.getImageData(0,0,560,620).data;
@@ -61,13 +136,40 @@ async function inspect(browser, width, scheme) {
                     }
                     const digest=hi.toString(16).padStart(8,'0')+lo.toString(16).padStart(8,'0');
                     if(digest!==frame.hashes[i]){throw new Error(key+' 畫布 '+i+' 不符');}
+                    if(unique.has(digest)){throw new Error(key+' 重複使用其他畫面');}
+                    unique.add(digest);
+                    // 命令、對話框和抽屜展開時會壓暗底色，只有抽屜和底部面板可貼邊。
+                    const overlay=i%2===1 && ['bricks.command_palette','bricks.dialog','bricks.alert_dialog',
+                        'bricks.drawer','bricks.action_sheet'].includes(key);
+                    const edgeAllowed=overlay && ['bricks.drawer','bricks.action_sheet'].includes(key);
+                    const base=i<2 ? [243,245,249] : [13,17,23];
+                    if (!base.every((value,c)=>overlay ? rgba[c]<value : rgba[c]===value)) {
+                        throw new Error(key+' 明暗底色或遮罩不符');
+                    }
+                    let changed=0;
+                    for (let j=0;j<rgba.length;j+=4) {
+                        const p=j/4;
+                        if (rgba[j+3]!==255) {throw new Error(key+' 畫布未完成合成');}
+                        if (!edgeAllowed && (p<2240 || p>=560*616 || p%560<4 || p%560>=556)
+                                && (rgba[j]!==rgba[0] || rgba[j+1]!==rgba[1] || rgba[j+2]!==rgba[2])) {
+                            throw new Error(key+' 畫布邊緣被佔用');
+                        }
+                        if (i%2===1 && Math.max(Math.abs(rgba[j]-before[j]), Math.abs(rgba[j+1]-before[j+1]),
+                                Math.abs(rgba[j+2]-before[j+2]))>=32) {changed++;}
+                    }
+                    // 排除單點噪聲。兩種配色各自驗證，不允許把明暗切換當作輸入反饋。
+                    if (i%2===0) {before=rgba;}
+                    else {
+                        if (changed<16) {throw new Error(key+' 操作前後僅 '+changed+' 個明顯差異像素');}
+                        minimum=Math.min(changed,minimum);
+                    }
                     count++;
                 }
             }
-            return count;
+            return {count,minimum};
         });
-        assert.ok(verified===0||verified===356);
-        console.log('核對 '+verified+' 張元件畫布');
+        assert.ok(verified.count===0||verified.count===356);
+        console.log('核對 '+verified.count+' 張元件畫布'+(verified.count?'，每次操作最少 '+verified.minimum+' 個明顯差異像素':''));
     }
     await page.selectOption('#proof','待補證據');
     assert.equal(await page.textContent('#count'),'沒有符合的條目');
@@ -192,6 +294,16 @@ async function inspect(browser, width, scheme) {
         ['CMB-22', /bricks-egui\/tests\/input\.rs/], ['CMB-23', /combobox_selection\.rs/], ['CMB-24', /station_filter\.rs/]]){
         await page.fill('#query',id);
         await page.locator('summary').first().press('Enter');
+        assert.match(await page.textContent('details[open]'),source);
+        await checkWidth(page);
+    }
+    await page.click('#reset');
+    await page.selectOption('#category','資料列表');
+    assert.match(await page.textContent('#count'), /共 51 筆/);
+    for (const [id, source] of [['LIST-13', /list_contract\.rs#\d+/], ['LIST-33', /prompts\.rs#\d+/],
+            ['LIST-N', /list_contract\.rs#\d+/]]) {
+        await page.fill('#query',id);
+        await page.locator('summary').filter({hasText:id}).first().press('Enter');
         assert.match(await page.textContent('details[open]'),source);
         await checkWidth(page);
     }
