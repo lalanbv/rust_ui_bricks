@@ -1,0 +1,11 @@
+[package]
+name = "bricks-visual-contract-lab"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+
+[dependencies]
+
+# 與組合框實驗室一樣獨立建置，搬入其他 Cargo 工程也不繼承外層工作區。
+[workspace]
