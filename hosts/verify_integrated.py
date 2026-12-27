@@ -208,6 +208,7 @@ def comparison():
     check(data.splitlines().count("新專案已用單一相依完成受控排序及拒絕重複發布") == 1, "缺少受控排序範例執行紀錄")
     check(data.splitlines().count("新專案已用單一相依完成欄寬確認、面板回復與交錯標記") == 1, "缺少幾何操作範例執行紀錄")
     check("新專案已用單一相依完成表單凍結、交付和結案" in data, "缺少表單範例執行紀錄")
+    check(data.splitlines().count("新專案已用單一相依完成受控重設、空值檢查與一次性警告確認")==1, "缺少型別化表單範例執行紀錄")
     sequence = re.findall(r"^比對通過 (.+)$", data, re.M)
     check(len(sequence) == 2 * len(shots) and set(sequence[:len(shots)]) == shots
           and sequence[:len(shots)] == sequence[len(shots):], "封裝和起始工程畫面不完整或次序不符")
@@ -221,7 +222,14 @@ def comparison():
                           "圖鑑排版 118 份原生範例，360、700、1120 點"], "圖鑑複製或排版未驗證")
     groups = catalog_groups(catalog[2:])
     tests = groups.pop("rust-ui-bricks/catalog") + groups.pop("rust-ui-bricks/egui_bento")
-    check(len(groups) == 39 and sum(map(len, groups.values())) == 199, "程式庫或整合測試缺漏")
+    check(len(groups) == 39 and sum(map(len, groups.values())) == 203, "程式庫或整合測試缺漏")
+    for target, case in (
+        ("bricks-workbench/bricks_workbench","save::tests::measured_checks_and_writes_keep_new_edits"),
+        ("rust-ui-bricks/fields","related_messages_only_point_to_current_nodes"),
+        ("rust-ui-bricks/rust_ui_bricks","desktop::layout_tests::name_feedback_follows_the_live_field"),
+        ("rust-ui-bricks/rust_ui_bricks","desktop::layout_tests::composed_name_survives_shortcut_and_reopen"),
+    ):
+        check(case in groups.get(target,[]),"缺少表單測試 "+case)
     check("preview_is_decoration_and_only_keyboard_draws_focus" in groups.get("rust-ui-bricks/agenda", []),
           "行程卡缺少焦點框與指示線驗證")
     lifecycle_checks = {"layout::tests::clipped_grid_reflows_once_without_replaying_children",
@@ -277,7 +285,7 @@ def verify():
     verify_windows.verify(RUN / "windows.csv")
     verify_gtk_memory.verify()
     verify_pressure.verify()
-    print("鏽磚整合紀錄一致。桌面共 224 項，含 199 項程式庫及整合測試、11 項圖鑑、14 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 33 項生命週期案例（含新增 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
+    print("鏽磚整合紀錄一致。桌面共 228 項，含 203 項程式庫及整合測試、11 項圖鑑、14 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 33 項生命週期案例（含新增 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
 
 
 if __name__ == "__main__":
