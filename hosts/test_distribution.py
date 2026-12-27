@@ -153,6 +153,8 @@ class IntegratedEvidenceTest(unittest.TestCase):
         read = verify_integrated.read
         for report, marker, replacement, error in (
             ("catalog", "live_updates_follow_the_focused_item", "lost_announcement", "拖曳"),
+            ("catalog", "interrupted_split_never_writes_back", "unrelated_case", "拖曳"),
+            ("consumer", "新專案已用單一相依完成欄寬確認、面板回復與交錯標記", "未執行", "幾何操作"),
             ("consumer", "新專案已用單一相依完成受控排序及拒絕重複發布", "未執行", "受控排序"),
             ("catalog", "export_cannot_cross_identical_record_mounts", "frozen_export_is_single_use", "列表"),
             ("catalog", "header_cannot_cross_windows_or_republished_order", "frozen_export_is_single_use", "重複測試 frozen_export_is_single_use"),
@@ -171,6 +173,15 @@ class IntegratedEvidenceTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, error):
                     verify_integrated.comparison()
 
+    def test_capture_report_is_not_playback(self):
+        """<summary>拒絕以靜態重播充當前景驗收，或以同一份應用重複充當兩個來源。</summary>"""
+        report = verify_integrated.read("captures")
+        verify_integrated.captures(report)
+        with self.assertRaisesRegex(ValueError, "播放或暫停"):
+            verify_integrated.vectors(report)
+        with self.assertRaisesRegex(ValueError, "靜態圖拒收"):
+            verify_integrated.captures(report.replace("starter", "mac"))
+
     def test_vector_foreground_timeout(self):
         """<summary>前景播放未完成仍須報錯，且須保留原始訊息。其他錯誤不能歸因於桌面狀態。</summary>"""
         for message, expected in (("標誌未在前景完成播放", "舊預覽.*標誌未在前景完成播放"),
@@ -184,7 +195,7 @@ class IntegratedEvidenceTest(unittest.TestCase):
         """<summary>同名目標、同一目標內的重複成功與截斷的尾段都不可充當新通過。</summary>"""
         rows = verify_integrated.read("catalog").splitlines()[2:]
         groups = verify_integrated.catalog_groups(rows)
-        self.assertEqual(sum(map(len, groups.values())), 220)
+        self.assertEqual(sum(map(len, groups.values())), 223)
         index = rows.index("測試組 rust-ui-bricks/catalog")
         for bad in (rows[:index] + rows[index:] * 2, rows[:-1],
                     rows[:index+1] + [rows[index+2]] + rows[index+2:]):

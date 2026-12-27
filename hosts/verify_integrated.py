@@ -44,22 +44,36 @@ def allocations(data):
         check(timings == sorted(timings) and timings[2] <= 2_000_000, row)
     check({"snapshot_32x256_handoff", "snapshot_32x256_stale", "snapshot_reused_request",
            "text_cross_window_rejection", "rejected_turn", "list_selection_and_virtual_range",
-           "overlay_manipulation_motion", "v6_dnd_kit_sortable_cycle"}.issubset(seen), "跨視窗、快照或直接操作路徑未量測")
+           "overlay_manipulation_motion", "v6_dnd_kit_sortable_cycle", "v6_tanstack_table_cycle",
+           "v6_embla_carousel_cycle", "v6_react_dropzone_cycle", "v7_rate_time_range_slider"}.issubset(seen), "跨視窗、快照或直接操作路徑未量測")
     check(re.fullmatch(
         r"十萬幀時間軸及全圖層取樣 [\d.]+ms Stats \{ allocations: 0, deallocations: 0, "
         r"reallocations: 0, bytes_allocated: 0, bytes_deallocated: 0, bytes_reallocated: 0 \}", rows[-1]),
         "向量取樣次數或配置數異常")
 
 
-def vectors(text):
-    """<summary>逐項驗證執行時與內嵌圖，兩份交付物都必須實際播放、暫停並拒絕靜態圖。</summary>"""
-    rows = text.splitlines()
-    check(len(rows) == 29, "換圖、播放或暫停紀錄缺漏")
+def sampling(rows):
+    """<summary>獨立核對取樣、換圖和卸載，不從這些值推斷視窗是否曾取得焦點。</summary>"""
     stats = (r"[0-9]+(?:\.[0-9]+)?(?:µs|ms|s) Stats \{ allocations: 0, deallocations: 0, "
              r"reallocations: 0, bytes_allocated: 0, bytes_deallocated: 0, bytes_reallocated: 0 \}")
     check(re.fullmatch("匯入圖形十萬幀取樣 " + stats, rows[0]), "匯入圖片取樣異常")
     check(rows[1] == "匯入圖形連續替換 1000 次，逐次核對紋理識別與最後一次卸載", "歸還次數不符")
     check(re.fullmatch("十萬幀時間軸及全圖層取樣 " + stats, rows[2]), "內嵌圖片取樣異常")
+
+
+def captures(text):
+    """<summary>局部紀錄須含明確的證據邊界，與需要前景的播放紀錄分開驗證。</summary>"""
+    rows = text.splitlines()
+    check(len(rows) == 8 and rows[0] == "只核對取樣、靜態拒收與兩組畫面，未驗證前景播放", "非播放驗收紀錄不符")
+    sampling(rows[1:4])
+    check(rows[4:] == ["測試來源 mac", "靜態圖拒絕動畫驗收", "測試來源 starter", "靜態圖拒絕動畫驗收"], "兩份靜態圖拒收紀錄不完整")
+
+
+def vectors(text):
+    """<summary>逐項驗證執行時與內嵌圖，兩份交付物都必須實際播放、暫停並拒絕靜態圖。</summary>"""
+    rows = text.splitlines()
+    check(len(rows) == 29, "換圖、播放或暫停紀錄缺漏")
+    sampling(rows)
     position = 3
     for origin in ("mac", "starter"):
         check(rows[position] == f"測試來源 {origin}", "應用來源重複或缺漏")
@@ -192,6 +206,7 @@ def comparison():
     data = read("consumer")
     check(data.splitlines().count("新專案已用單一相依完成跨頁選取、凍結及確認") == 1, "缺少跨頁選取範例執行紀錄")
     check(data.splitlines().count("新專案已用單一相依完成受控排序及拒絕重複發布") == 1, "缺少受控排序範例執行紀錄")
+    check(data.splitlines().count("新專案已用單一相依完成欄寬確認、面板回復與交錯標記") == 1, "缺少幾何操作範例執行紀錄")
     check("新專案已用單一相依完成表單凍結、交付和結案" in data, "缺少表單範例執行紀錄")
     sequence = re.findall(r"^比對通過 (.+)$", data, re.M)
     check(len(sequence) == 2 * len(shots) and set(sequence[:len(shots)]) == shots
@@ -206,7 +221,7 @@ def comparison():
                           "圖鑑排版 118 份原生範例，360、700、1120 點"], "圖鑑複製或排版未驗證")
     groups = catalog_groups(catalog[2:])
     tests = groups.pop("rust-ui-bricks/catalog") + groups.pop("rust-ui-bricks/egui_bento")
-    check(len(groups) == 39 and sum(map(len, groups.values())) == 195, "程式庫或整合測試缺漏")
+    check(len(groups) == 39 and sum(map(len, groups.values())) == 198, "程式庫或整合測試缺漏")
     lifecycle_checks = {"layout::tests::clipped_grid_reflows_once_without_replaying_children",
                         "publish_or_recover_without_replaying_commands",
                         "no_recovery_id_stops_only_the_affected_window"}
@@ -221,6 +236,9 @@ def comparison():
         "tab_keeps_default_focus_navigation",
         "interrupted_board_drag_cannot_move_a_card",
         "live_updates_follow_the_focused_item",
+        "native_column_grip_obeys_scroll_and_cancellation",
+        "interrupted_split_never_writes_back",
+        "interrupted_carousel_stays_on_the_current_page",
     })
     checks = [name for cases in groups.values() for name in cases if name in lifecycle_checks]
     check(len(checks) == len(lifecycle_checks) and set(checks) == lifecycle_checks, "拖曳、列表或主題回復證據缺漏")
@@ -246,6 +264,7 @@ def verify():
     check([row for row in probes if row.startswith("[0GC PROOF] ")] == read("allocations").splitlines()[:-1],
           "配置與原始計數不是同一輪")
     vectors(read("import"))
+    captures(read("captures"))
     check(read("allocations").splitlines()[-1] == read("import").splitlines()[2],
           "內嵌動畫取樣不是同一輪")
     comparison()
@@ -256,7 +275,7 @@ def verify():
     verify_windows.verify(RUN / "windows.csv")
     verify_gtk_memory.verify()
     verify_pressure.verify()
-    print("鏽磚整合紀錄一致。桌面共 220 項，含 195 項程式庫及整合測試、11 項圖鑑、14 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 33 項生命週期案例（含新增 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
+    print("鏽磚整合紀錄一致。桌面共 223 項，含 198 項程式庫及整合測試、11 項圖鑑、14 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 33 項生命週期案例（含新增 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
 
 
 if __name__ == "__main__":

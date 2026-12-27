@@ -1,5 +1,6 @@
 """<summary>從封裝後的兩份交付物重新開窗。完成驗證前不更新基準、不修改使用者設定。</summary>"""
 from contextlib import redirect_stdout
+import argparse
 from pathlib import Path
 import re
 import subprocess
@@ -51,7 +52,7 @@ def compare(program, work):
             print(f"比對通過 {name}", file=sys.stderr)
 
 
-def verify(work):
+def verify(work, *, captures_only=False):
     """<summary>先鎖版重建，再產生原始碼裡沒有的不同週期、半徑和配色，防止預設圖誤判成功。</summary>"""
     with redirect_stdout(sys.stderr):
         kit.verify_pair(kit.OUTPUT)
@@ -76,19 +77,27 @@ def verify(work):
     lines = [row for row in result.splitlines() if row.startswith(("匯入圖形", "十萬幀"))]
     for origin, program in (("mac", app / "Contents/MacOS" / mac_preview.BINARY), ("starter", binary)):
         lines.append(f"測試來源 {origin}")
-        lines.append(replay(program, "--check-animation"))
-        for path in (fresh, LOGOS / "mark.svg", LOGOS / "mark-dark.svg"):
-            lines.append(f"測試檔案 {path.name}")
-            lines.append(replay(program, "--check-svg", path))
+        if not captures_only:
+            lines.append(replay(program, "--check-animation"))
+            for path in (fresh, LOGOS / "mark.svg", LOGOS / "mark-dark.svg"):
+                lines.append(f"測試檔案 {path.name}")
+                lines.append(replay(program, "--check-svg", path))
         lines.append(replay(program, "--check-svg", LOGOS / "mark-mono.svg", static=True))
         folder = work / origin
         folder.mkdir()
         compare(program, folder)
     report = "\n".join(lines)
-    verify_integrated.vectors(report)
+    if captures_only:
+        report = "只核對取樣、靜態拒收與兩組畫面，未驗證前景播放\n" + report
+        verify_integrated.captures(report)
+    else:
+        verify_integrated.vectors(report)
     print(report)
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--captures-only", action="store_true", help="產出獨立取樣紀錄，無法取代完整播放驗收")
+    args = parser.parse_args()
     with TemporaryDirectory(prefix="bricks-verify-") as tmp:
-        verify(Path(tmp).resolve())
+        verify(Path(tmp).resolve(), captures_only=args.captures_only)
