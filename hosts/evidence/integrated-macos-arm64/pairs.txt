@@ -1,16 +1,11 @@
 Egui light 通過 89 項
 Gtk4 light 通過 89 項
-2026-12-27 18:12:04.550 pair_iced[10161:29846122] error messaging the mach port for IMKCFRunLoopWakeUpReliable
 Iced light 通過 89 項
-2026-12-27 18:12:14.630 pair_gpui[10213:29846678] error messaging the mach port for IMKCFRunLoopWakeUpReliable
 Gpui light 通過 89 項
 Tauri light 通過 89 項
 Egui dark 通過 89 項
 Gtk4 dark 通過 89 項
-2026-12-27 18:12:53.420 pair_iced[10383:29848475] error messaging the mach port for IMKCFRunLoopWakeUpReliable
 Iced dark 通過 89 項
-2026-12-27 18:12:53.899 pair_gpui[10494:29849754] error messaging the mach port for IMKCFRunLoopWakeUpReliable
 Gpui dark 通過 89 項
-2026-12-27 18:13:00.697 pair_tauri[10543:29850156] error messaging the mach port for IMKCFRunLoopWakeUpReliable
 Tauri dark 通過 89 項
 通過 445 組，明暗合計 890 次。指紋取自交給宿主的共用 Rust 畫布。
