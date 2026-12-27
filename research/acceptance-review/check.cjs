@@ -335,7 +335,10 @@ async function inspect(browser, width, scheme) {
     await page.click('#reset');
     await page.selectOption('#category','資料列表');
     assert.match(await page.textContent('#count'), /共 51 筆/);
-    for (const [id, source] of [['LIST-13', /list_contract\.rs#\d+/], ['LIST-33', /prompts\.rs#\d+/],
+    for (const [id, source] of [
+            ...['03','10','11','14','15','16','17','18','20','26','29','30','32','35','36','E','I'].map(n=>['LIST-'+n,/list_policies[.]rs#\d+/]),
+            ['LIST-27', /compose[.]rs#\d+/], ['LIST-O', /rows[.]rs#\d+/], ['LIST-34', /zero_gc_proof[.]rs#\d+/],
+            ['LIST-13', /list_contract\.rs#\d+/], ['LIST-33', /prompts\.rs#\d+/],
             ['LIST-N', /list_contract\.rs#\d+/]]) {
         await page.fill('#query',id);
         await page.locator('summary').filter({hasText:id}).first().press('Enter');
