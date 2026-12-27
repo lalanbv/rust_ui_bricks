@@ -5,6 +5,12 @@
 use bricks_tokens::{ActionId, BricksError, FieldKey, MountId, RequestId};
 use core::sync::atomic::{AtomicU64, Ordering};
 
+mod values;
+use values::ValueLink;
+pub use values::{
+    ChangeReason, FieldDraft, FieldEffect, FieldOperation, ProposalKey, RuleReport, WarningStage,
+};
+
 // 各執行期可以從相同的掛載號開始。首個欄位登錄時取得跨執行期唯一的來源，熱路徑只比較整數。
 static NEXT_FORM: AtomicU64 = AtomicU64::new(1);
 
@@ -75,12 +81,25 @@ pub struct SubmissionReview<const MAX_FIELDS: usize> {
     key: SubmissionKey,
     snapshot: SubmissionSnapshot,
     fields: [Option<FieldMeta>; MAX_FIELDS],
+    dispatched: bool,
+}
+
+/// <summary>允許帶警告交付，或只接受針對同一份凍結内容的明確確認。錯誤永遠阻擋交付。</summary>
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WarningPolicy {
+    Allow,
+    RequireConfirmation,
 }
 
 impl<const N: usize> SubmissionReview<N> {
     /// <summary>將儲存、確認與回覆關聯到同一份候選，不以欄位內容或請求號猜測來源。</summary>
     pub const fn key(&self) -> SubmissionKey {
         self.key
+    }
+
+    /// <summary>已交付只表示業務方接手，尚未代表保存或提交成功。</summary>
+    pub const fn dispatched(&self) -> bool {
+        self.dispatched
     }
 }
 
@@ -89,7 +108,10 @@ impl<const N: usize> SubmissionReview<N> {
 pub struct FormEngine<const MAX_FIELDS: usize> {
     pub form_mount: MountId,
     fields: [Option<FieldMeta>; MAX_FIELDS],
-    pending_requests: [Option<RequestId>; MAX_FIELDS],
+    // 票保留簽發時的規則版次。單欄換規則只撤銷自己的票，整表提交仍核對最新總版次。
+    pending_requests: [Option<(RequestId, u64)>; MAX_FIELDS],
+    value_links: [ValueLink; MAX_FIELDS],
+    next_link: u64,
     len: usize,
     edit_revision: u64,
     rule_revision: u64,
@@ -97,7 +119,7 @@ pub struct FormEngine<const MAX_FIELDS: usize> {
     composing_field: Option<FieldKey>,
     active_submission: Option<SubmissionSnapshot>,
     submission: SubmissionKey,
-    composition_interrupted: bool,
+    review_interrupted: bool,
 }
 
 impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
@@ -107,13 +129,15 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
             form_mount,
             fields: [None; MAX_FIELDS],
             pending_requests: [None; MAX_FIELDS],
+            value_links: [ValueLink::EMPTY; MAX_FIELDS],
+            next_link: 0,
             len: 0,
             edit_revision: 1,
             rule_revision: 1,
             registration_revision: 1,
             composing_field: None,
             active_submission: None,
-            composition_interrupted: false,
+            review_interrupted: false,
             submission: SubmissionKey {
                 owner: 0,
                 serial: 0,
@@ -183,9 +207,11 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
         }
         for i in idx..self.len - 1 {
             self.fields[i] = self.fields[i + 1];
+            self.value_links[i] = self.value_links[i + 1];
         }
         self.len -= 1;
         self.fields[self.len] = None;
+        self.value_links[self.len] = ValueLink::EMPTY;
         self.registration_changed();
         true
     }
@@ -199,6 +225,7 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
             return Err(BricksError::invalid("form.invalid_mount"));
         }
         if let Some(f) = &mut self.fields[idx] {
+            self.value_links[idx] = ValueLink::EMPTY;
             f.mount = new_mount;
             f.validation_revision = f.validation_revision.saturating_add(1);
             f.validation = FieldValidationState::Unknown;
@@ -220,7 +247,7 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
         // 過期欄位的組字事件不能鎖死目前表單或取消另一個正組字的欄位。
         if field.is_none_or(|key| self.find_index(key).is_some()) {
             // 已凍結的候選一旦經過組字便過期。組字取消或正式值相同也不能復用舊確認。
-            self.composition_interrupted |= field.is_some() && self.active_submission.is_some();
+            self.review_interrupted |= field.is_some() && self.active_submission.is_some();
             self.composing_field = field;
         }
     }
@@ -243,7 +270,12 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
         let idx = self
             .find_index(key)
             .ok_or_else(|| BricksError::stale("form.field_not_found"))?;
-        self.edit_revision = self.edit_revision.saturating_add(1);
+        self.edit_revision = self
+            .edit_revision
+            .checked_add(1)
+            .ok_or_else(|| BricksError::quota("form.edit_exhausted"))?;
+        // 直接由應用寫入時，之前借出的值與提議不能再宣稱代表目前狀態。
+        self.value_links[idx] = ValueLink::EMPTY;
         self.pending_requests[idx] = None;
         if let Some(f) = &mut self.fields[idx] {
             f.edit_revision = self.edit_revision;
@@ -257,7 +289,60 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
     pub fn bump_rules(&mut self) -> u64 {
         self.rule_revision = self.rule_revision.saturating_add(1);
         self.invalidate_pending();
+        // 完成的本機規則也屬於舊版本。伺服器錯誤按值生效，借用的回饋由應用更新。
+        for field in self.fields[..self.len].iter_mut().flatten() {
+            if field.ownership != FieldOwnership::BorrowedSemantics
+                && !matches!(
+                    field.validation,
+                    FieldValidationState::Error { external: true, .. }
+                )
+            {
+                field.validation = FieldValidationState::Unknown;
+            }
+        }
         self.rule_revision
+    }
+
+    /// <summary>變更一欄規則。提供請求即排入該欄重驗，未提供則等下次明確驗證。先核對容量再改寫，其他欄位的票保持有效。</summary>
+    pub fn revise_field_rules(
+        &mut self,
+        key: FieldKey,
+        required: bool,
+        recheck: Option<RequestId>,
+    ) -> Result<Option<ValidationTicket>, BricksError> {
+        let idx = self
+            .find_index(key)
+            .ok_or_else(|| BricksError::stale("form.field_not_found"))?;
+        let f = self.fields[idx]
+            .as_mut()
+            .ok_or_else(|| BricksError::stale("form.field_not_found"))?;
+        if f.ownership == FieldOwnership::BorrowedSemantics
+            || recheck.is_some_and(|r| !r.is_valid())
+        {
+            return Err(BricksError::invalid("form.invalid_rule_update"));
+        }
+        let next = self
+            .rule_revision
+            .checked_add(1)
+            .ok_or_else(|| BricksError::quota("form.rules_exhausted"))?;
+        let external = matches!(
+            f.validation,
+            FieldValidationState::Error { external: true, .. }
+        );
+        if !external && recheck.is_some() && f.validation_revision == u64::MAX {
+            return Err(BricksError::quota("form.validation_exhausted"));
+        }
+        self.rule_revision = next;
+        f.required = required;
+        self.pending_requests[idx] = None;
+        if external {
+            // 規則更新不是伺服器撤銷。只有改值或明確清除才可解除阻擋。
+            return Ok(None);
+        }
+        f.validation = FieldValidationState::Unknown;
+        recheck
+            .map(|request| self.begin_field_validation(key, request))
+            .transpose()
     }
 
     /// <summary>註冊版次屬於整張表單，改變後其他欄位的舊票也無法再結案。</summary>
@@ -333,7 +418,7 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
             .ok_or_else(|| BricksError::quota("form.validation_exhausted"))?;
         f.validation_revision = rev;
         f.validation = FieldValidationState::Validating { ticket_rev: rev };
-        self.pending_requests[idx] = Some(request);
+        self.pending_requests[idx] = Some((request, self.rule_revision));
         Ok(ValidationTicket {
             owner: self.submission.owner,
             request,
@@ -355,7 +440,6 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
     ) -> bool {
         if ticket.owner != self.submission.owner
             || ticket.form_mount != self.form_mount
-            || ticket.rule_revision != self.rule_revision
             || ticket.registration_revision != self.registration_revision
         {
             return false;
@@ -367,7 +451,7 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
             return false;
         };
         if f.mount != ticket.field_mount
-            || self.pending_requests[idx] != Some(ticket.request)
+            || self.pending_requests[idx] != Some((ticket.request, ticket.rule_revision))
             || matches!(outcome, FieldValidationState::Validating { .. })
             || f.edit_revision != ticket.edit_revision
             || f.validation_revision != ticket.validation_revision
@@ -411,6 +495,7 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
         }
         let mut fields = [None; MAX_FIELDS];
         let mut requests = [None; MAX_FIELDS];
+        let mut links = [ValueLink::EMPTY; MAX_FIELDS];
         for (i, key) in keys.iter().enumerate() {
             if keys[..i].contains(key) {
                 return Err(BricksError::invalid("form.duplicate_order"));
@@ -420,9 +505,11 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
                 .ok_or_else(|| BricksError::stale("form.field_not_found"))?;
             fields[i] = self.fields[from];
             requests[i] = self.pending_requests[from];
+            links[i] = self.value_links[from];
         }
         self.fields = fields;
         self.pending_requests = requests;
+        self.value_links = links;
         Ok(())
     }
 
@@ -450,7 +537,29 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
             key: self.submission,
             snapshot,
             fields: self.fields,
+            dispatched: false,
         })
+    }
+
+    /// <summary>核對完整凍結資料並一次性交付。應用在成功回傳後才移交同一份值，不應在確認之前發出業務請求。</summary>
+    pub fn dispatch_review(
+        &self,
+        review: &mut SubmissionReview<MAX_FIELDS>,
+        policy: WarningPolicy,
+        confirmed: Option<SubmissionKey>,
+    ) -> Result<SubmissionSnapshot, BricksError> {
+        if review.dispatched {
+            return Err(BricksError::stale("form.already_dispatched"));
+        }
+        self.check_review(review)?;
+        if policy == WarningPolicy::RequireConfirmation
+            && self.warnings().next().is_some()
+            && confirmed != Some(review.key)
+        {
+            return Err(BricksError::invalid("form.confirm_warnings"));
+        }
+        review.dispatched = true;
+        Ok(review.snapshot)
     }
 
     /// <summary>交付前依鍵核對，不以陣列位置判斷資格。單純排序不會使值失效。</summary>
@@ -471,7 +580,7 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
         if self.edit_revision != s.edit_revision {
             return Err(BricksError::stale("form.edited"));
         }
-        if self.composition_interrupted
+        if self.review_interrupted
             || self.is_composing()
             || review
                 .fields
@@ -499,11 +608,25 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
         if self.active_submission.is_some() {
             return Err(BricksError::action_busy("form.submission_in_flight"));
         }
+        if self.value_links[..self.len].iter().any(|link| link.pending) {
+            return Err(BricksError::action_busy("form.value_pending"));
+        }
         if self.has_validating_fields() {
             return Err(BricksError::action_busy("form.validation_in_flight"));
         }
         if self.first_error_field().is_some() {
             return Err(BricksError::invalid("form.has_errors"));
+        }
+        // 登錄具體值的欄位必須完成本輪驗證。舊式只登錄中繼資料的應用仍可自行執行同步規則。
+        if self.fields[..self.len]
+            .iter()
+            .zip(&self.value_links)
+            .any(|(field, link)| {
+                link.is_bound()
+                    && field.is_some_and(|f| f.validation == FieldValidationState::Unknown)
+            })
+        {
+            return Err(BricksError::invalid("form.not_validated"));
         }
         if self.len == 0 {
             return Err(BricksError::invalid("form.empty"));
@@ -523,7 +646,7 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
             registration_revision: self.registration_revision,
             field_count: self.len,
         };
-        self.composition_interrupted = false;
+        self.review_interrupted = false;
         self.active_submission = Some(snap);
         Ok(snap)
     }
