@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import sys
 
+import verify_gtk_memory
 import verify_latency
 import verify_windows
 
@@ -167,6 +168,7 @@ def verify():
         verify_latency.verify(RUN)
     check(report.getvalue() == read("latency"), "延遲報告與實測原始檔不符")
     verify_windows.verify(RUN / "windows.csv")
+    verify_gtk_memory.verify()
     print("鏽磚本輪驗收紀錄一致，含 205 項桌面測試、13 個視窗、23 項生命週期重播、83 條核心路徑、動態取樣、換圖 1,000 次及 10 張反向比對")
 
 
