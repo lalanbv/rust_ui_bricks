@@ -312,6 +312,36 @@ fn main() -> AppResult {
 }
 ```
 
+## 受控排序與延後發布
+
+行程卡預設就地提交。需要服務端核准時，可在自訂把手使用同一個 `SortableEngine`（排序引擎）。指標用 `pointer_arm`（按下）和 `pointer_move`（移動）建立預覽，鍵盤用下列兩個方法。兩者放開時都用 `propose_drop`（提出移動）取回票，預覽會先還原。票上的三個值依序是來源鍵、參照鍵、是否插入其後。
+
+```rust
+use rust_ui_bricks::behavior::SortableEngine;
+use rust_ui_bricks::tokens::BricksError;
+
+/// <summary>模擬後端確認。等待期間可以繪製原順序，重複答覆不會再移一次。</summary>
+fn main() -> Result<(), BricksError> {
+    let mut order = SortableEngine::<3>::default();
+    order.set_items(&[97, 42, 89])?;
+    order.keyboard_pickup(97)?;
+    order.keyboard_step(2);
+    assert_eq!(order.preview_slice(), [42, 89, 97]);
+    if let Some(ticket) = order.propose_drop()? {
+        assert_eq!(ticket.placement(), (97, 89, true));
+        assert_eq!(order.preview_slice(), [97, 42, 89]);
+        assert!(order.resolve_drop(&ticket, true)?);
+        assert!(order.resolve_drop(&ticket, true).is_err());
+    }
+    assert_eq!(order.committed_slice(), [42, 89, 97]);
+    Ok(())
+}
+```
+
+否決時傳入 `false`，卸載時呼叫 `cancel()`。重新發布 `set_items`（替換清單）即使鍵相同也會讓舊票失效。這些操作只管理本機畫面，外部寫入與撤回由應用負責。
+
+對自訂指標來源，每個視窗持有一份 `ManipulationEngine`（直接操作引擎）。同一觸控鏈共用序號，下一次按下換更大的序號。以 `begin_drag` 預備，`drag_sample` 回報啟動時才安裝捕捉或視窗監聽。按返回的主軸量測候選，再用 `retarget` 更新，移出時傳入 `None`。正常放開前用最後座標再命中一次。若移動事件才發現已放開，直接交付按鍵狀態，保留最後有效命中。失焦與卸載時取消，同步移除宿主監聽。業務資料保留在應用，核心只借助槽號識別。
+
 ## 跨頁選取與延後確認
 
 資料列以集合、鍵和列世代辨識。這個例子在同一份資料內先勾選第二頁，再回第一頁全選。第三筆停用，確認時只交付兩筆可操作的資料。呼叫端保留審查物件到對話框關閉，再依回覆交付或直接捨棄。
