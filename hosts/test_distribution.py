@@ -102,6 +102,14 @@ class IntegratedEvidenceTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_integrated.allocations(verify_integrated.read("allocations").replace("snapshot_32x256_handoff", "unknown"))
 
+    def test_form_lifecycle_names(self):
+        """<summary>即使總數一致，重複成功案例也不能替代缺漏的表單情境。</summary>"""
+        data = verify_integrated.read("lifecycle")
+        name = "latest_check_wins_in_every_order"
+        self.assertEqual(data.count(name), 1)
+        with self.assertRaisesRegex(ValueError, "生命週期案例"):
+            verify_integrated.lifecycle(data.replace(name, "business_ownership_changes_only_at_delivery"))
+
     def test_vector_foreground_timeout(self):
         """<summary>前景播放未完成仍須報錯，且須保留原始訊息。其他錯誤不能歸因於桌面狀態。</summary>"""
         for message, expected in (("標誌未在前景完成播放", "舊預覽.*標誌未在前景完成播放"),

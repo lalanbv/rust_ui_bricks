@@ -91,7 +91,12 @@ def lifecycle(text):
         "warning_review_keeps_navigation_separate", "failed_freeze_never_consumes_a_slot_or_discloses_text",
         "full_snapshot_pool_preserves_values_and_reclaims_each_lease", "production_capacity_edges_and_shutdown",
         "save::tests::close_abandons_undelivered_write", "save::tests::independent_writer_settles_once_and_exits_before_cleanup",
-        "save::tests::pending_validation_never_autosaves")}
+        "save::tests::pending_validation_never_autosaves",
+        "authoritative_replacement_retires_both_replies", "business_ownership_changes_only_at_delivery",
+        "close_is_independent_of_exhausted_form_budgets", "committed_text_survives_overflow_without_persisting_a_prefix",
+        "errors_follow_live_navigation_and_related_edits", "latest_check_wins_in_every_order",
+        "only_navigation_preserves_an_undelivered_save", "remount_and_reorder_preserve_field_identity",
+        "reset_and_clear_separate_feedback_from_worker_cleanup", "warnings_follow_the_consumer_policy_and_review")}
     check(len(cases) == len(expected) and set(cases) == expected, "生命週期案例缺漏或重複")
     evidence = [line for line in rows if not line.startswith("test ")]
     expected_order = [f"儲存順序 取消先到={cancel} 寫入衝突={conflict} 可發布={1-cancel} 峰值=1 剩餘工作=0 剩餘位置=0"
@@ -108,7 +113,8 @@ def replay_lifecycle():
     import subprocess
     results = []
     for args in (("-p", "bricks-testkit", "--test", "fixed_text", "--test", "snapshot_pool", "--test", "submission"),
-                 ("--manifest-path", "hosts/Cargo.toml", "-p", "bricks-workbench", "--lib", "save::tests")):
+                 ("--manifest-path", "hosts/Cargo.toml", "-p", "bricks-workbench", "--lib", "save::tests"),
+                 ("--manifest-path", "hosts/Cargo.toml", "-p", "bricks-workbench", "--test", "form_lifecycle")):
         log = subprocess.check_output(["cargo", "test", "--offline", "--locked", *args,
                                        "--", "--test-threads=1", "--show-output"], cwd=ROOT.parent, text=True)
         results.extend(row for row in log.splitlines() if row.startswith(("test ", "快照 ", "容量 ", "儲存順序 "))
@@ -197,7 +203,7 @@ def verify():
     verify_windows.verify(RUN / "windows.csv")
     verify_gtk_memory.verify()
     verify_pressure.verify()
-    print("鏽磚整合紀錄一致。201 項程式庫及整合測試、11 項圖鑑、14 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對先前 205 項桌面測試、13 個視窗、23 項生命週期")
+    print("鏽磚整合紀錄一致。201 項程式庫及整合測試、11 項圖鑑、14 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 33 項生命週期案例（含新增 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
 
 
 if __name__ == "__main__":

@@ -27,3 +27,13 @@ test save::tests::pending_validation_never_autosaves ... ok
 儲存順序 取消先到=0 寫入衝突=1 可發布=1 峰值=1 剩餘工作=0 剩餘位置=0
 儲存順序 取消先到=1 寫入衝突=0 可發布=0 峰值=1 剩餘工作=0 剩餘位置=0
 儲存順序 取消先到=1 寫入衝突=1 可發布=0 峰值=1 剩餘工作=0 剩餘位置=0
+test authoritative_replacement_retires_both_replies ... ok
+test business_ownership_changes_only_at_delivery ... ok
+test close_is_independent_of_exhausted_form_budgets ... ok
+test committed_text_survives_overflow_without_persisting_a_prefix ... ok
+test errors_follow_live_navigation_and_related_edits ... ok
+test latest_check_wins_in_every_order ... ok
+test only_navigation_preserves_an_undelivered_save ... ok
+test remount_and_reorder_preserve_field_identity ... ok
+test reset_and_clear_separate_feedback_from_worker_cleanup ... ok
+test warnings_follow_the_consumer_policy_and_review ... ok
