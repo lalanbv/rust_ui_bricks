@@ -312,6 +312,37 @@ fn main() -> AppResult {
 }
 ```
 
+## 跨頁選取與延後確認
+
+資料列以集合、鍵和列世代辨識。這個例子在同一份資料內先勾選第二頁，再回第一頁全選。第三筆停用，確認時只交付兩筆可操作的資料。呼叫端保留審查物件到對話框關閉，再依回覆交付或直接捨棄。
+
+```rust
+use rust_ui_bricks::list::{ListStore, ScopeCommand, SelectionScope};
+use rust_ui_bricks::tokens::{ActionId, BricksError, CollectionId};
+
+/// <summary>僅依賴鏽磚。操作票只核對交付目標，寫檔與外部交易由應用執行。</summary>
+fn main() -> Result<(), BricksError> {
+    let mut list = ListStore::<u32, 8>::new(CollectionId::try_from(1)?);
+    list.publish_collection(&[(10, true), (20, true), (30, false)])?;
+    list.publish_order(&[10, 30, 20])?;
+    list.apply_scope(SelectionScope::CurrentPage, &[20], ScopeCommand::Select)?;
+    let page = [10, 30];
+    list.apply_scope(SelectionScope::CurrentPage, &page, ScopeCommand::Select)?;
+    let export = ActionId::try_from(57)?;
+    let review = list.prepare_selection_action(export, SelectionScope::All, &page)?;
+    assert_eq!(review.report().off_page_count, 1);
+    let approved = list.deliver_selection_action(review, export, &page)?;
+    assert!(approved.ready_slice().iter().flatten().map(|row| row.key).eq([20, 10]));
+    list.close();
+    Ok(())
+}
+```
+
+- 只有本頁可操作時，準備和確認均指定 `CurrentPage`（目前頁）與當時頁鍵。換序、換頁或重新發布後需重開確認。純排序時 `All`（全集合）仍保留凍結的目標次序。篩選動作用 `Filtered`（符合結果），由應用在條件變動時更新查詢。
+- 完整替換來源請用 `publish_snapshot` 配合 `Continuity::Replacement`（完整取代）。舊選取保留為分離項，核對後呼叫 `reconcile_selection`（接納新世代），也可用 `prune_detached_selections`（移除分離項）。選取已滿會拒絕整批操作。
+- 非同步查詢用 `try_begin_query` 取得列表簽發的票，結果原樣帶回。請勿自行組裝票據。取消、失敗與成功零列可透過 `query_state` 分別讀取。游標鏈由呼叫端持有，長度或歷史超限時可重新請求根頁。
+- 容量參數是列表可同時保有的列數，與每頁顯示數分開設定。小型資料可直接使用內聯陣列。較大資料請讓供應者維持分頁或索引，避免把完整資料放在執行緒堆疊。
+
 ## 單獨使用材質與配色
 
 [材質圖鑑](examples/surfaces.rs)供比較十二種背景、輪廓和陰影。下面的呼叫可放在 `run` 的主頁閉包內。這些樣式不需要開啟 `settings` 功能。
