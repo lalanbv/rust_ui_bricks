@@ -1,6 +1,7 @@
 """<summary>從封裝後的兩份交付物重新開窗。完成驗證前不更新基準、不修改使用者設定。</summary>"""
 from contextlib import redirect_stdout
 from pathlib import Path
+import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -15,7 +16,15 @@ LOGOS = kit.HOSTS.parent / "assets/logo"
 
 def replay(program, *args, static=False):
     """<summary>限定視窗存活時間。靜態檔案只接受明確的無動畫回覆，崩潰或逾時一律失敗。</summary>"""
-    result = subprocess.run([program, *args], text=True, capture_output=True, timeout=30)
+    # 只重開明確回報失焦的播放視窗。保留每次失敗，禁止拼接兩個程序的影格。
+    for attempt in range(1, 4):
+        result = subprocess.run([program, *args], text=True, capture_output=True, timeout=30)
+        if (result.returncode != 1 or static or attempt == 3 or
+                args[:1] not in (("--check-animation",), ("--check-svg",)) or
+                not re.fullmatch(r'Error: "標誌未在前景完成播放，焦點 Some\(false\)，時間 [0-9.]+(?:ns|µs|ms|s)，已讀取 [0-3] 幀"',
+                                 result.stderr.strip().split("\n")[-1])):
+            break
+        print(f"動畫視窗失焦，第 {attempt} 次作廢，重新完整取樣 {Path(program).name} {args[0]} {result.stderr.strip()}", file=sys.stderr)
     if static:
         if result.returncode != 1 or "此檔案沒有可播放的動畫" not in result.stderr:
             raise ValueError(f"未正確拒絕靜態檔案 {result.returncode} {result.stderr}")
