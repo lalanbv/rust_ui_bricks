@@ -162,6 +162,33 @@ pub enum Fallback {
     ProjectionMismatch,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Alternative {
+    Description,
+    Limited,
+    Dialog,
+    Drawer,
+    FullScreen,
+    Reject,
+}
+
+impl Fallback {
+    /// <summary>有界量測失敗後才選擇替代呈現。錨點已隱藏或實體回報不符時，不自動升級成新的模態。</summary>
+    pub const fn alternative(self, kind: OverlayKind, allow_modal: bool) -> Alternative {
+        match kind {
+            OverlayKind::Tooltip => Alternative::Description,
+            _ if matches!(self, Self::HiddenAnchor | Self::ProjectionMismatch) => {
+                Alternative::Reject
+            }
+            OverlayKind::Popover if allow_modal => Alternative::Dialog,
+            OverlayKind::Popover => Alternative::Limited,
+            OverlayKind::Menu if allow_modal => Alternative::Drawer,
+            OverlayKind::Menu => Alternative::Reject,
+            OverlayKind::Dialog | OverlayKind::Drawer => Alternative::FullScreen,
+        }
+    }
+}
+
 /// <summary>同一輪只能依序完成初測、必要時修正一次、投影及確認。過期回覆以錯誤返回，保留最新進度。</summary>
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LayoutStep {

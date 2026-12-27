@@ -344,6 +344,42 @@ impl Default for MenuEngine {
 
 #[cfg(feature = "menu")]
 impl MenuEngine {
+    /// <summary>所有呈現共用漫遊與子選單資格。方向作用於邏輯前進與返回，跳位離開時由宿主接手下一個焦點。</summary>
+    pub fn key(
+        &mut self,
+        items: &[MenuItemSpec<'_>],
+        key: MenuKey,
+        direction: bricks_tokens::Direction,
+        composing: bool,
+    ) -> MenuEffect {
+        if composing {
+            return MenuEffect::Ignored;
+        }
+        match key {
+            MenuKey::Up => self
+                .move_prev(items)
+                .map_or(MenuEffect::Ignored, MenuEffect::Focus),
+            MenuKey::Down => self
+                .move_next(items)
+                .map_or(MenuEffect::Ignored, MenuEffect::Focus),
+            MenuKey::Left | MenuKey::Right => {
+                if (direction == bricks_tokens::Direction::Rtl) == (key == MenuKey::Left) {
+                    if self.open_submenu(items) {
+                        return self
+                            .open_submenu_of
+                            .map_or(MenuEffect::Ignored, MenuEffect::Enter);
+                    }
+                    return MenuEffect::Ignored;
+                }
+                self.close_submenu();
+                MenuEffect::Parent
+            }
+            MenuKey::Tab => {
+                self.close_submenu();
+                MenuEffect::Leave
+            }
+        }
+    }
     pub const fn new() -> Self {
         Self {
             active_index: None,
@@ -392,7 +428,7 @@ impl MenuEngine {
         if let Some(idx) = self.active_index.filter(|&idx| {
             items
                 .get(idx)
-                .is_some_and(|item| item.has_submenu && !item.disabled)
+                .is_some_and(|item| item.has_submenu && !item.disabled && !item.separator)
         }) {
             self.open_submenu_of = Some(idx);
             return true;
@@ -406,6 +442,7 @@ impl MenuEngine {
 
     fn step(&mut self, items: &[MenuItemSpec<'_>], dir: isize) -> Option<usize> {
         if items.is_empty() {
+            self.open_submenu_of = None;
             self.active_index = None;
             return None;
         }
@@ -430,8 +467,28 @@ impl MenuEngine {
             }
         }
         self.active_index = None;
+        self.open_submenu_of = None;
         None
     }
+}
+
+#[cfg(feature = "menu")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuKey {
+    Up,
+    Down,
+    Left,
+    Right,
+    Tab,
+}
+#[cfg(feature = "menu")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuEffect {
+    Ignored,
+    Focus(usize),
+    Enter(usize),
+    Parent,
+    Leave,
 }
 
 /* ==========================================================================

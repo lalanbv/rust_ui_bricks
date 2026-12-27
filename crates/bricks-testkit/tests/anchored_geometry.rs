@@ -34,11 +34,12 @@ fn sample() -> Result<FloatingMiddlewareInput, BricksError> {
     })
 }
 
-/// <summary>OVL-21、23。加高後上下兩側放不下，右側起始對齊可免平移，箭頭也應換邊。</summary>
+/// <summary>OVL-21、OVL-23、OVL-24。加高後上下兩側放不下，右側起始對齊可免平移，箭頭與動畫原點一起換邊，錨點不動。</summary>
 #[test]
 fn reference_vectors() -> Result<(), BricksError> {
     let mut input = sample()?;
     let small = compute_floating_position(input);
+    assert_eq!(small.origin(input.arrow_size), [60, 0]);
     assert_eq!(
         (small.placement, small.rect),
         (Placement::BottomStart, rect(100, 128, 160, 80))
@@ -58,6 +59,10 @@ fn reference_vectors() -> Result<(), BricksError> {
         (FloatingSide::Left, 6)
     );
     assert_eq!(large.arrow.center_offset_px, -1);
+    assert_eq!(large.origin(input.arrow_size), [0, 11]);
+    assert_eq!(input.anchor, rect(100, 100, 120, 20));
+    assert_eq!(input.viewport, rect(0, 0, 400, 300));
+    assert_eq!(compute_floating_position(input), large);
     assert!(large.flipped && !large.shifted);
     Ok(())
 }
@@ -303,7 +308,7 @@ fn retry(next: LayoutStep) -> Result<Remeasure, BricksError> {
     }
 }
 
-/// <summary>OVL-19、20。安全區與兩層裁切共同生效，拒絕錯誤容器、版次、座標溢位與非法邊距。</summary>
+/// <summary>OVL-19、OVL-20。安全區與兩層裁切共同生效，拒絕錯誤容器、版次、座標溢位與非法邊距。</summary>
 #[test]
 fn clipping_follows_keyboard_and_ancestors() -> Result<(), BricksError> {
     let mut s = Stack::new();
@@ -433,7 +438,7 @@ fn displaced_view_and_stale_callbacks_cannot_confirm() -> Result<(), BricksError
     Ok(())
 }
 
-/// <summary>OVL-K。交替的兩個尺寸未得到實際確認時回退，已有同形狀的合格計畫時只沿用矩形，重發當輪投影。</summary>
+/// <summary>OVL-K、OVL-26。交替的兩個尺寸未得到實際確認時回退，已有同形狀的合格計畫時只沿用矩形，重發當輪投影。</summary>
 #[test]
 fn oscillation_reuses_only_matching_confirmed_geometry() -> Result<(), BricksError> {
     for acknowledge in [true, false] {
