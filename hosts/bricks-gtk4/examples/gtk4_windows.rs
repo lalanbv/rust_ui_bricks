@@ -1,5 +1,9 @@
 //! ARCH-36 的 GTK4 程序內重播。每一輪都建立實際頂層和原生表面，透明且不取焦點。
 //! 經由 GtkText 發出預編輯訊號，沒有呼叫系統輸入法。Rust 計數與程序常駐量分列。
+#[cfg(target_os = "macos")]
+#[path = "gtk4_windows/memory.rs"]
+mod memory;
+
 use bricks_behavior::{
     CleanupKind, CompletionPool, ComponentIntent, IntentSink, Runtime, RuntimeBudget, RuntimeState,
     ShutdownReport, Terminal,
@@ -89,7 +93,22 @@ impl IntentSink for Observer {
     }
 }
 
+/// <summary>辨認實際裝在控制項上的新增類別。以只讀查詢驗證名稱已存在，觀測本身不新增原生字串。</summary>
+fn style_class(widget: &Column, original: &[glib::GString]) -> Result<u32> {
+    use glib::translate::IntoGlib;
+    let names = widget.css_classes();
+    let mut current = names.iter().filter(|name| !original.contains(name));
+    let label = current.next().ok_or("缺少樣式標記")?;
+    if current.next().is_some() || !original.iter().all(|name| names.contains(name)) {
+        return Err("樣式標記重複或移除外部類別".into());
+    }
+    Ok(glib::Quark::try_from_str(label)
+        .ok_or("原生表缺少標記")?
+        .into_glib())
+}
+
 struct Report {
+    class_ids: [u32; 2],
     route: &'static str,
     last: &'static str,
     receipt: ShutdownReport,
@@ -234,8 +253,10 @@ fn cycle(index: usize, ids: &mut IdAllocator) -> Result<Report> {
     let weak_text = text.downgrade();
     let mut sheet = None;
     let display = WidgetExt::display(&window);
+    let original = column.css_classes();
     Sheet::prepare(&display, model.borrow().publisher.current(), None)?
         .install(&widgets, &mut sheet)?;
+    let light = style_class(&column, &original)?;
     window.set_visible(true);
     let surface = window.surface().ok_or("未建立原生表面")?;
     surface.set_input_region(Some(&gtk4::cairo::Region::create()));
@@ -260,6 +281,8 @@ fn cycle(index: usize, ids: &mut IdAllocator) -> Result<Report> {
     model.borrow_mut().preview_mode(ThemeMode::Dark)?;
     Sheet::prepare(&display, model.borrow().publisher.current(), None)?
         .install(&widgets, &mut sheet)?;
+    let dark = style_class(&column, &original)?;
+    assert_ne!(light, dark);
     window.queue_draw();
     pump("明暗發布後繪製", || frames.get() > before)?;
     assert!(sheet.as_ref().is_some_and(Sheet::healthy));
@@ -339,6 +362,7 @@ fn cycle(index: usize, ids: &mut IdAllocator) -> Result<Report> {
     trigger.disconnect(on_click);
     clock.disconnect(paint_id);
     drop(sheet);
+    assert_eq!(column.css_classes(), original);
     window.close();
     pump("視窗關閉", || {
         closed.get() == 1 && !window.is_mapped() && !surface.is_mapped()
@@ -420,6 +444,7 @@ fn cycle(index: usize, ids: &mut IdAllocator) -> Result<Report> {
     assert_eq!(receipt.progress.abandoned, usize::from(route == "stopped"));
     assert_eq!(receipt.diagnostic.is_some(), route == "stopped");
     Ok(Report {
+        class_ids: [light, dark],
         receipt,
         route,
         generation,
@@ -437,13 +462,34 @@ fn cycle(index: usize, ids: &mut IdAllocator) -> Result<Report> {
 /// <summary>輸出逐輪資源曲線，將短程診斷與完整一千輪分開。</summary>
 fn main() -> Result<()> {
     let short = std::env::args().any(|arg| arg == "--quick");
+    let profile = std::env::args().any(|arg| arg == "--mac-memory");
+    let blank = std::env::args().any(|arg| arg == "--mac-blank");
+    if blank && (profile || short) {
+        return Err("空白對照不可與其他取樣模式混用".into());
+    }
+    if (profile || blank) && !cfg!(target_os = "macos") {
+        return Err("原生配置區診斷僅支援 macOS".into());
+    }
     let cycles = if short { 3 } else { CYCLES };
     calibrate();
     gtk4::init()?;
+    #[cfg(target_os = "macos")]
+    if blank {
+        return memory::blank();
+    }
+    #[cfg(target_os = "macos")]
+    if profile {
+        memory::calibrate()?;
+    }
     let mut ids = IdAllocator::new();
     let toplevels = Window::list_toplevels().len();
+    let classes = if profile {
+        ",light_class,dark_class"
+    } else {
+        ""
+    };
     println!(
-        "cycle,paint_callbacks,save,late_rejected,subscriptions,live_widgets,live_rust_bytes,delta_rust_bytes,rss_kib,elapsed_us,close_count,route,close_generation,last_pending,transferred,accepted,callbacks,delivered,abandoned,unconfirmed_hosts,unconfirmed_workers,unconfirmed_subscriptions,unconfirmed_resources,runtime_closed"
+        "cycle,paint_callbacks,save,late_rejected,subscriptions,live_widgets,live_rust_bytes,delta_rust_bytes,rss_kib,elapsed_us,close_count,route,close_generation,last_pending,transferred,accepted,callbacks,delivered,abandoned,unconfirmed_hosts,unconfirmed_workers,unconfirmed_subscriptions,unconfirmed_resources,runtime_closed{classes}"
     );
     let mut base = 0;
     let mut peak = 0;
@@ -462,6 +508,10 @@ fn main() -> Result<()> {
         } else {
             None
         };
+        #[cfg(target_os = "macos")]
+        if profile && row.is_multiple_of(100) {
+            memory::sample(row)?;
+        }
         let live = live_bytes();
         if row == 0 {
             base = live;
@@ -476,8 +526,13 @@ fn main() -> Result<()> {
             "cancelled"
         };
         let p = report.receipt.progress;
+        let labels = if profile {
+            format!(",{},{}", report.class_ids[0], report.class_ids[1])
+        } else {
+            String::new()
+        };
         println!(
-            "{row},{},{save},{},{},{},{live},{delta},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+            "{row},{},{save},{},{},{},{live},{delta},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}{labels}",
             report.frames,
             u8::from(report.late_rejected),
             report.subscriptions,
@@ -497,7 +552,7 @@ fn main() -> Result<()> {
             p.workers,
             p.subscriptions,
             p.resources,
-            u8::from(report.receipt.state == RuntimeState::Closed)
+            u8::from(report.receipt.state == RuntimeState::Closed),
         );
     }
     eprintln!(
