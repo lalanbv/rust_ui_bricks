@@ -31,7 +31,7 @@ def read(name):
 def allocations(data):
     """<summary>每條路徑各自核對迭代次數、配置、釋放、位元組以及百分位數順序。</summary>"""
     rows = data.splitlines()
-    check(len(rows) == 84, "配置量測缺列")
+    check(len(rows) == 85, "配置量測缺列")
     seen = set()
     for row in rows[:-1]:
         match = re.fullmatch(
@@ -42,7 +42,7 @@ def allocations(data):
         timings = list(map(int, match.groups()[1:]))
         check(timings == sorted(timings) and timings[2] <= 2_000_000, row)
     check({"snapshot_32x256_handoff", "snapshot_32x256_stale", "snapshot_reused_request",
-           "text_cross_window_rejection"}.issubset(seen), "跨視窗或快照路徑未量測")
+           "text_cross_window_rejection", "rejected_turn"}.issubset(seen), "跨視窗或快照路徑未量測")
     check(re.fullmatch(
         r"十萬幀時間軸及全圖層取樣 [\d.]+ms Stats \{ allocations: 0, deallocations: 0, "
         r"reallocations: 0, bytes_allocated: 0, bytes_deallocated: 0, bytes_reallocated: 0 \}", rows[-1]),
@@ -160,7 +160,12 @@ def comparison():
               for row in reports]
     check(all(passes), "整合測試報告有失敗、略過、過濾或格式錯誤")
     counts = [int(m[1]) for m in passes]
-    check(counts[:2] == [11, 14] and sum(counts[2:]) == 200, "圖鑑、展廳或程式庫測試缺漏")
+    check(counts[:2] == [11, 14] and sum(counts[2:]) == 201, "圖鑑、展廳或程式庫測試缺漏")
+    lifecycle_checks = {"layout::tests::clipped_grid_reflows_once_without_replaying_children",
+                        "publish_or_recover_without_replaying_commands",
+                        "no_recovery_id_stops_only_the_affected_window"}
+    checks = [line.removeprefix("回歸通過 ") for line in catalog if line.startswith("回歸通過 ")]
+    check(len(checks) == len(lifecycle_checks) and set(checks) == lifecycle_checks, "重排或主題回復證據缺漏")
     tests = [line[5:-7] for line in catalog if line.startswith("test ") and line.endswith(" ... ok")]
     check(len(tests) == len(set(tests)) == 25 and {"check::controlled_station_in_catalog",
           "check::every_preview_uses_workspace_colors", "check::gallery_source_and_links",
@@ -192,7 +197,7 @@ def verify():
     verify_windows.verify(RUN / "windows.csv")
     verify_gtk_memory.verify()
     verify_pressure.verify()
-    print("鏽磚整合紀錄一致。200 項程式庫及整合測試、11 項圖鑑、14 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次。另核對先前 205 項桌面測試、13 個視窗、23 項生命週期及 83 條核心路徑")
+    print("鏽磚整合紀錄一致。201 項程式庫及整合測試、11 項圖鑑、14 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對先前 205 項桌面測試、13 個視窗、23 項生命週期")
 
 
 if __name__ == "__main__":

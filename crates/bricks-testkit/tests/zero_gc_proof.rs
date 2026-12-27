@@ -57,6 +57,7 @@ use bricks_tokens::{
 
 struct CountingAlloc;
 
+static MEASURING: AtomicBool = AtomicBool::new(false);
 static TRACKING: AtomicBool = AtomicBool::new(false);
 // 配置、重配、釋放及各自的位元組。重配分列原大小和要求的新大小，不能只記淨差。
 static COUNTS: [AtomicUsize; 7] = [const { AtomicUsize::new(0) }; 7];
@@ -100,22 +101,35 @@ impl Drop for TrackingGuard {
     /// <summary>即使受測回呼提前失敗也停止計數，避免污染後續診斷。</summary>
     fn drop(&mut self) {
         TRACKING.store(false, Ordering::SeqCst);
+        MEASURING.store(false, Ordering::Release);
     }
 }
 
 /// <summary>隔離程序內一次只能量測一個區段。計數區間不含時鐘和報表。</summary>
 fn count(f: impl FnOnce()) -> [usize; 7] {
-    assert!(!TRACKING.load(Ordering::SeqCst));
+    try_count(f).expect("獨立量測區段不可互相重疊")
+}
+
+/// <summary>重入時拒絕開啟子區段，不得重設外層計數。停止追蹤後先複製七項數字，再交還唯一量測權。</summary>
+fn try_count(f: impl FnOnce()) -> Option<[usize; 7]> {
+    if MEASURING
+        .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+        .is_err()
+    {
+        return None;
+    }
     for counter in &COUNTS {
         counter.store(0, Ordering::SeqCst);
     }
     let guard = TrackingGuard;
     TRACKING.store(true, Ordering::SeqCst);
     f();
-    drop(guard);
-    COUNTS
+    TRACKING.store(false, Ordering::SeqCst);
+    let counts = COUNTS
         .each_ref()
-        .map(|counter| counter.load(Ordering::SeqCst))
+        .map(|counter| counter.load(Ordering::SeqCst));
+    drop(guard);
+    Some(counts)
 }
 
 /// <summary>正對照刻意產生一次 64 到 128 位元組的重配，空操作必須完全無干擾。</summary>
@@ -132,6 +146,23 @@ fn verify_counts() {
     });
     assert_eq!(positive, [1, 1, 1, 64, 64, 128, 128]);
     assert_eq!(negative, [0; 7]);
+    // LC-24。宿主與核心在同一程序內只報總量。巢狀嘗試不執行，也不能清空或關閉外層的計數器。
+    let mut runtime = Runtime::new(RuntimeBudget::default()).unwrap();
+    let w = runtime.create_window().unwrap();
+    let nested = count(|| {
+        runtime
+            .run_host_callback(w, || {
+                let data = vec![0u8; 48];
+                core::hint::black_box(&data);
+                assert!(try_count(|| panic!("不可進入第二次量測")).is_none());
+                drop(data);
+                Ok(())
+            })
+            .unwrap();
+    });
+    assert_eq!(nested, [1, 0, 1, 48, 0, 0, 48]);
+    runtime.finish_shutdown(None);
+    eprintln!("[CONTROL] nested_rejected=true host_total={nested:?}");
     eprintln!(
         "[CONTROL] alloc,realloc,dealloc,allocated_bytes,old_bytes,new_bytes,freed_bytes positive={positive:?} empty={negative:?}"
     );
@@ -270,11 +301,55 @@ fn measure_mixed_turn() {
         assert_eq!(i, ready);
         assert_eq!(pool.occupied(), 0);
     });
+    measure_rejected_turn();
     let host = rt.window(id).unwrap().host_ticket().unwrap();
     rt.begin_shutdown();
     assert!(rt.acknowledge_cleanup(host));
     rt.finish_shutdown(None);
     assert!(inbox.monitor().report().is_some());
+}
+
+/// <summary>LC-18。停用診斷存放後重播按鈕拒絕、一次成功交付、卸載與分欄降級，固定錯誤碼和拒絕計數仍可查詢。</summary>
+fn measure_rejected_turn() {
+    use bricks_behavior::{ButtonBinding, ResponsiveGrid};
+    use bricks_tokens::{BricksError, Diagnostic};
+    let mut rt = Runtime::new(RuntimeBudget {
+        max_windows: 1,
+        max_mounts_per_window: 1,
+        max_intents_per_window: 1,
+        max_diagnostics: 0,
+    })
+    .unwrap();
+    let w = rt.create_window().unwrap();
+    let action = ActionId::try_from(1).unwrap();
+    let mut grid = ResponsiveGrid::default();
+    let mut sink = RecordingSink::with_capacity(1);
+    measure_zero_gc("rejected_turn", 10_000, || {
+        let mut button = ButtonBinding::mount(&mut rt, w, action).unwrap();
+        let input = InputId::try_from(1).unwrap();
+        let error = button.capture(input, true).unwrap_err();
+        assert_eq!(error, BricksError::invalid("button.disabled"));
+        let prior = rt.diagnostic_overflow_count();
+        let diag = Diagnostic::new(error.kind, error.code, w.raw(), input.raw());
+        assert_eq!(
+            rt.try_record_diagnostic(diag),
+            Err(BricksError::quota("diagnostic.full"))
+        );
+        assert!(rt.diagnostics().is_empty());
+        assert_eq!(rt.diagnostic_overflow_count(), prior + 1);
+        let event = button
+            .capture(InputId::try_from(2).unwrap(), false)
+            .unwrap();
+        let id = button.activate(&mut rt, event, false).unwrap();
+        assert!(rt.window_mut(w).unwrap().unmount(button.mount_id()));
+        sink.clear();
+        assert_eq!(rt.dispatch_guarded(w, &mut sink, 1).unwrap(), 1);
+        assert!(button.settle(id));
+        assert!(grid.begin(600, 600, 280, 16, 2).reject_split());
+        assert_eq!(grid.begin(600, 585, 280, 16, 2).columns(), 1);
+        assert_eq!(grid.begin(640, 625, 280, 16, 2).columns(), 2);
+    });
+    rt.finish_shutdown(None);
 }
 
 /// <summary>外部應用直接建立預設色盤與三種部位，使用黑箱保留實際計算和結果。</summary>
@@ -1927,7 +2002,7 @@ fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
             (0, 0, 0)
         );
     });
-    // 釋放最後擁有者必然會歸還既有記憶體。將「無新增配置」與完全無配置、釋放的熱路徑分開。
+    // LC-28、LC-29。釋放最後擁有者必然會歸還既有記憶體。將「無新增配置」與完全無配置、釋放的熱路徑分開。
     let budget = RuntimeBudget {
         max_windows: 1,
         max_mounts_per_window: 1,
@@ -1944,9 +2019,10 @@ fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
             owner
                 .window_mut(id)
                 .unwrap()
-                .enqueue_intent(ComponentIntent::ShortcutTriggered {
+                .enqueue_intent(ComponentIntent::OverlayDismissed {
                     window: id,
-                    action: act1,
+                    overlay: OverlayId::try_from(1).unwrap(),
+                    reason_code: 7,
                 })
                 .unwrap();
             let receiver = connected.then_some(inbox);
@@ -1970,9 +2046,22 @@ fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
                 assert!(adopted.acknowledge_cleanup(node));
                 sink.clear();
                 adopted.finish_shutdown(Some(&mut sink));
-                assert_eq!(sink.intents.len(), 1);
+                assert_eq!(
+                    sink.intents,
+                    [ComponentIntent::OverlayDismissed {
+                        window: id,
+                        overlay: OverlayId::try_from(1).unwrap(),
+                        reason_code: 7,
+                    }]
+                );
             }
             let report = monitor.report().unwrap();
+            assert_eq!(report.progress.hosts, usize::from(!connected));
+            assert_eq!(report.progress.delivered, usize::from(connected));
+            assert_eq!(
+                report.state == bricks_behavior::RuntimeState::Closed,
+                connected
+            );
             assert_eq!(report.transferred, connected);
             assert_eq!(report.progress.abandoned, usize::from(!connected));
         }

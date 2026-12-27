@@ -74,8 +74,9 @@ def counters(log):
     expected = set(re.findall(pattern, baseline))
     rows = re.findall(pattern + r" +iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0"
                       r" p50=\d+ns p95=\d+ns p99=(\d+)ns max=\d+ns", log)
-    if (len(expected) != 83 or len(rows) != len(expected) or {name for name, _ in rows} != expected or
+    if ("rejected_turn" not in expected or len(expected) != 84 or len(rows) != len(expected) or {name for name, _ in rows} != expected or
             log.count("[0GC PROOF]") != len(rows) or
+            log.count("[CONTROL] nested_rejected=true host_total=[1, 0, 1, 48, 0, 0, 48]") != 1 or
             "positive=[1, 1, 1, 64, 64, 128, 128] empty=[0, 0, 0, 0, 0, 0, 0]" not in log):
         raise ValueError("配置對照或逐路徑量測不符")
     if (log.count("[DROP]") != 2 or
@@ -88,8 +89,31 @@ def counters(log):
     print("量測", len(rows), "項，最大第 99 百分位", max(int(p99) for _, p99 in rows), "奈秒")
 
 
+# 逐項比對執行名稱，防止只用無關的新增測試補足總數。
+LIFECYCLE = {
+    "bricks_behavior": {"motion::tests::exhausted_motion_preserves_the_last_timeline"},
+    "runtime_ledger": {"rewound_allocator_cannot_resurrect_a_mount", "switching_mount_allocators_preserves_the_root_quota"},
+    "activation": {"rejected_input_preserves_the_last_request", "pointer_keyboard_and_assistive_share_one_delivery"},
+    "window_cleanup": {
+        "delayed_initialization_cannot_leak_across_a_thousand_windows",
+        "saturated_inputs_keep_their_original_text_and_close_lane",
+        "late_animation_frames_cannot_reopen_a_closing_window",
+        "every_cleanup_order_blocks_shutdown_until_the_last_ack",
+        "full_queue_moves_once_and_continues_the_original_shutdown",
+        "stopped_writer_never_forges_delivery_or_destruction",
+    },
+    "dialog": {"conflicting_decisions_never_block_forced_destruction",
+               "force_keeps_exactly_one_accepted_intent_until_consumed"},
+    "invariants": {"interrupted_split_stays_single_until_constraints_change"},
+    "replay": {"reentrant_session_and_completion_history"},
+    "submission": {"post_dispatch_late_result_does_not_touch_new_form", "completion_and_cleanup_have_separate_lifetimes"},
+}
+
+
 def verify(target, binaries, runner):
     """<summary>逐檔核對全部結果及隔離清單，最後重啟相同模組，確認可回報錯誤仍能正常結案。</summary>"""
+    if not LIFECYCLE.keys() <= binaries.keys():
+        raise ValueError("生命週期測試檔缺漏")
     total = 0
     for name, binary in sorted(binaries.items()):
         log = execute([*runner, binary, "--test-threads=1", "--nocapture", "--color=never"])
@@ -103,6 +127,11 @@ def verify(target, binaries, runner):
         if (ignored != len(isolated) or set(excluded) != isolated or len(cases) != passed + ignored or
                 len(set(cases)) != len(cases)):
             raise ValueError(f"測試缺漏或意外略過 {name} {excluded}")
+        if name in LIFECYCLE:
+            missing = LIFECYCLE[name].difference(cases)
+            if missing:
+                raise ValueError(f"生命週期回歸測試缺漏 {name} {sorted(missing)}")
+            print("生命週期", name, *sorted(LIFECYCLE[name]))
         total += passed
         print(name, "通過", passed, "另行隔離", ignored)
         if name == "combobox_delivery" and not {"bounded_page_checks_identity_before_touching_scratch",
@@ -146,7 +175,7 @@ def verify(target, binaries, runner):
         if name == "zero_gc_proof":
             counters(log)
     probes = len(DEATHS) if target == WASI else 0
-    if total + probes < 211:
+    if total + probes < 221:
         raise ValueError("核心測試缺漏")
     print(target, "測試檔", len(binaries), "一般通過", total, "獨立預期中止", probes)
 

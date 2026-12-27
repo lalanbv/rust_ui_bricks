@@ -226,8 +226,10 @@ def verify_core(log, document):
         match = re.fullmatch(pattern, lines[offset]) if offset < len(lines) else None
         if not match or (state == "true" and int(match[1]) != 0) or (state == "false" and int(match[1]) == 0):
             raise ValueError(f"缺少釋放時配置對照或出現額外配置 {state}")
+    if len(lines) < 6 or lines[3] != "[CONTROL] nested_rejected=true host_total=[1, 0, 1, 48, 0, 0, 48]":
+        raise ValueError("缺少重入拒絕和宿主配置對照")
     timings = {}
-    for line in lines[3:-2]:
+    for line in lines[4:-2]:
         found = re.fullmatch(
             r"\[0GC PROOF\] (\S+) +iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 "
             r"p50=(\d+)ns p95=(\d+)ns p99=(\d+)ns max=(\d+)ns", line)
