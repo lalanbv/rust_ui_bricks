@@ -1,0 +1,31 @@
+[workspace]
+resolver = "3"
+members = ["workbench"]
+exclude = ["bricks-tauri"]
+default-members = ["workbench"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+bricks-adapters = { path = "../crates/bricks-adapters" }
+bricks-behavior = { path = "../crates/bricks-behavior" }
+bricks-components = { path = "../crates/bricks-components" }
+bricks-list-data = { path = "../crates/bricks-list-data" }
+bricks-resolve = { path = "../crates/bricks-resolve" }
+bricks-tokens = { path = "../crates/bricks-tokens" }
+bricks-workbench = { path = "workbench" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
+[profile.dev]
+debug = 0
