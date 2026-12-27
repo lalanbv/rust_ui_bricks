@@ -117,8 +117,11 @@ class IntegratedEvidenceTest(unittest.TestCase):
         """<summary>以同數量的其他成功行替換匯出或外部範例，核對驗收器仍能發現缺項。</summary>"""
         read = verify_integrated.read
         for report, marker, replacement, error in (
+            ("catalog", "live_updates_follow_the_focused_item", "lost_announcement", "拖曳"),
+            ("consumer", "新專案已用單一相依完成受控排序及拒絕重複發布", "未執行", "受控排序"),
             ("catalog", "export_cannot_cross_identical_record_mounts", "frozen_export_is_single_use", "列表"),
-            ("catalog", "header_cannot_cross_windows_or_republished_order", "frozen_export_is_single_use", "列表"),
+            ("catalog", "header_cannot_cross_windows_or_republished_order", "frozen_export_is_single_use", "重複測試 frozen_export_is_single_use"),
+            ("catalog", "header_cannot_cross_windows_or_republished_order", "unrelated_case", "列表"),
             ("consumer", "新專案已用單一相依完成跨頁選取、凍結及確認", "新專案已用單一相依完成表單凍結、交付和結案", "跨頁選取"),
         ):
             def altered(name):
@@ -141,6 +144,34 @@ class IntegratedEvidenceTest(unittest.TestCase):
             with patch.object(verify_vectors.subprocess, "run", return_value=failed):
                 with self.assertRaisesRegex(ValueError, expected):
                     verify_vectors.replay("preview")
+
+    def test_catalog_groups_cannot_be_counted_twice(self):
+        """<summary>同名目標、同一目標內的重複成功與截斷的尾段都不可充當新通過。</summary>"""
+        rows = verify_integrated.read("catalog").splitlines()[2:]
+        groups = verify_integrated.catalog_groups(rows)
+        self.assertEqual(sum(map(len, groups.values())), 220)
+        index = rows.index("測試組 rust-ui-bricks/catalog")
+        for bad in (rows[:index] + rows[index:] * 2, rows[:-1],
+                    rows[:index+1] + [rows[index+2]] + rows[index+2:]):
+            with self.assertRaises(ValueError):
+                verify_integrated.catalog_groups(bad)
+
+    def test_focus_restart_needs_a_whole_new_run(self):
+        """<summary>只有明確失焦會重試，最多三次。任一次實際輸出錯誤都立即停止。</summary>"""
+        lost = CompletedProcess(["preview"], 1, "部分畫面", 'Error: "標誌未在前景完成播放，焦點 Some(false)，時間 1.108714292s，已讀取 1 幀"')
+        ok = CompletedProcess(["preview"], 0, "新畫面", "")
+        bad = CompletedProcess(["preview"], 1, "", "標誌未改變")
+        with patch.object(verify_vectors.subprocess, "run", side_effect=[lost, ok]) as calls:
+            self.assertEqual(verify_vectors.replay("preview", "--check-animation"), "新畫面")
+            self.assertEqual(calls.call_count, 2)
+        for args, results, count in [
+                (("--check-svg", "x.svg"), [lost, lost, lost, ok], 3),
+                (("--check-animation",), [lost, bad, ok], 2),
+                (("--capture",), [lost, ok], 1)]:
+            with patch.object(verify_vectors.subprocess, "run", side_effect=results) as calls:
+                with self.assertRaises(ValueError):
+                    verify_vectors.replay("preview", *args)
+                self.assertEqual(calls.call_count, count)
 
     def test_vector_sources(self):
         """<summary>兩個來源、三種匯入、靜態對照及配置量測缺一不可。</summary>"""

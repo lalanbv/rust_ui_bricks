@@ -1,5 +1,279 @@
 圖鑑 89 個登錄項目，118 項複製內容一致
 圖鑑排版 118 份原生範例，360、700、1120 點
+測試組 bricks-egui/bricks_egui
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+測試組 bricks-egui/dialog
+test modal_focus_and_accessibility ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+測試組 bricks-egui/input
+test accessibility_choices_and_summary ... ok
+test candidate_press_belongs_to_one_row_and_geometry ... ok
+test choices_handle_keyboard_pointer_and_remount ... ok
+test composition_survives_local_theme_change ... ok
+test filters_expose_accessible_states_and_space ... ok
+test input_and_local_styles ... ok
+test invalid_table_rejects_partial_render ... ok
+test popup_in_modal_consumes_ime_and_escape ... ok
+test popup_page_remount_rejects_old_ack_and_default_submit ... ok
+test popup_palette_and_accessible_target ... ok
+test radio_group_has_a_single_tab_stop ... ok
+test stat_cards_reflow_and_warning_survives_collapse ... ok
+test table_roles_geometry_and_stable_focus ... ok
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+測試組 bricks-egui/number_stepper
+test input_and_numeric_semantics ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+測試組 bricks-egui/palette
+test key_search_navigation_and_composition ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+測試組 bricks-egui/record_detail
+test delayed_window_focus_keeps_row_restore ... ok
+test navigate_detail_and_clipboard_output ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+測試組 bricks-egui/tooltip
+test pointer_can_read_without_focus ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+測試組 bricks-egui/egui_settings
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+測試組 bricks-iced/bricks_iced
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+測試組 bricks-iced/tooltip
+test hover_panel_survives_translation_and_leaves_cleanly ... ok
+test mismatched_overlay_node_requires_inline_layout ... ok
+test narrow_parent_allocates_room_for_inline_text ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+測試組 bricks-svg/bricks_svg
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+測試組 bricks-svg-core/bricks_svg_core
+test tests::imported_geometry ... ok
+test tests::independent_properties ... ok
+test tests::reject_invalid ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+測試組 bricks-workbench/bricks_workbench
+test save::tests::close_abandons_undelivered_write ... ok
+test save::tests::independent_writer_settles_once_and_exits_before_cleanup ... ok
+test save::tests::pending_validation_never_autosaves ... ok
+test storage::tests::collision_preserves_existing_export ... ok
+test storage::tests::stale_tail_leaves_no_partial_file ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+測試組 bricks-workbench/flows
+test all_appearance_controls_round_trip ... ok
+test damaged_preferences_are_preserved ... ok
+test empty_table_and_single_column ... ok
+test facet_receipts_and_collapsed_removal ... ok
+test filter_warning_and_export_contents ... ok
+test foreground_process_lock_and_conflict ... ok
+test frozen_export_is_single_use ... ok
+test header_cannot_cross_windows_or_republished_order ... ok
+test locked_file_preserves_draft_until_retry ... ok
+test name_check_ownership_and_cancel ... ok
+test no_matches_resets_search_only ... ok
+test oversized_name_keeps_host_text_and_blocks_storage ... ok
+test page_check_is_bounded_to_the_original_rows ... ok
+test radio_roving_focus_and_switch_replay ... ok
+test record_layout_invalidates_retained_choices ... ok
+test save_restore_conflict_and_validation ... ok
+test single_line_and_size_limits_match_on_disk ... ok
+test station_search_confirms_only_enabled_matches ... ok
+test visual_candidates_are_bound_to_their_publisher ... ok
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+測試組 bricks-workbench/form_lifecycle
+test authoritative_replacement_retires_both_replies ... ok
+test business_ownership_changes_only_at_delivery ... ok
+test close_is_independent_of_exhausted_form_budgets ... ok
+test committed_text_survives_overflow_without_persisting_a_prefix ... ok
+test errors_follow_live_navigation_and_related_edits ... ok
+test latest_check_wins_in_every_order ... ok
+test only_navigation_preserves_an_undelivered_save ... ok
+test remount_and_reorder_preserve_field_identity ... ok
+test reset_and_clear_separate_feedback_from_worker_cleanup ... ok
+test warnings_follow_the_consumer_policy_and_review ... ok
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+測試組 bricks-workbench/lifetime
+test close_revokes_draft_validation_and_publication ... ok
+test closing_revokes_pending_choice_without_touching_a_peer ... ok
+test lease_limit_is_reusable_and_window_local ... ok
+test receipt_waits_for_the_actual_last_holder ... ok
+test stale_modal_is_never_a_file_operation ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+測試組 bricks-workbench/native
+test close_during_native_steps_wins ... ok
+test failed_discard_keeps_draft_for_retry ... ok
+test no_recovery_id_stops_only_the_affected_window ... ok
+test publish_or_recover_without_replaying_commands ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+測試組 bricks-workbench/page_size
+test keeps_page_anchor_and_selection ... ok
+test rejects_cross_window_replay_and_stale_layout ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+測試組 bricks-workbench/palette
+test category_pages_and_active_item_stay_together ... ok
+test compose_retire_and_release ... ok
+test export_requires_enabled_result_then_fresh_confirmation ... ok
+test stale_keyboard_and_pointer_do_not_change_a_new_search ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+測試組 bricks-workbench/prompts
+test discard_candidate_is_owned_by_the_original_window ... ok
+test dropped_candidate_releases_only_its_own_slot ... ok
+test export_cannot_cross_identical_record_mounts ... ok
+test focus_handoff_is_bound_to_one_prompt ... ok
+test identical_actions_do_not_cross_workbenches ... ok
+test input_before_cancel_cannot_be_replayed ... ok
+test unavailable_records_disable_export_but_keep_clear ... ok
+test unmount_disarms_export_and_handoff ... ok
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+測試組 bricks-workbench/record_detail
+test copy_status_and_stale_rows ... ok
+test detail_is_bound_to_window_and_generation ... ok
+test row_keys_respect_page_order_and_cancelled_rows ... ok
+test shift_after_page_change_only_toggles_target ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+測試組 bricks-workbench/record_style
+test record_style_preserves_transaction_boundaries ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+測試組 bricks-workbench/settings_page
+test existing_preferences_round_trip_through_the_new_page ... ok
+test responsive_settings_columns ... ok
+test settings_page_covers_all_choices_and_commands ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+測試組 bricks-workbench/station_filter
+test apply_checks_the_active_panel_and_grid ... ok
+test apply_only_changes_the_area_and_preserves_hidden_selection ... ok
+test deleting_the_station_query_does_not_authorize_saving ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+測試組 rust-ui-bricks/rust_ui_bricks
+test brand::tests::brand_tracks ... ok
+test desktop::composition_tests::cancel_without_empty_preedit ... ok
+test desktop::composition_tests::changed_baseline_drops_late_commit ... ok
+test desktop::composition_tests::commit_only_once ... ok
+test desktop::composition_tests::focus_change_cancels_preedit ... ok
+test desktop::composition_tests::frame_replay_after_delayed_focus ... ok
+test desktop::composition_tests::inactive_window_drops_preedit_and_recovers ... ok
+test desktop::composition_tests::palette_preedit_is_not_a_query ... ok
+test desktop::composition_tests::selected_chinese_range_survives_cancel ... ok
+test desktop::composition_tests::station_commit_followed_by_new_preedit ... ok
+test desktop::layout_tests::horizontal_fit_for_both_apps ... ok
+test desktop::layout_tests::mac_application_glyph_coverage ... ok
+test desktop::layout_tests::narrow_palette_keeps_footer_accessible ... ok
+test desktop::layout_tests::records_are_visible_before_scrolling ... ok
+test desktop::layout_tests::scroll_narrow_window_and_cancel_export ... ok
+test desktop::layout_tests::settings_search_and_sticky_actions ... ok
+test desktop::layout_tests::station_editor_in_the_records_panel ... ok
+test disclosure::coloring_preserves_unicode_and_escapes ... ok
+test layout::tests::clipped_grid_reflows_once_without_replaying_children ... ok
+test snapshot::tests::capture_keeps_only_pixels_and_viewport_data ... ok
+test svg::explicit_playback ... ok
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.61s
+測試組 rust-ui-bricks/agenda
+test empty_layout ... ok
+test invalid_release_never_publishes_a_schedule ... ok
+test live_updates_follow_the_focused_item ... ok
+test narrow_keyboard ... ok
+test order_and_open ... ok
+test png_is_exclusive ... ok
+test tab_keeps_default_focus_navigation ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s
+測試組 rust-ui-bricks/board
+test atomic_zone_plan ... ok
+test drag_between_columns ... ok
+test history_is_bounded_and_tracks_layout_only ... ok
+test independent_columns ... ok
+test interrupted_board_drag_cannot_move_a_card ... ok
+test keyboard_drop_cancel_and_focus ... ok
+test pin_reflow_and_reorder ... ok
+test roundtrip_does_not_depend_on_titles ... ok
+test scroll_while_dragging_to_hidden_column ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.53s
+測試組 rust-ui-bricks/board_store
+test busy_then_retry ... ok
+test explicit_save_roundtrip ... ok
+test invalid_input_keeps_state ... ok
+test namespaces_and_custom_keys ... ok
+test two_windows_and_reload ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+測試組 rust-ui-bricks/cards
+test forecast_wraps_and_keeps_all_days ... ok
+test long_labels_and_empty_menu_stay_inside_parent ... ok
+test standalone_itinerary_keeps_a_single_quote ... ok
+test swap_reflows_and_intents_are_isolated ... ok
+test trend_responds_to_pointer_and_keyboard ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+測試組 rust-ui-bricks/compose
+test duplicate_cards_keep_inputs_separate ... ok
+test keyboard_switch ... ok
+test notifications_pause_and_expire ... ok
+test reusable_table ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+測試組 rust-ui-bricks/fields
+test cancel_range_drag ... ok
+test choices_and_keyboard ... ok
+test composition_and_confirm ... ok
+test long_picker_reveals_clickable_row ... ok
+test mirrored_controls ... ok
+test narrow_form ... ok
+test numeric_controls ... ok
+test password_and_multiline ... ok
+test stale_candidates_and_click ... ok
+test tag_commit_and_remove ... ok
+test template_survives_reflow ... ok
+test upload_local_only ... ok
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.75s
+測試組 rust-ui-bricks/layout
+test extreme_weights_and_last_row ... ok
+test mobile_menu_and_theme ... ok
+test pinned_bar_does_not_leak_clicks ... ok
+test reference_width_and_breakpoints ... ok
+test reflow_keeps_the_same_field_focused ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+測試組 rust-ui-bricks/panels
+test background_palette_scope ... ok
+test command_navigation ... ok
+test explicit_decision ... ok
+test feedback_actions ... ok
+test hover_delay ... ok
+test modal_dismiss_and_return ... ok
+test page_boundary ... ok
+test pointer_gestures ... ok
+test popover_commit ... ok
+test shortcuts_respect_input ... ok
+test split_and_transfer ... ok
+test step_guard ... ok
+test tree_focus_and_cascade ... ok
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.49s
+測試組 rust-ui-bricks/readiness
+test one_slot_intent_delivery ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+測試組 rust-ui-bricks/reuse
+test animated_number_retarget ... ok
+test commands_ime_and_stale_item ... ok
+test commands_keyword_and_disabled ... ok
+test document_path ... ok
+test document_policy_and_identity ... ok
+test drop_targets_and_modal ... ok
+test separate_orders ... ok
+test shifted_tooltip ... ok
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+測試組 rust-ui-bricks/rows
+test actions_follow_stable_keys ... ok
+test list_layout_fits_and_recovers ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+測試組 rust-ui-bricks/surfaces
+test automatic_and_positioned_cards_match ... ok
+test density_changes_geometry_without_losing_focus ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+測試組 rust-ui-bricks/svg
+test native_vector_lifecycle ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+測試組 rust-ui-bricks/workspace
+test conflicting_save_retains_draft_only ... ok
+test leave_record_search_during_composition ... ok
+test persisted_defaults_are_distinct_from_missing_files ... ok
+test record_browser_rejects_foreign_directory_and_bad_file ... ok
+test record_export_from_workspace ... ok
+test saved_style_and_app_state_survive_navigation ... ok
+test workspace_record_selection_survives_theme_change ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.43s
+測試組 rust-ui-bricks/catalog
 test all_entries ... ok
 test check::controlled_station_in_catalog ... ok
 test check::embedded_programs ... ok
@@ -11,7 +285,8 @@ test export_is_exclusive ... ok
 test filters_and_reset ... ok
 test gallery_project ... ok
 test project_is_standalone ... ok
-test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.85s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.40s
+測試組 rust-ui-bricks/egui_bento
 test bento::tests::board_stale_window ... ok
 test bento::tests::board_window_round_trip ... ok
 test bento::tests::carousel_and_itinerary ... ok
@@ -26,50 +301,4 @@ test bento::tests::unified_narrow_routes ... ok
 test bento::tests::vector_preview_and_motion ... ok
 test bento::tests::workbench_keeps_live_state ... ok
 test bento::tests::wrap_and_scale ... ok
-test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.22s
-test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
-test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
-test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
-test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
-test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
-test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.19s
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
-test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
-test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.53s
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
-test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
-test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.91s
-test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.93s
-test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.12s
-回歸通過 export_cannot_cross_identical_record_mounts
-回歸通過 unavailable_records_disable_export_but_keep_clear
-回歸通過 header_cannot_cross_windows_or_republished_order
-回歸通過 frozen_export_is_single_use
-回歸通過 layout::tests::clipped_grid_reflows_once_without_replaying_children
-回歸通過 publish_or_recover_without_replaying_commands
-回歸通過 no_recovery_id_stops_only_the_affected_window
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.20s

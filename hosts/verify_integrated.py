@@ -42,7 +42,8 @@ def allocations(data):
         timings = list(map(int, match.groups()[1:]))
         check(timings == sorted(timings) and timings[2] <= 2_000_000, row)
     check({"snapshot_32x256_handoff", "snapshot_32x256_stale", "snapshot_reused_request",
-           "text_cross_window_rejection", "rejected_turn", "list_selection_and_virtual_range"}.issubset(seen), "跨視窗或快照路徑未量測")
+           "text_cross_window_rejection", "rejected_turn", "list_selection_and_virtual_range",
+           "overlay_manipulation_motion", "v6_dnd_kit_sortable_cycle"}.issubset(seen), "跨視窗、快照或直接操作路徑未量測")
     check(re.fullmatch(
         r"十萬幀時間軸及全圖層取樣 [\d.]+ms Stats \{ allocations: 0, deallocations: 0, "
         r"reallocations: 0, bytes_allocated: 0, bytes_deallocated: 0, bytes_reallocated: 0 \}", rows[-1]),
@@ -139,6 +140,45 @@ def desktop(text):
             check(len(closed) == 1 and closed[0].endswith(" 未結案 0"), name + " 未正確結案")
 
 
+def catalog_groups(rows):
+    """<summary>逐組對帳具名案例和執行結果。同一份圖鑑或展廳重播不能再當成程式庫通過。</summary>"""
+    groups = {}
+    group = None
+    for row in rows:
+        if row.startswith("測試組 "):
+            name = row.removeprefix("測試組 ")
+            check(group is None and name not in groups and re.fullmatch(r"[a-z0-9-]+/\w+", name),
+                  "重複或無效的測試組 " + name)
+            group = groups[name] = []
+            continue
+        check(group is not None, "缺少測試組 " + row)
+        case = re.fullmatch(r"test (\S+) [.]{3} ok", row)
+        if case:
+            check(case[1] not in group, "重複測試 " + case[1])
+            group.append(case[1])
+            continue
+        report = re.fullmatch(r"test result: ok[.] (\d+) passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in [0-9.]+s", row)
+        check(report and int(report[1]) == len(group), "具名測試數量和報告不符 " + row)
+        group = None
+    check(group is None and len(groups.get("rust-ui-bricks/catalog", [])) == 11
+          and len(groups.get("rust-ui-bricks/egui_bento", [])) == 14, "圖鑑或展廳案例缺漏")
+    return groups
+
+
+def catalog_log(checks, tests):
+    """<summary>從同輪圖鑑檢查和單執行緒 Cargo 結果擷取套件與目標，移除絕對路徑及建置雜湊。</summary>"""
+    rows = checks.splitlines()
+    for row in tests.splitlines():
+        if row.strip().startswith("Running "):
+            info = re.search(r"/build/([a-z0-9-]+)/[0-9a-f]+/out/(\w+)-[0-9a-f]+[)]$", row)
+            check(info, "無法識別測試檔 " + row)
+            rows.append(f"測試組 {info[1]}/{info[2]}")
+        elif row.startswith("test "):
+            rows.append(row)
+    catalog_groups(rows[2:])
+    return "\n".join(rows) + "\n"
+
+
 def comparison():
     """<summary>從固定畫面和配對範圍出發，比較雜湊清單和重建後逐圖相符的操作證明。</summary>"""
     shots = {f"bricks-{name}-1180.png" for name in (
@@ -150,6 +190,7 @@ def comparison():
     check(len(checksums) == len(expected) and set(checksums) == expected, "畫面或配對資料已變更")
     data = read("consumer")
     check(data.splitlines().count("新專案已用單一相依完成跨頁選取、凍結及確認") == 1, "缺少跨頁選取範例執行紀錄")
+    check(data.splitlines().count("新專案已用單一相依完成受控排序及拒絕重複發布") == 1, "缺少受控排序範例執行紀錄")
     check("新專案已用單一相依完成表單凍結、交付和結案" in data, "缺少表單範例執行紀錄")
     sequence = re.findall(r"^比對通過 (.+)$", data, re.M)
     check(len(sequence) == 2 * len(shots) and set(sequence[:len(shots)]) == shots
@@ -162,12 +203,9 @@ def comparison():
     catalog = read("catalog").splitlines()
     check(catalog[:2] == ["圖鑑 89 個登錄項目，118 項複製內容一致",
                           "圖鑑排版 118 份原生範例，360、700、1120 點"], "圖鑑複製或排版未驗證")
-    reports = [line for line in catalog if line.startswith("test result:")]
-    passes = [re.fullmatch(r"test result: ok[.] (\d+) passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in [0-9.]+s", row)
-              for row in reports]
-    check(all(passes), "整合測試報告有失敗、略過、過濾或格式錯誤")
-    counts = [int(m[1]) for m in passes]
-    check(counts[:2] == [11, 14] and sum(counts[2:]) == 213, "圖鑑、展廳或程式庫測試缺漏")
+    groups = catalog_groups(catalog[2:])
+    tests = groups.pop("rust-ui-bricks/catalog") + groups.pop("rust-ui-bricks/egui_bento")
+    check(len(groups) == 39 and sum(map(len, groups.values())) == 195, "程式庫或整合測試缺漏")
     lifecycle_checks = {"layout::tests::clipped_grid_reflows_once_without_replaying_children",
                         "publish_or_recover_without_replaying_commands",
                         "no_recovery_id_stops_only_the_affected_window"}
@@ -177,9 +215,14 @@ def comparison():
         "header_cannot_cross_windows_or_republished_order",
         "frozen_export_is_single_use",
     })
-    checks = [line.removeprefix("回歸通過 ") for line in catalog if line.startswith("回歸通過 ")]
-    check(len(checks) == len(lifecycle_checks) and set(checks) == lifecycle_checks, "列表、重排或主題回復證據缺漏")
-    tests = [line[5:-7] for line in catalog if line.startswith("test ") and line.endswith(" ... ok")]
+    lifecycle_checks.update({
+        "invalid_release_never_publishes_a_schedule",
+        "tab_keeps_default_focus_navigation",
+        "interrupted_board_drag_cannot_move_a_card",
+        "live_updates_follow_the_focused_item",
+    })
+    checks = [name for cases in groups.values() for name in cases if name in lifecycle_checks]
+    check(len(checks) == len(lifecycle_checks) and set(checks) == lifecycle_checks, "拖曳、列表或主題回復證據缺漏")
     check(len(tests) == len(set(tests)) == 25 and {"check::controlled_station_in_catalog",
           "check::every_preview_uses_workspace_colors", "check::gallery_source_and_links",
           "check::vector_pixels_follow_focus"}.issubset(tests), "圖鑑重播缺少具名案例")
@@ -210,13 +253,15 @@ def verify():
     verify_windows.verify(RUN / "windows.csv")
     verify_gtk_memory.verify()
     verify_pressure.verify()
-    print("鏽磚整合紀錄一致。213 項程式庫及整合測試、11 項圖鑑、14 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 33 項生命週期案例（含新增 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
+    print("鏽磚整合紀錄一致。桌面共 220 項，含 195 項程式庫及整合測試、11 項圖鑑、14 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 33 項生命週期案例（含新增 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
 
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--lifecycle"]:
         replay_lifecycle()
+    elif len(sys.argv) == 4 and sys.argv[1] == "--catalog":
+        print(catalog_log(Path(sys.argv[2]).read_text(), Path(sys.argv[3]).read_text()), end="")
     elif len(sys.argv) == 1:
         verify()
     else:
-        raise SystemExit("用法 python3 -B hosts/verify_integrated.py [--lifecycle]")
+        raise SystemExit("用法 python3 -B hosts/verify_integrated.py [--lifecycle | --catalog 圖鑑紀錄 測試紀錄]")
