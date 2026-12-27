@@ -152,6 +152,11 @@ def verify(root):
     (project / "src/main.rs").write_text(typed)
     cargo(project, "run", "--locked", "-q")
     print("新專案已用單一相依完成受控重設、空值檢查與一次性警告確認")
+    # 範例從套件直接取用列表核心及原生表格。
+    listing = guide.split("## 資料列表與穩定排序", 1)[1].split(fence + "rust\n", 1)[1].split(fence, 1)[0]
+    (project / "src/main.rs").write_text(listing)
+    cargo(project, "run", "--locked", "-q")
+    print("新專案已用單一相依完成樹狀核取、穩定排序與篩選查詢")
     # 直接執行文件中的單一相依範例，避免使用工程內部型別或私有路徑。
     selection = guide.split("## 跨頁選取與延後確認", 1)[1].split(fence + "rust\n", 1)[1].split(fence, 1)[0]
     (project / "src/main.rs").write_text(selection)

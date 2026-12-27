@@ -617,6 +617,53 @@ page.table(&["會議室", "每小時"], &rows, &mut table);
 
 展廳中的航班資料、票價、驗證碼、預約和通知都在本機示範。拖入憑證只檢查類型、檔頭和大小，不上傳、解析文件內容或掃描病毒。展廳保留航班資料、行程圖示與導覽動作。調序、附件、命令搜尋、數字過渡和提示定位由元件庫提供。核心的配置量測僅涵蓋指定路徑，文字、繪圖和表格等呈現層仍會配置記憶體。
 
+## 資料列表與穩定排序
+
+同一份資料在列表和表格中共用業務鍵。下例將核取、邏輯焦點與表格索引分開，排序只移動索引，數字不受顯示單位影響。缺值在兩個方向都排最後。相同值按鍵遞增。
+
+```rust
+use rust_ui_bricks::{
+    Cell, Table,
+    list::{AppliedFilterSet, FilterOwnership, Join, ListFocus, ListStore, TreeLink,
+           TreeSelection, ValueOrder},
+    tokens::{BricksError, CollectionId, RequestId},
+};
+
+/// <summary>從單一相依建立樹、篩選條件及表格。取得查詢票後由應用送交資料供應者。</summary>
+fn main() -> Result<(), BricksError> {
+    let keys = [30_u64, 20, 10];
+    let mut list = ListStore::<u64, 3>::new(CollectionId::try_from(1)?);
+    list.publish_collection(&keys.map(|key| (key, true)))?;
+    list.publish_order(&keys)?;
+    let tree = list.bind_tree(&keys.map(|key| TreeLink {
+        key, parent: (key != 30).then_some(30), incomplete: key == 30,
+    }), 2)?;
+    list.check_branch(&tree, 30, true, TreeSelection::Cascade)?;
+    list.set_focus(ListFocus::Row(20))?;
+    assert!(tree.check(&list, 30, TreeSelection::Cascade)?.incomplete);
+    assert!(list.row_semantics(20).is_some_and(|row| row.focused && row.selected));
+
+    let rows = [[Cell::missing("待定")], [Cell::number(8, "8 人")], [Cell::number(8, "八人")]];
+    let mut table = Table::<1>::new(10);
+    assert!(table.sort(0, false));
+    assert_eq!(table.revision_indices(&rows, &keys, 1)?, &[2, 1, 0]);
+
+    let empty = AppliedFilterSet::<u32, 2, 4>::new(Join::All);
+    let mut criteria = empty;
+    criteria.replace(1, Join::Any, ValueOrder::Set, &[2, 1, 2])?;
+    let mut draft = list.bind_filters(FilterOwnership::Local, empty, empty)?;
+    draft.edit(criteria)?;
+    let ticket = draft.apply(&mut list, None, |column| column == 1, || RequestId::try_from(1))?;
+    assert!(ticket.is_some());
+    Ok(())
+}
+```
+
+- 使用 `View::keyed_table`（業務鍵表格）時，每次核對鍵和資料。只在能保證內容、鍵和來源順序改變時都遞增版次的情況下使用 `View::revision_table`（依版次重用索引的表格）。每份資料獨立持有表格狀態。已驗證的同版次只繪製目前頁，翻頁不重新排序，變更條件、換序或拒收候選都會撤銷快取。
+- 對未載全的遠端資料使用 `SortExecution::Remote`（由供應者排序），避免在本頁重新排列。樹狀資料以 `order_tree`（依兄弟節點排序）保留階層，延遲載入的子列不繼承之前的核取命令。
+- `ListRow::semantics`（套用列語義）可直接接收 `row_semantics`（讀取列語義）。十萬列等大型唯讀鍵序以 `LogicalRows`（完整邏輯列）借用不可變鍵和呼叫端的反查緩衝。稀疏核取只適用於全部可選的集合。資料更換時重建索引並核對選取，不要按舊下標移植。
+- 無法提供完整鍵盤與輔助集合時使用 `RowAccess::Paged`（普通分頁）。同一時間只保留一份視口量測，切換頁面或視口會撤銷舊回覆。核心固定容量的配置量測不涵蓋桌面索引擴容、文字大小寫轉換、輔助節點或繪製。
+
 ## 型別化欄位與驗證
 
 數量為零、布林值為假、空字串和未填值可以分別表示。登錄時指定清空後的值，必填判定也採用這個值。例如 `Option<i32>`（可空整數）以 `None`（未填）表示清空。局部草稿立即改值，受控編輯、清空和重設只提出候選。每個視窗保留自己的表單和欄位，卸載前結束或撤銷待答提議。重建編輯器時先解除登錄，再以新掛載及正式值重新登錄。
