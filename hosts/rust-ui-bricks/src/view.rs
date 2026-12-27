@@ -526,16 +526,46 @@ impl View<'_> {
         rows: &[[crate::Cell<'_>; N]],
         table: &mut crate::Table<N>,
     ) {
+        let _ = self.search_table(labels, (rows, None, None), table);
+    }
+    /// <summary>動態資料表以原始業務鍵打破排序平手，來源重新排列不會改變同值列相對位置。</summary>
+    pub fn keyed_table<const N: usize>(
+        &mut self,
+        labels: &[&str; N],
+        rows: &[[crate::Cell<'_>; N]],
+        keys: &[u64],
+        table: &mut crate::Table<N>,
+    ) -> Result<(), crate::tokens::BricksError> {
+        self.search_table(labels, (rows, Some(keys), None), table)
+    }
+    /// <summary>資料、來源順序或鍵異動時傳入新版本。一般重繪只走目前頁，條件變更由表格自行撤銷索引。</summary>
+    pub fn revision_table<const N: usize>(
+        &mut self,
+        labels: &[&str; N],
+        rows: &[[crate::Cell<'_>; N]],
+        keys: &[u64],
+        revision: u64,
+        table: &mut crate::Table<N>,
+    ) -> Result<(), crate::tokens::BricksError> {
+        self.search_table(labels, (rows, Some(keys), Some(revision)), table)
+    }
+    /// <summary>三種表格共用條件、欄位選單、鍵盤與分頁。</summary>
+    fn search_table<const N: usize>(
+        &mut self,
+        labels: &[&str; N],
+        data: crate::table::TableRows<'_, N>,
+        table: &mut crate::Table<N>,
+    ) -> Result<(), crate::tokens::BricksError> {
         if N == 0 {
-            return;
+            return Ok(());
         }
         let id = self.ui.next_auto_id();
         if self.input(id, "搜尋表格", &mut table.query) {
-            table.first_page();
+            table.sync_filter();
         }
         self.ui
             .menu_button("欄位顯隱", |ui| table.columns(ui, labels));
-        self.draw_rows(id, labels, rows, table, true);
+        self.draw_rows(id, labels, data, table, true)
     }
     /// <summary>只繪製可排序的表格，無搜尋與欄位選單。超過一頁時保留分頁，避免資料無法抵達。</summary>
     pub fn table_rows<const N: usize>(
@@ -548,17 +578,23 @@ impl View<'_> {
             return;
         }
         let footer = rows.len() > table.pagination().page_size;
-        self.draw_rows(self.ui.next_auto_id(), labels, rows, table, footer);
+        let _ = self.draw_rows(
+            self.ui.next_auto_id(),
+            labels,
+            (rows, None, None),
+            table,
+            footer,
+        );
     }
     /// <summary>單件和組合沿用相同的欄寬及窄窗橫向捲動區，收起分頁後讓出下方空間。</summary>
     fn draw_rows<const N: usize>(
         &mut self,
         id: egui::Id,
         labels: &[&str; N],
-        rows: &[[crate::Cell<'_>; N]],
+        data: crate::table::TableRows<'_, N>,
         table: &mut crate::Table<N>,
         footer: bool,
-    ) {
+    ) -> Result<(), crate::tokens::BricksError> {
         let viewport = self.ui.available_width().floor() as i32;
         let weights = table.measure_columns(viewport);
         let width = weights.iter().sum::<i32>().max(320);
@@ -577,9 +613,11 @@ impl View<'_> {
                     zoom: 1.,
                     key: "table",
                 };
-                sheet.draw_table((0, 0), weights, labels, rows, table, footer);
+                sheet.draw_table((0, 0), weights, labels, data, table, footer)?;
                 table.column_grips(&sheet, labels, &weights, viewport);
-            });
+                Ok(())
+            })
+            .inner
     }
 }
 

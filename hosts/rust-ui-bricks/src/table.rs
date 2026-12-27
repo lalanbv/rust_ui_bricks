@@ -2,23 +2,25 @@
 use crate::{
     list::{
         ColumnDef, ColumnKey, ColumnLayoutEngine, ColumnPin, ColumnResized, ResizeMode,
-        SortDirection, TableEngine, TablePagination,
+        SortDirection, SortExecution, SortKind, SortRule, SortValue, TableEngine, TablePagination,
     },
     skin::*,
-    tokens::ResizeTicket,
+    tokens::{BricksError, ResizeTicket},
 };
-use std::{borrow::Cow, cmp::Ordering};
+use std::borrow::Cow;
 
 #[derive(Clone, Debug)]
 pub struct Cell<'a> {
     pub text: Cow<'a, str>,
     number: Option<i64>,
+    missing: bool,
 }
 impl<'a> Cell<'a> {
     /// <summary>一般內容以顯示文字排序，可以借用既有字串。</summary>
     pub fn text(label: impl Into<Cow<'a, str>>) -> Self {
         Self {
             text: label.into(),
+            missing: false,
             number: None,
         }
     }
@@ -26,22 +28,50 @@ impl<'a> Cell<'a> {
     pub fn number(value: i64, label: impl Into<Cow<'a, str>>) -> Self {
         Self {
             text: label.into(),
+            missing: false,
             number: Some(value),
         }
     }
-    /// <summary>混合型別的欄位中，數值排在文字之前，維持可傳遞的比較關係。</summary>
-    fn compare(&self, other: &Self) -> Ordering {
-        match (self.number, other.number) {
-            (Some(a), Some(b)) => a.cmp(&b),
-            (None, None) => self.text.cmp(&other.text),
-            (Some(_), None) => Ordering::Less,
-            _ => Ordering::Greater,
+    /// <summary>缺值的顯示文字仍可搜尋。升序與降序都把缺值放在最後。</summary>
+    pub fn missing(label: impl Into<Cow<'a, str>>) -> Self {
+        Self {
+            text: label.into(),
+            missing: true,
+            number: None,
         }
     }
+    /// <summary>混合型別的欄位中，數值排在文字之前，維持可傳遞的比較關係。</summary>
+    fn value(&self) -> SortValue<'_> {
+        match self.number {
+            _ if self.missing => SortValue::Null,
+            Some(n) => SortValue::Integer(n),
+            None => SortValue::Text(&self.text),
+        }
+    }
+    /// <summary>完全相符和純英數搜尋毋須建立小寫副本。其他語系沿用完整的小寫轉換。</summary>
+    fn matches(&self, needle: &str) -> bool {
+        if needle.is_empty() || self.text.contains(needle) {
+            return true;
+        }
+        if self.text.is_ascii() {
+            return self
+                .text
+                .as_bytes()
+                .windows(needle.len())
+                .any(|s| s.eq_ignore_ascii_case(needle.as_bytes()));
+        }
+        self.text.to_lowercase().contains(needle)
+    }
 }
+/// <summary>只有呼叫端能保證內容與鍵序不可變時，才提供可重用的資料版次。</summary>
+pub(crate) type TableRows<'a, const N: usize> =
+    (&'a [[Cell<'a>; N]], Option<&'a [u64]>, Option<u64>);
 pub struct Table<const N: usize> {
     engine: TableEngine<N, N>,
     pub(crate) query: String,
+    needle: String,
+    scratch: Vec<usize>,
+    cached: Option<(u64, usize)>,
     layout: ColumnLayoutEngine<N>,
     measured: Option<(i32, [i32; N])>,
     drag: Option<(usize, ResizeTicket, f32, egui::Id)>,
@@ -57,6 +87,9 @@ impl<const N: usize> Table<N> {
         Self {
             engine,
             query: String::new(),
+            needle: String::new(),
+            scratch: Vec::new(),
+            cached: None,
             layout: ColumnLayoutEngine::new(),
             measured: None,
             drag: None,
@@ -65,7 +98,11 @@ impl<const N: usize> Table<N> {
     }
     /// <summary>使用從零起算的欄位索引。複選模式依操作先後保留各欄排序優先權。</summary>
     pub fn sort(&mut self, column: usize, multi: bool) -> bool {
-        column < N && self.engine.toggle_sort(column as u32 + 1, multi).is_ok()
+        let changed = column < N && self.engine.toggle_sort(column as u32 + 1, multi).is_ok();
+        if changed {
+            self.cached = None;
+        }
+        changed
     }
     /// <summary>欄位選單保留至少一欄，避免資料表失去可還原的入口。</summary>
     pub fn columns(&mut self, ui: &mut egui::Ui, labels: &[&str; N]) {
@@ -80,10 +117,20 @@ impl<const N: usize> Table<N> {
             }
         }
     }
-    /// <summary>每次變更搜尋字串，從結果的第一頁開始。</summary>
+    /// <summary>每次變更生效的搜尋字串，從結果的第一頁開始。</summary>
     pub fn filter(&mut self, query: &str) {
         if self.query != query {
-            self.query = query.into();
+            self.query.clear();
+            self.query.push_str(query);
+            self.sync_filter();
+        }
+    }
+    /// <summary>介面與程式設定共用正規化條件。大小寫與頭尾空白不改變目前頁。</summary>
+    pub(crate) fn sync_filter(&mut self) {
+        let next = self.query.trim().to_lowercase();
+        if self.needle != next {
+            self.needle = next;
+            self.cached = None;
             self.first_page();
         }
     }
@@ -97,33 +144,87 @@ impl<const N: usize> Table<N> {
     }
     /// <summary>依引擎記錄的欄位優先順序比較資料，保留票價等欄位的數值排序。</summary>
     pub fn indices(&mut self, rows: &[[Cell<'_>; N]]) -> Vec<usize> {
-        let needle = self.query.trim().to_lowercase();
-        let mut indices: Vec<_> = (0..rows.len())
-            .filter(|&i| {
-                needle.is_empty()
-                    || rows[i]
-                        .iter()
-                        .any(|c| c.text.to_lowercase().contains(&needle))
-            })
-            .collect();
-        if !self.engine.sorts().is_empty() {
-            indices.sort_by(|&a, &b| {
-                for key in self.engine.sorts() {
-                    let col = key.column_id as usize - 1;
-                    let cmp = rows[a][col].compare(&rows[b][col]);
-                    if !cmp.is_eq() {
-                        return if key.direction == SortDirection::Asc {
-                            cmp
-                        } else {
-                            cmp.reverse()
-                        };
-                    }
-                }
-                Ordering::Equal
-            });
+        let mut indices = Vec::new();
+        // 舊入口不接受自訂鍵或比較器。若未來欄位規格不再相容，避免發布未驗證的半排序結果。
+        if self.build(rows, None::<&[usize]>, &mut indices).is_err() {
+            indices.clear();
+            self.engine.set_total_rows(0);
         }
-        self.engine.set_total_rows(indices.len());
         indices
+    }
+    /// <summary>由應用提供不可重複且跨重排穩定的鍵。失敗時不發布頁數，呼叫端應丟棄暫存內容。</summary>
+    pub fn keyed_indices<K: Copy + Ord>(
+        &mut self,
+        rows: &[[Cell<'_>; N]],
+        keys: &[K],
+        scratch: &mut Vec<usize>,
+    ) -> Result<(), BricksError> {
+        self.build(rows, Some(keys), scratch)
+    }
+    /// <summary>原始列號用於舊介面。新介面先檢查全部業務鍵，篩選不得掩蓋重複列。只有有效資料才能更新分頁。</summary>
+    fn build<K: Copy + Ord>(
+        &mut self,
+        rows: &[[Cell<'_>; N]],
+        keys: Option<&[K]>,
+        scratch: &mut Vec<usize>,
+    ) -> Result<(), BricksError> {
+        self.cached = None;
+        scratch.clear();
+        if let Some(keys) = keys {
+            if keys.len() != rows.len() {
+                return Err(BricksError::invalid("list.key_count"));
+            }
+            if !self.needle.is_empty() {
+                scratch.extend(0..rows.len());
+                scratch.sort_unstable_by_key(|&i| keys[i]);
+                if scratch.windows(2).any(|p| keys[p[0]] == keys[p[1]]) {
+                    return Err(BricksError::invalid("list.duplicate_row_key"));
+                }
+                scratch.clear();
+            }
+        }
+        scratch.extend((0..rows.len()).filter(|&i| {
+            self.needle.is_empty() || rows[i].iter().any(|cell| cell.matches(&self.needle))
+        }));
+        if keys.is_some() || !self.engine.sorts().is_empty() {
+            let spec = self
+                .engine
+                .sort_spec(SortExecution::Local { complete: true }, |_| {
+                    Some(SortRule::new(SortKind::Mixed))
+                })?;
+            let cell = |i: usize, c: ColumnKey| rows[i][c.0 as usize - 1].value();
+            if let Some(keys) = keys {
+                spec.order_indices(scratch, |i| keys[i], cell)?;
+            } else {
+                spec.order_indices(scratch, |i| i, cell)?;
+            }
+        }
+        self.engine.set_total_rows(scratch.len());
+        Ok(())
+    }
+    /// <summary>借用本版次的完整結果。呼叫端每次修改內容、鍵或來源順序都必須遞增版次。翻頁、重繪不觸發重算。</summary>
+    pub fn revision_indices(
+        &mut self,
+        rows: &[[Cell<'_>; N]],
+        keys: &[u64],
+        revision: u64,
+    ) -> Result<&[usize], BricksError> {
+        self.prepare((rows, Some(keys), Some(revision)))?;
+        Ok(&self.scratch)
+    }
+    /// <summary>只記住一份已驗證結果。拒收後清除可重用資格，避免下一幀誤取未完成的索引。</summary>
+    fn prepare(&mut self, (rows, keys, revision): TableRows<'_, N>) -> Result<(), BricksError> {
+        let marker = revision.map(|id| (id, rows.len()));
+        if marker.is_some() && self.cached == marker && keys.is_some_and(|k| k.len() == rows.len())
+        {
+            return Ok(());
+        }
+        let mut scratch = std::mem::take(&mut self.scratch);
+        let result = self.build(rows, keys, &mut scratch);
+        self.scratch = scratch;
+        result?;
+        self.cached = marker;
+        Ok(())
     }
     /// <summary>將所有可用寬度分給顯示中的欄位，避免隱藏後仍需捲動。</summary>
     pub(crate) fn widths(&self, width: i32) -> [i32; N] {
@@ -313,7 +414,7 @@ impl Sheet<'_> {
         rows: &[[Cell<'_>; N]],
         state: &mut Table<N>,
     ) {
-        self.draw_table(origin, widths, labels, rows, state, true);
+        let _ = self.draw_table(origin, widths, labels, (rows, None, None), state, true);
     }
     /// <summary>單件表格與完整表格共用排序、表頭及資料列，只有分頁區按需保留。</summary>
     pub(crate) fn draw_table<const N: usize>(
@@ -321,13 +422,14 @@ impl Sheet<'_> {
         origin: (i32, i32),
         widths: [i32; N],
         labels: &[&str; N],
-        rows: &[[Cell<'_>; N]],
+        data: TableRows<'_, N>,
         state: &mut Table<N>,
         footer: bool,
-    ) {
+    ) -> Result<(), BricksError> {
         if N == 0 {
-            return;
+            return Ok(());
         }
+        let rows = data.0;
         let s = self;
         let t = self.t;
         let (left, top) = origin;
@@ -367,6 +469,31 @@ impl Sheet<'_> {
             }
             let w = widths[i] + extra;
             xs[i] = (x, w);
+            let bounds = (x - 13, top, w, 45);
+            let id = s.ui.id().with((s.key, "sort", origin, i));
+            let response = s.hit_with_ring(bounds, label, egui::Sense::click(), id, true);
+            if response.hovered() {
+                s.tile(
+                    (x - 11, top + 2, w - 4, 41),
+                    8,
+                    t.blue.gamma_multiply(0.07),
+                    CLEAR,
+                );
+            }
+            if response.clicked() {
+                response.request_focus();
+                state.sort(i, s.ui.input(|i| i.modifiers.shift));
+                s.ui.ctx().request_repaint();
+            }
+            x += w;
+        }
+        // 所有欄位等輸入結束才讀取結果。切換第二欄時，第一欄也能在同一幀移除舊排序。
+        for (i, label) in labels.iter().enumerate() {
+            let (x, w) = xs[i];
+            if w == 0 {
+                continue;
+            }
+            let id = s.ui.id().with((s.key, "sort", origin, i));
             let sort = state.engine.sort_priority_of(i as u32 + 1);
             let max_label = w - if sort.is_some() { 52 } else { 22 };
             s.leading((x, top + 2, max_label, 42), label, 12.8, true, t.dim);
@@ -395,12 +522,37 @@ impl Sheet<'_> {
                     s.text((a + 13, top + 23), L, &rank.to_string(), 11., true, t.blue);
                 }
             }
-            if s.click((x - 12, top + 1, w, 43), label) {
-                state.sort(i, s.ui.input(|i| i.modifiers.shift));
-            }
-            x += w;
+            s.ui.ctx().accesskit_node_builder(id, |node| {
+                use egui::accesskit::{Role, SortDirection as Direction};
+                node.set_role(Role::ColumnHeader);
+                node.set_label(*label);
+                if let Some((rank, dir)) = state.engine.sort_priority_of(i as u32 + 1) {
+                    let (direction, name) = if dir == SortDirection::Asc {
+                        (Direction::Ascending, "升序")
+                    } else {
+                        (Direction::Descending, "降序")
+                    };
+                    node.set_sort_direction(direction);
+                    node.set_description(format!(
+                        "{name}，第 {rank} 順位。按住 Shift 可加選排序欄"
+                    ));
+                } else {
+                    node.set_description("可排序，按住 Shift 可加選排序欄");
+                }
+            });
         }
-        let indices = state.indices(rows);
+        if let Err(err) = state.prepare(data) {
+            s.text(
+                (left + width / 2, top + height / 2 + 21),
+                C,
+                "資料列識別有誤",
+                14.,
+                true,
+                t.danger,
+            );
+            return Err(err);
+        }
+        let indices = &state.scratch;
         let p = state.pagination();
         for (i, &row) in indices[p.start_row..p.end_row].iter().enumerate() {
             for (cell, &(x, w)) in rows[row].iter().zip(&xs) {
@@ -426,7 +578,7 @@ impl Sheet<'_> {
             );
         }
         if !footer {
-            return;
+            return Ok(());
         }
         let mut index = p.page_index;
         if s.pagination(
@@ -438,6 +590,7 @@ impl Sheet<'_> {
         ) {
             state.engine.set_page_index(index);
         }
+        Ok(())
     }
     /// <summary>與表格共用的獨立分頁條。筆數縮減時先夾回有效頁，再處理上一頁或下一頁。</summary>
     fn pagination(

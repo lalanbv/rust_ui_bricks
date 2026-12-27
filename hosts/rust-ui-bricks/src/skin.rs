@@ -329,6 +329,17 @@ impl Sheet<'_> {
     }
     /// <summary>由控制項決定穩定識別，視窗縮放使按鈕改變座標時保留焦點。</summary>
     pub(crate) fn hit_with_id(&self, b: Box2, label: &str, sense: Sense, id: egui::Id) -> Response {
+        self.hit_with_ring(b, label, sense, id, false)
+    }
+    /// <summary>緊貼裁切邊界的表頭使用內框，保留完整命中區。一般按鈕仍使用原有外框。</summary>
+    pub(crate) fn hit_with_ring(
+        &self,
+        b: Box2,
+        label: &str,
+        sense: Sense,
+        id: egui::Id,
+        inset: bool,
+    ) -> Response {
         let r = self
             .ui
             .interact(self.rect(b), id, sense)
@@ -336,10 +347,18 @@ impl Sheet<'_> {
         r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, self.ui.is_enabled(), label));
         if r.has_focus() {
             self.ui.painter().rect_stroke(
-                r.rect.expand(2.),
+                if inset {
+                    r.rect.shrink(2.)
+                } else {
+                    r.rect.expand(2.)
+                },
                 8,
                 Stroke::new(1.5_f32, self.t.blue),
-                StrokeKind::Outside,
+                if inset {
+                    StrokeKind::Inside
+                } else {
+                    StrokeKind::Outside
+                },
             );
         }
         r
