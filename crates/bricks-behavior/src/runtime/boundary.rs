@@ -111,6 +111,20 @@ impl Runtime {
         sink: &mut dyn IntentSink,
         limit: usize,
     ) -> Result<usize, BricksError> {
+        self.dispatch_ready(id, sink, limit, |_| Ok(true))
+    }
+
+    /// <summary>每筆出列前先由接收端確認能立即接手。暫時滿載回傳 Ok(false)，停止本批並保留隊首。</summary>
+    /// <remarks>就緒檢查只能嘗試保留下一個位置，不得阻塞或執行業務。成功後立即進入唯一的
+    /// IntentSink::dispatch。尚未進入接收器的項目在檢查失敗後仍待交付，已交付的前綴可查 close_progress。
+    /// 宿主應在下一個安全回合重試。關閉期間以 with_host 保留未交付項，待清空再確認結案。</remarks>
+    pub fn dispatch_ready<S: IntentSink + ?Sized>(
+        &mut self,
+        id: WindowId,
+        sink: &mut S,
+        limit: usize,
+        ready: impl FnMut(&mut S) -> Result<bool, BricksError>,
+    ) -> Result<usize, BricksError> {
         let index = self
             .windows
             .iter()
@@ -120,7 +134,7 @@ impl Runtime {
                     && win.state != WindowLifecycle::Closed
             })
             .ok_or_else(|| BricksError::stale("window.unavailable"))?;
-        self.deliver_batch(index, sink, limit)
+        self.deliver_ready(index, sink, limit, ready)
     }
 
     /// <summary>只在失敗隔離後交給新的接收器。此操作不恢復視窗資格，也不重送造成失敗的那筆。</summary>
@@ -129,6 +143,17 @@ impl Runtime {
         id: WindowId,
         replacement: &mut dyn IntentSink,
         limit: usize,
+    ) -> Result<usize, BricksError> {
+        self.recover_ready(id, replacement, limit, |_| Ok(true))
+    }
+
+    /// <summary>隔離後由獨立接管者逐筆確認可用空間。滿載只暫停交付，不解除失敗隔離。</summary>
+    pub fn recover_ready<S: IntentSink + ?Sized>(
+        &mut self,
+        id: WindowId,
+        replacement: &mut S,
+        limit: usize,
+        ready: impl FnMut(&mut S) -> Result<bool, BricksError>,
     ) -> Result<usize, BricksError> {
         let index = self
             .windows
@@ -139,7 +164,7 @@ impl Runtime {
                     && win.state == WindowLifecycle::Closing
             })
             .ok_or_else(|| BricksError::stale("window.not_isolated"))?;
-        self.deliver_batch(index, replacement, limit)
+        self.deliver_ready(index, replacement, limit, ready)
     }
 
     /// <summary>已取得槽位後每筆只取一次佇列，進入接收器時不保留視窗借用。</summary>
@@ -149,9 +174,28 @@ impl Runtime {
         sink: &mut dyn IntentSink,
         limit: usize,
     ) -> Result<usize, BricksError> {
+        self.deliver_ready(index, sink, limit, |_| Ok(true))
+    }
+
+    /// <summary>先截取本批可交付數。就緒檢查在出列前進行，故障時保留該筆，進入分派後故障則不重送。</summary>
+    fn deliver_ready<S: IntentSink + ?Sized>(
+        &mut self,
+        index: usize,
+        sink: &mut S,
+        limit: usize,
+        mut ready: impl FnMut(&mut S) -> Result<bool, BricksError>,
+    ) -> Result<usize, BricksError> {
         let id = self.windows[index].id;
         let count = limit.min(self.windows[index].pending_intent_count());
         for offset in 0..count {
+            let available = guard(|| ready(sink)).inspect_err(|error| {
+                if error.kind == ErrorKind::HostFailure {
+                    self.isolate(id, "host.readiness_failed");
+                }
+            })?;
+            if !available {
+                return Ok(offset);
+            }
             let Some(intent) = self.windows[index].take_intent() else {
                 return Ok(offset);
             };

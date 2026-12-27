@@ -532,3 +532,195 @@ fn shutdown_stops_using_a_faulty_shared_receiver() -> Result<(), BricksError> {
     );
     Ok(())
 }
+
+/// <summary>零額度與空佇列不碰接收器。部分交付後滿載，即使主動關閉及銷毀也保留餘項。</summary>
+#[test]
+fn readiness_keeps_fifo_and_close_waits_for_the_tail() -> Result<(), BricksError> {
+    let (mut rt, inbox) = Runtime::with_host(
+        RuntimeBudget {
+            max_intents_per_window: 3,
+            ..budget()
+        },
+        0,
+    )?;
+    let id = rt.create_window()?;
+    let node = host(&mut rt, id)?;
+    let mut sink = RecordingSink::with_capacity(3);
+    let forbidden = |_: &mut RecordingSink| Err(BricksError::host_failure("test.unexpected"));
+    assert_eq!(rt.dispatch_ready(id, &mut sink, 3, forbidden)?, 0);
+    let mut accepted = Vec::with_capacity(3);
+    for key in 1..=3 {
+        let event = ComponentIntent::ShortcutTriggered {
+            window: id,
+            action: ActionId::try_from(key)?,
+        };
+        session(&mut rt, id)?.enqueue_intent(event)?;
+        accepted.push(event);
+    }
+    assert_eq!(
+        rt.dispatch_ready(id, &mut sink, 0, |_| {
+            Err(BricksError::host_failure("test.unexpected"))
+        })?,
+        0
+    );
+    let mut checks = 0;
+    assert_eq!(
+        rt.dispatch_ready(id, &mut sink, usize::MAX, |s| {
+            checks += 1;
+            Ok(s.intents.is_empty())
+        })?,
+        1
+    );
+    assert_eq!(checks, 2);
+    assert_eq!(sink.intents, accepted[..1]);
+    rt.begin_shutdown();
+    assert!(rt.acknowledge_cleanup(node));
+    for _ in 0..100 {
+        assert_eq!(rt.dispatch_ready(id, &mut sink, 2, |_| { Ok(false) })?, 0);
+        rt.finish_shutdown(None);
+        assert_eq!(rt.state(), RuntimeState::Quiescing);
+        assert!(inbox.monitor().report().is_none());
+        let p = rt.close_progress();
+        assert_eq!(
+            (p.accepted, p.delivered, p.pending, p.abandoned),
+            (3, 1, 2, 0)
+        );
+    }
+    assert_eq!(rt.dispatch_ready(id, &mut sink, 1, |_| { Ok(true) })?, 1);
+    assert_eq!(sink.intents, accepted[..2]);
+    drop(rt);
+    // 轉交緊急通道後只能交付最後一筆。
+    let mut owner = inbox
+        .try_take()
+        .ok_or(BricksError::stale("test.transfer"))?;
+    assert_eq!(owner.dispatch_ready(id, &mut sink, 2, |_| { Ok(true) })?, 1);
+    owner.finish_shutdown(None);
+    assert_eq!(owner.state(), RuntimeState::Closed);
+    assert!(
+        owner
+            .dispatch_ready(id, &mut sink, 2, |_| { Ok(true) })
+            .is_err()
+    );
+    assert_eq!(sink.intents, accepted);
+    assert!(inbox.monitor().report().is_some_and(|r| {
+        r.transferred && r.progress.delivered == 3 && r.progress.abandoned == 0
+    }));
+    Ok(())
+}
+
+/// <summary>回報忙碌和宿主故障分開裁決。出列前故障保留當筆，獨立接管者也可暫停或失敗。</summary>
+#[test]
+fn readiness_failure_recovers_the_current_item_once() -> Result<(), BricksError> {
+    let (mut rt, inbox) = Runtime::with_host(
+        RuntimeBudget {
+            max_windows: 2,
+            max_intents_per_window: 2,
+            ..budget()
+        },
+        0,
+    )?;
+    let id = rt.create_window()?;
+    let peer = rt.create_window()?;
+    let nodes = [host(&mut rt, id)?, host(&mut rt, peer)?];
+    let first = ComponentIntent::ShortcutTriggered {
+        window: id,
+        action: ActionId::try_from(1)?,
+    };
+    let next = ComponentIntent::ShortcutTriggered {
+        window: id,
+        action: ActionId::try_from(2)?,
+    };
+    let other = ComponentIntent::ShortcutTriggered {
+        window: peer,
+        action: ActionId::try_from(3)?,
+    };
+    session(&mut rt, id)?.enqueue_intent(first)?;
+    session(&mut rt, id)?.enqueue_intent(next)?;
+    session(&mut rt, peer)?.enqueue_intent(other)?;
+    let mut sink = RecordingSink::with_capacity(2);
+    let busy = BricksError::action_busy("test.busy");
+    let failed = BricksError::host_failure("test.closed");
+    assert_eq!(
+        rt.dispatch_ready(id, &mut sink, 2, |_| { Err(busy) }),
+        Err(busy)
+    );
+    assert!(rt.diagnostics().is_empty());
+    assert_eq!(session(&mut rt, id)?.health(), HealthState::Healthy);
+    assert_eq!(
+        rt.dispatch_ready(id, &mut sink, 2, |s| {
+            if s.intents.is_empty() {
+                Ok(true)
+            } else {
+                Err(failed)
+            }
+        }),
+        Err(failed)
+    );
+    assert_eq!(sink.intents, [first]);
+    assert_eq!(session(&mut rt, id)?.health(), HealthState::Failed);
+    assert_eq!(session(&mut rt, id)?.pending_intent_count(), 1);
+    assert!(
+        rt.dispatch_ready(id, &mut sink, 1, |_| { Ok(true) })
+            .is_err()
+    );
+    let mut replacement = RecordingSink::with_capacity(2);
+    assert_eq!(
+        rt.recover_ready(id, &mut replacement, 2, |_| { Ok(false) })?,
+        0
+    );
+    assert_eq!(
+        rt.recover_ready(id, &mut replacement, 2, |_| { Err(failed) }),
+        Err(failed)
+    );
+    assert_eq!(rt.diagnostics().len(), 1);
+    assert_eq!(rt.diagnostics()[0].code, "host.readiness_failed");
+    assert_eq!(rt.dispatch_guarded(peer, &mut replacement, 2)?, 1);
+    assert_eq!(replacement.intents, [other]);
+    rt.begin_shutdown();
+    for ticket in nodes {
+        assert!(rt.acknowledge_cleanup(ticket));
+    }
+    rt.finish_shutdown(None);
+    assert_eq!(session(&mut rt, peer)?.state(), WindowLifecycle::Closed);
+    assert_eq!(
+        rt.recover_ready(id, &mut replacement, 1, |_| { Ok(true) })?,
+        1
+    );
+    assert_eq!(replacement.intents, [other, next]);
+    rt.finish_shutdown(None);
+    assert!(inbox.monitor().report().is_some_and(|r| {
+        r.state == RuntimeState::Closed && r.progress.delivered == 3 && r.progress.abandoned == 0
+    }));
+    Ok(())
+}
+
+/// <summary>就緒檢查展開時不把隊首算成交付。已失敗的原接收器不再被呼叫。</summary>
+#[test]
+#[cfg_attr(panic = "abort", ignore = "由 verify_core.py 隔離執行並核對中止原因")]
+fn readiness_unwind_keeps_unattempted_item() -> Result<(), BricksError> {
+    let (mut rt, inbox) = Runtime::with_host(budget(), 0)?;
+    let id = rt.create_window()?;
+    let node = host(&mut rt, id)?;
+    let accepted = fill(&mut rt, id)?;
+    let mut original = RecordingSink::with_capacity(1);
+    let result = rt.dispatch_ready(id, &mut original, 1, |_| {
+        panic!("模擬就緒檢查展開");
+    });
+    assert_eq!(
+        result,
+        Err(BricksError::host_failure("host.callback_unwind"))
+    );
+    assert_eq!(rt.diagnostics()[0].code, "host.readiness_failed");
+    assert!(rt.acknowledge_cleanup(node));
+    rt.finish_shutdown(Some(&mut original));
+    assert!(original.intents.is_empty());
+    assert_eq!(rt.close_progress().pending, 1);
+    let mut other = RecordingSink::with_capacity(1);
+    assert_eq!(rt.recover_ready(id, &mut other, 1, |_| { Ok(true) })?, 1);
+    assert_eq!(other.intents, [accepted]);
+    rt.finish_shutdown(None);
+    assert!(inbox.monitor().report().is_some_and(|r| {
+        r.state == RuntimeState::Closed && r.progress.accepted == 1 && r.progress.delivered == 1
+    }));
+    Ok(())
+}

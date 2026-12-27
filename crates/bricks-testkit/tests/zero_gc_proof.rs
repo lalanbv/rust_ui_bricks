@@ -206,6 +206,7 @@ fn measure_mixed_turn() {
         dispatch: 32,
         cleanup: 32,
     };
+    let mut slot = RecordingSink::with_capacity(1);
     measure_zero_gc("mixed_turn_full", 10_000, || {
         let jobs: [_; 16] = std::array::from_fn(|_| {
             let request = rt.next_request_id().unwrap();
@@ -241,7 +242,13 @@ fn measure_mixed_turn() {
                     i.input += 1;
                 }
                 WorkClass::Dispatch => {
-                    let delivered = rt.window_mut(id).unwrap().take_intent();
+                    // 每輪只允許接收一筆，已滿時的第二筆留在原位，下一輪再試。
+                    assert_eq!(
+                        rt.dispatch_ready(id, &mut slot, 2, |s| { Ok(s.intents.is_empty()) })
+                            .unwrap(),
+                        1
+                    );
+                    let delivered = slot.intents.pop();
                     assert_eq!(
                         delivered,
                         Some(ComponentIntent::ValueProposed {

@@ -1,4 +1,4 @@
-"""<summary>從同一工作區執行純核心測試。中止型目標的三項故障注入必須在獨立實例驗證。</summary>"""
+"""<summary>從同一工作區執行純核心測試。中止型目標的四項故障注入必須在獨立實例驗證。</summary>"""
 import argparse
 import json
 import os
@@ -12,11 +12,14 @@ ROOT = Path(__file__).resolve().parents[2]
 WASI = "wasm32-wasip2"
 INTEL = "x86_64-apple-darwin"
 DEATHS = {
+    "readiness_unwind_keeps_unattempted_item": "模擬就緒檢查展開",
     "host_unwind_has_fixed_diagnostics": "模擬外部介面展開",
     "receiver_unwind_quarantines_only_the_faulty_window": "模擬接收器展開",
     "shutdown_stops_using_a_faulty_shared_receiver": "模擬接收器展開",
 }
-RECOVERABLE = {"host_faults_have_fixed_diagnostics", "explicit_host_failure_preserves_only_the_undelivered_tail"}
+RECOVERABLE = {"readiness_failure_recovers_the_current_item_once",
+               "readiness_keeps_fifo_and_close_waits_for_the_tail",
+               "host_faults_have_fixed_diagnostics", "explicit_host_failure_preserves_only_the_undelivered_tail"}
 
 
 def execute(args, timeout=90):
@@ -105,10 +108,10 @@ def verify(target, binaries, runner):
         if name == "window_cleanup":
             if not RECOVERABLE.union(DEATHS).issubset(cases):
                 raise ValueError("回呼故障案例缺漏")
-            if not isolated and (log.count("panicked at") != 3 or
+            if not isolated and (log.count("panicked at") != len(DEATHS) or
                                  any(log.count(message) != list(DEATHS.values()).count(message)
                                      for message in set(DEATHS.values()))):
-                raise ValueError("未觀察到三次預期展開")
+                raise ValueError("預期展開次數或來源錯誤")
             for case in sorted(isolated):
                 # 每份故障都須單獨啟動，絕不把失敗回傳碼本身當作通過。
                 probe = subprocess.run([*runner, binary, "--ignored", "--exact", case,
@@ -130,7 +133,7 @@ def verify(target, binaries, runner):
         if name == "zero_gc_proof":
             counters(log)
     probes = len(DEATHS) if target == WASI else 0
-    if total + probes < 198:
+    if total + probes < 201:
         raise ValueError("核心測試缺漏")
     print(target, "測試檔", len(binaries), "一般通過", total, "獨立預期中止", probes)
 
