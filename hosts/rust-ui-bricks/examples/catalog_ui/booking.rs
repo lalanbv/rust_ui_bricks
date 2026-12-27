@@ -7,6 +7,7 @@ pub fn workspace(embedded: bool) -> impl FnMut(&mut View<'_>) {
     let mut duration = 90;
     let mut owner = String::new();
     let mut notices = Notices::default();
+    let mut booking_keys = Vec::<u64>::new();
     let mut confirmed: Vec<[Cell<'static>; 4]> = Vec::new();
     let mut bookings = Table::new(4);
     let mut seats = SeatMapEngine::<2, 6>::new(12, None);
@@ -161,6 +162,8 @@ pub fn workspace(embedded: bool) -> impl FnMut(&mut View<'_>) {
                             } else {
                                 owner.trim()
                             };
+                            // 這份紀錄只增加，因此筆數同時提供穩定鍵及列表版次。
+                            booking_keys.insert(0, confirmed.len() as u64 + 1);
                             confirmed.insert(
                                 0,
                                 [
@@ -237,11 +240,18 @@ pub fn workspace(embedded: bool) -> impl FnMut(&mut View<'_>) {
         if section != 1 && !confirmed.is_empty() {
             page.card("history", |ui| {
                 ui.title("本次預約紀錄");
-                ui.table(
-                    &["預約人", "時段", "人數", "時長"],
-                    &confirmed,
-                    &mut bookings,
-                );
+                if ui
+                    .revision_table(
+                        &["預約人", "時段", "人數", "時長"],
+                        &confirmed,
+                        &booking_keys,
+                        confirmed.len() as u64,
+                        &mut bookings,
+                    )
+                    .is_err()
+                {
+                    ui.note("無法核對預約紀錄，請重新載入。");
+                }
             });
         }
         if section == 2 && confirmed.is_empty() {

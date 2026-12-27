@@ -603,12 +603,12 @@ fn display_row(
     } else {
         ListRow::new(spec.label, spec.checked())
     };
-    app.rows.entry(
-        ui,
-        app.view,
-        item.selectable(!spec.disabled),
-        row,
-        t,
-        &mut out.row,
-    );
+    // 全部呈現模式都使用同一導覽位置。遮罩與權限仍可額外限制操作。
+    let item = if let Some(state) = app.data.records.store.row_semantics(row.key) {
+        item.semantics(state)
+            .selectable(!spec.disabled && !state.disabled)
+    } else {
+        item.selectable(!spec.disabled)
+    };
+    app.rows.entry(ui, app.view, item, row, t, &mut out.row);
 }

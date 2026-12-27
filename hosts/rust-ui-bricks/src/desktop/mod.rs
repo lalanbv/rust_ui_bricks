@@ -446,7 +446,7 @@ impl App {
                 self.handoff = Some((id, accepted));
             }
             // 只有名稱本身出錯才把設定頁焦點帶回名稱，磁碟衝突等全域問題保留當前焦點。
-            let (_,_,name_error)=self.data.name_feedback();
+            let (_, _, name_error) = self.data.name_feedback();
             if self.data.error
                 && (self.data.screen != Screen::Settings || !name_error.is_empty())
                 && let Some(field) = field_response
