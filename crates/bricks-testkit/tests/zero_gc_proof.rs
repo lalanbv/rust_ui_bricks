@@ -946,6 +946,34 @@ fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
         });
         assert!(manip.retarget(id, g1, target));
         assert!(!manip.retarget(id, g1, target));
+        // MAN-14、MAN-39。以容器捲動後的量測計算預覽本地位置及反向縮排的放置線。
+        use bricks_behavior::{
+            CoordinateSpace, DragFrame, DragPoint, DropBounds, IndicatorGeometry,
+        };
+        let frame = DragFrame {
+            revision: g1,
+            container_in_window: (20, 50),
+            scroll: (5, 6),
+            preview_in_window: (18, 39),
+        };
+        let point = DragPoint {
+            revision: g1,
+            space: CoordinateSpace::Container,
+            x: moved.x,
+            y: moved.y,
+        };
+        let local = frame.convert(point, CoordinateSpace::Preview).unwrap();
+        assert_eq!((local.x, local.y), (-3, 17));
+        let bounds = DropBounds {
+            origin: point,
+            width: 100,
+            height: 40,
+            indent: 10,
+            direction: bricks_tokens::Direction::Rtl,
+        };
+        assert!(
+            matches!(core::hint::black_box(manip.indicator(id,3,bounds)),Some(IndicatorGeometry::Line{right,..}) if right.x==90 && right.y==52)
+        );
         assert!(matches!(
             manip.drag_sample(
                 id,

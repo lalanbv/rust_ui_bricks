@@ -91,6 +91,13 @@ def counters(log):
 
 # 逐項比對執行名稱，防止只用無關的新增測試補足總數。
 LIFECYCLE = {
+    "drag_preview": {
+        "conversion_preserves_space_scroll_and_revision",
+        "grip_focus_tracks_input_and_falls_back_after_unmount",
+        "insertion_mark_mirrors_only_the_leading_indent",
+        "recovery_retires_drag_and_pending_paint",
+        "theme_publication_changes_paint_without_changing_the_drop",
+    },
     "geometry_contract": {
         "table_observation_does_not_expire_geometry",
         "final_short_step_uses_the_same_tie_rule",
@@ -236,7 +243,7 @@ def verify(target, binaries, runner):
         if name == "zero_gc_proof":
             counters(log)
     probes = len(DEATHS) if target == WASI else 0
-    if total + probes < 269:
+    if total + probes < 274:
         raise ValueError("核心測試缺漏")
     print(target, "測試檔", len(binaries), "一般通過", total, "獨立預期中止", probes)
 
