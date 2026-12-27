@@ -11,6 +11,8 @@ use bricks_behavior::ManipulationEngine;
 use bricks_components::{CapabilityRecord, HostKind};
 mod form;
 mod list;
+mod overlays;
+pub use overlays::PageOverlays;
 mod preview;
 use bricks_resolve::{
     CatalogCoveragePolicy, CatalogVersion, ComponentVariant, PublishedTheme, Sha256, StyleQuery,
@@ -86,7 +88,6 @@ impl MountSeqSlot {
 }
 
 /// <summary>單一 Tauri WebView 視窗的跨程序橋接狀態機（固定容量、0GC 驗證）。</summary>
-#[derive(Debug)]
 pub struct TauriBridge<const MAX_MOUNTS: usize> {
     capabilities: CapabilityRecord,
     window_id: WindowId,
@@ -98,6 +99,9 @@ pub struct TauriBridge<const MAX_MOUNTS: usize> {
     form_epoch: Option<u64>,
     // 只在首次掛載列表時分配。重載後可沿用同一執行期的穩定資料，不能借用別的視窗。
     list_lineage: Option<u64>,
+    // 原生端持有關閉意圖。重載時立即封存，待原生資源交還後才可啟用新頁。
+    overlays: Option<PageOverlays>,
+    overlay_page: Option<PageId>,
     last_challenge: [u8; 32],
     stable_pub: Option<(PublicationId, EnvironmentRevision)>,
     pending_pub: Option<(PublicationId, EnvironmentRevision)>,
@@ -105,6 +109,17 @@ pub struct TauriBridge<const MAX_MOUNTS: usize> {
     // 操作識別和實體指標序號屬於視窗，頁面重載不能重設。
     drag: ManipulationEngine,
     paint_epoch: u64,
+}
+
+impl<const N: usize> std::fmt::Debug for TauriBridge<N> {
+    /// <summary>只回報頁面狀態和資源數量。不展開握手內容、頁面憑據或操作紀錄。</summary>
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TauriBridge")
+            .field("phase", &self.phase)
+            .field("page", &self.active_page_id())
+            .field("overlays", &self.overlays)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<const MAX_MOUNTS: usize> TauriBridge<MAX_MOUNTS> {
@@ -118,6 +133,8 @@ impl<const MAX_MOUNTS: usize> TauriBridge<MAX_MOUNTS> {
             active_page: None,
             form_epoch: None,
             list_lineage: None,
+            overlays: None,
+            overlay_page: None,
             last_challenge: [0u8; 32],
             stable_pub: None,
             pending_pub: None,
@@ -166,6 +183,10 @@ impl<const MAX_MOUNTS: usize> TauriBridge<MAX_MOUNTS> {
 
     /// `on_page_load` 開始：立即失效舊 `PageId` 與 `PageToken`，拒絕其後所有舊頁訊息與 Ack（§8.3）。
     pub fn on_page_load(&mut self) {
+        self.overlay_page = None;
+        if let Some(active) = self.overlays.as_mut() {
+            active.shutdown();
+        }
         self.drag.cancel(None);
         self.active_page = None;
         self.form_epoch = None;
