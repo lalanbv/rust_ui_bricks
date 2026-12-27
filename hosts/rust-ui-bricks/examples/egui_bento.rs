@@ -20,10 +20,13 @@ struct MotionProbe {
     result: Arc<OnceLock<Result<(), String>>>,
     frames: Vec<Vec<egui::Color32>>,
     pending: bool,
+    imported: bool,
+    crop: Option<egui::Rect>,
+    paused_at: Option<(std::time::Instant, u128)>,
 }
 impl MotionProbe {
     /// <summary>以原生視窗截圖確認實際開合、暫停與重繪後的像素。沒有取得焦點時不得假報通過。</summary>
-    fn update(&mut self, ctx: &Context) -> Result<bool, String> {
+    fn update(&mut self, ctx: &Context, preview: Option<egui::Rect>) -> Result<bool, String> {
         if self.began.elapsed() > std::time::Duration::from_secs(12) {
             return Err("標誌未在前景完成播放".into());
         }
@@ -38,15 +41,23 @@ impl MotionProbe {
             })
         }) {
             let scale = ctx.pixels_per_point();
-            let side = (58. * scale) as usize;
-            if side > image.width() || side > image.height() {
+            // 使用提出截圖時的圖片位置，防止對話框在暫停後因新增時間滑桿而移動。
+            let rect = self.crop.take().ok_or("截圖沒有對應的向量範圍")?;
+            let x = (rect.min.x * scale).round() as usize;
+            let y = (rect.min.y * scale).round() as usize;
+            let side = (rect.width() * scale).round() as usize;
+            if side == 0
+                || x.saturating_add(side) > image.width()
+                || y.saturating_add(side) > image.height()
+            {
                 return Err("視窗截圖尺寸異常".into());
             }
             let crop = image
                 .pixels
                 .chunks_exact(image.width())
+                .skip(y)
                 .take(side)
-                .flat_map(|row| row[..side].iter().copied())
+                .flat_map(|row| row[x..x + side].iter().copied())
                 .collect();
             self.frames.push(crop);
             self.pending = false;
@@ -59,17 +70,38 @@ impl MotionProbe {
                 if changed < 12 {
                     return Err("標誌未改變".into());
                 }
-                println!("原生動畫 {ms} 毫秒，標誌區域 {changed} 個像素改變");
+                if self.imported {
+                    println!("匯入動畫 {ms} 毫秒，預覽區域 {changed} 個像素改變");
+                } else {
+                    println!("原生動畫 {ms} 毫秒，標誌區域 {changed} 個像素改變");
+                }
                 rust_ui_bricks::svg::set_paused(ctx, true);
-            } else if self.frames.len() == 3 {
-                if self.frames[1] != self.frames[2] {
+                self.paused_at = Some((std::time::Instant::now(), ms));
+            } else if self.frames.len() == 4 {
+                if self.frames[2] != self.frames[3] {
                     return Err("標誌暫停後仍改變".into());
                 }
                 println!("暫停後圖示逐像素一致");
                 return Ok(true);
             }
         }
-        if !self.pending && (self.frames.len() != 1 || ms >= 2340) && ms > 0 {
+        // 第一幀避開模態視窗淡入。暫停後等待滑桿布局完成，再間隔 300 ms 比較兩張原生截圖。
+        let ready = if let Some((at, frozen)) = self.paused_at {
+            if frozen != ms {
+                return Err("暫停後時間軸仍前進".into());
+            }
+            at.elapsed().as_millis() >= if self.frames.len() == 2 { 300 } else { 600 }
+        } else if self.frames.is_empty() {
+            ms >= 250
+        } else {
+            ms >= 2340
+        };
+        if !self.pending && ready {
+            self.crop = Some(if self.imported {
+                preview.ok_or("匯入圖形未顯示")?
+            } else {
+                egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::splat(58.))
+            });
             ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
             self.pending = true;
         }
@@ -163,7 +195,7 @@ impl eframe::App for Window {
         let Some(s) = &mut self.capture else {
             self.gallery.draw(ctx, None);
             if let Some(probe) = self.probe.as_mut() {
-                match probe.update(ctx) {
+                match probe.update(ctx, self.gallery.vector_rect) {
                     Ok(false) => {}
                     other => {
                         let _ = probe.result.set(other.map(|_| ()));
@@ -209,10 +241,19 @@ impl eframe::App for Window {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     let result = Arc::new(OnceLock::new());
-    let checking = args.len() == 1 && args[0] == "--check-animation";
+    let checking = (args.len() == 1 && args[0] == "--check-animation")
+        || (args.len() == 2 && args[0] == "--check-svg");
+    let vector = match args.as_slice() {
+        [flag, path] if flag == "--svg" || flag == "--check-svg" => {
+            Some(rust_ui_bricks::svg::Document::open(path, 256)?)
+        }
+        _ => None,
+    };
+    let imported = vector.is_some();
     let (page, target, single, width) =
         match args.as_slice() {
             [] => ("home", None, false, 1180.),
+            [_,_] if imported=>("studio",None,false,1180.),
             [_] if checking => ("home", None, false, 1180.),
             [flag, page] if flag == "--page" || flag == "--open" => (
                 page.to_str().ok_or("請指定頁面或元件鍵")?,
@@ -233,7 +274,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 },
             ),
             _ => return Err(
-                "可用 --page 頁面、--open 元件鍵、--capture 新圖.png、--capture-page 頁面 新圖.png"
+                "可用 --svg 檔案、--page 頁面、--open 元件鍵、--capture 新圖.png、--capture-page 頁面 新圖.png"
                     .into(),
             ),
         };
@@ -281,11 +322,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 gallery.restore(bento::content::settings());
             }
             gallery.start_at(&page)?;
+            if let Some(doc) = vector {
+                if checking && !doc.is_animated() {
+                    return Err("此檔案沒有可播放的動畫".into());
+                }
+                gallery.import_vector(&cc.egui_ctx, doc)?;
+            }
             let probe = checking.then(|| MotionProbe {
                 began: std::time::Instant::now(),
                 result: receipt,
                 frames: vec![],
                 pending: false,
+                imported,
+                crop: None,
+                paused_at: None,
             });
             Ok(Box::new(Window {
                 gallery,

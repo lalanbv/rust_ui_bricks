@@ -12,7 +12,7 @@
 
 新專案只要引用 [rust-ui-bricks（鏽磚元件庫）](hosts/原生元件入門.md)。想直接試用可執行 `hosts/run.zsh catalog --open bricks.carousel`，或以 `hosts/run.zsh catalog --new bento target/my-gallery` 產生完整應用。圖鑑內 89 種元件可預覽或複製，合計 63 份可編譯程式。
 
-在「自定義工坊」切換主題或暫停標誌並拖曳時間。開發者可用 [原生 SVG（向量圖）範例](hosts/rust-ui-bricks/README.md#原生向量動畫)載入自己的循環動效。
+在「自定義工坊」拖入本機 SVG（向量圖形），切換主題、暫停或拖曳時間。也可直接執行 `hosts/run.zsh app --svg hosts/rust-ui-bricks/examples/orbit.svg`。開發者可用 [原生 SVG（向量圖）範例](hosts/rust-ui-bricks/README.md#原生向量動畫)載入自己的循環動效。
 
 **本機開發預覽**已在 Apple 晶片的 macOS 驗證。五種框架各有獨立診斷入口，正式使用者只需一個鏽磚應用。各框架皆以相同的原生元件繪製和輸入判定進行配對驗收。跨系統、讀屏、真實輸入法及長時間穩定性仍需另驗。
 

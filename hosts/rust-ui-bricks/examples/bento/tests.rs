@@ -495,6 +495,68 @@ fn studio_uses_shared_controls() -> Result<(), Box<dyn Error>> {
     let mut f = Fixture::new()?;
     f.click(731., 32.);
     assert!(f.app.modal == Some(Panel::Studio));
+    // 使用真的視窗拖曳事件，確定錯誤回復、還原和退場都不損及下方的附件清單。
+    let svg = egui::DroppedFile {
+        name:"pulse.svg".into(),
+        bytes:Some(br#"<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="15"><animate attributeName="opacity" values="1;0;1" repeatCount="indefinite" dur="1s"/></circle></svg>"#.as_slice().into()),
+        ..Default::default()
+    };
+    let offer = |f: &mut Fixture, file: egui::DroppedFile| {
+        let raw = RawInput {
+            dropped_files: vec![file],
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, f.viewport)),
+            ..Default::default()
+        };
+        let _ = f.ctx.run(raw, |ctx| {
+            f.app.draw(ctx, None);
+        });
+    };
+    let count = f.app.tools.files.len();
+    offer(&mut f, svg.clone());
+    let digest = f
+        .app
+        .vector
+        .as_ref()
+        .ok_or("向量拖曳未載入")?
+        .sha256()
+        .to_owned();
+    assert!(f.app.vector_rect.is_some());
+    let period = f
+        .app
+        .vector
+        .as_ref()
+        .and_then(|i| i.longest_cycle())
+        .ok_or("動畫週期遺失")?;
+    assert_eq!(
+        nav::preview_range(Duration::from_micros(69_456_123), period),
+        (Duration::from_secs(69), 456, 999)
+    );
+    assert_eq!(
+        nav::preview_range(Duration::from_millis(4_680), Duration::from_secs(66)),
+        (Duration::ZERO, 4_680, 65_999)
+    );
+    offer(
+        &mut f,
+        egui::DroppedFile {
+            name: "invalid.svg".into(),
+            bytes: Some(b"<svg><script/></svg>".as_slice().into()),
+            ..Default::default()
+        },
+    );
+    assert!(f.app.vector_error.is_some());
+    assert_eq!(
+        f.app.vector.as_ref().ok_or("錯誤取代已載入圖形")?.sha256(),
+        digest
+    );
+    assert_eq!(count, f.app.tools.files.len());
+    f.frame(vec![]);
+    f.frame(vec![]);
+    f.click_label("還原鏽磚標誌")?;
+    assert!(f.app.vector.is_none() && f.app.vector_error.is_none());
+    f.frame(vec![]);
+    // 未提供系統偏好的平台首幀預設暫停，先明確選擇播放再驗證切換。
+    rust_ui_bricks::svg::set_paused(&f.ctx, false);
+    f.frame(vec![]);
     f.click_label("播放標誌動畫")?;
     assert!(rust_ui_bricks::svg::paused(&f.ctx));
     rust_ui_bricks::svg::seek(&f.ctx, Duration::from_millis(4680));
@@ -507,8 +569,11 @@ fn studio_uses_shared_controls() -> Result<(), Box<dyn Error>> {
     assert!(!rust_ui_bricks::svg::paused(&f.ctx));
     f.click_label("票價數字平滑過渡")?;
     assert!(!f.app.motion);
+    offer(&mut f, svg);
+    assert!(f.app.vector.is_some());
     f.press(Key::Escape);
     assert!(f.app.modal.is_none());
+    assert!(f.app.vector.is_none());
     assert!(!f.app.motion);
     Ok(())
 }
