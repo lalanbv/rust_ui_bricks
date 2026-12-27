@@ -767,6 +767,20 @@ fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
     });
 
     // 3. 表單驗證與組合框導覽 0GC
+    // FORM-24。固定容量草稿逐次改值、先驗錯誤再驗警告，確認後交付一次。應用的延後工作與寫檔另計。
+    let mut typed = FormEngine::<1>::new(m1);
+    let typed_key = FieldKey::try_from(1).unwrap();
+    let mut value = typed
+        .register_value(
+            typed_key,
+            m1,
+            FieldOwnership::Local,
+            true,
+            Some(false),
+            None,
+        )
+        .unwrap();
+    let save = bricks_tokens::ActionId::try_from(1).unwrap();
     let mut form = FormEngine::<8>::new(m1);
     let fk = FieldKey::from_raw(1).unwrap();
     form.register_field(fk, m1, FieldOwnership::Local, true)
@@ -778,6 +792,40 @@ fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
     measure_zero_gc("form_and_combobox", 2_000, || {
         fseq += 1;
         let req = RequestId::from_raw(fseq).unwrap();
+        let next = Some(!value.value().unwrap());
+        let changed = value
+            .apply(
+                &mut typed,
+                bricks_behavior::form::FieldOperation::Edit(core::hint::black_box(next)),
+            )
+            .unwrap();
+        assert!(matches!(
+            changed,
+            bricks_behavior::form::FieldEffect::Changed(_)
+        ));
+        let report = value
+            .validate(
+                &mut typed,
+                req,
+                |_| None,
+                |x| (x == Some(false)).then_some("confirm"),
+            )
+            .unwrap();
+        assert_eq!(
+            matches!(report.state, FieldValidationState::Warning { .. }),
+            next == Some(false)
+        );
+        let mut review = typed.freeze(save, req).unwrap();
+        let key = review.key();
+        let dispatch = typed
+            .dispatch_review(
+                &mut review,
+                bricks_behavior::form::WarningPolicy::RequireConfirmation,
+                Some(key),
+            )
+            .unwrap();
+        assert_eq!(dispatch.request, req);
+        assert!(typed.complete_review(key).unwrap());
         let _ = form.record_edit(fk);
         if let Ok(t) = form.begin_field_validation(fk, req) {
             let _ = form.apply_validation(t, FieldValidationState::Valid);
