@@ -290,6 +290,7 @@ impl Workbench {
             gate.store(false, Ordering::Release);
         }
         self.settings.retire_interactions();
+        self.records.store.close();
         self.retire_prompt();
     }
 }

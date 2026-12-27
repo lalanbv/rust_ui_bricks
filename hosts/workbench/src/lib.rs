@@ -31,7 +31,7 @@ pub use visual::{NameCheck, NativeResult, VisualUpdate};
 use bricks_behavior::{FieldOwnership, TextField, TextQueue};
 
 use bricks_components::apps::{RecordsModel, STATIONS, SettingsPresenter};
-use bricks_list_data::{HeaderCheckState, SelectionActionTicket};
+use bricks_list_data::{HeaderCheckState, SelectionAction};
 use bricks_resolve::{PublishedTheme, ThemePublisher, ThemeSpec};
 use bricks_tokens::{
     BrandPreset, BricksError, Density, IdAllocator, RadiusScale, RequestId, SurfaceStyle, ThemeMode,
@@ -115,7 +115,7 @@ pub struct Workbench {
     // 只有要求共用外觀的紀錄視窗才保留來源。查詢、選取與暫時明暗切換仍屬於本視窗。
     record_style: Option<bricks_components::apps::WorkspaceSettings>,
     ids: IdAllocator,
-    export_ticket: Option<SelectionActionTicket<u32, 32>>,
+    export_ticket: Option<SelectionAction<u32, 32>>,
     closing: bool,
     native_busy: bool,
     pending_visual: Option<std::sync::Arc<bricks_resolve::PreparedPublication>>,
@@ -445,7 +445,8 @@ impl Workbench {
             }
             Action::ClearFilters => !self.records.filters().is_empty(),
             Action::ResetSearch => !self.search.is_empty() && !self.settings.form.is_composing(),
-            Action::Clear | Action::Export => self.records.store.selected_count() > 0,
+            Action::Clear => self.records.store.selected_count() > 0,
+            Action::Export => self.records.store.has_actionable_selection(),
             Action::SelectPage => self
                 .records
                 .current_page_slice()
@@ -635,7 +636,8 @@ impl Workbench {
                 r.page -= 1;
             }
             Action::Export => {
-                let t = r.prepare_export();
+                let action = r.request_export()?;
+                let t = action.report();
                 let scope = r.scope_counts();
                 // 從同一張待確認票列出隱藏鍵，避免把其他頁仍能看到的紀錄誤列為隱藏。
                 let mut details = String::new();
@@ -666,7 +668,7 @@ impl Workbench {
                     ),
                     accept: "匯出檔案",
                 });
-                self.export_ticket = Some(t);
+                self.export_ticket = Some(action);
             }
             Action::Reply(id, accepted) => {
                 self.prompts.finish(id, accepted)?;
@@ -674,9 +676,7 @@ impl Workbench {
                 let ticket = self.export_ticket.take();
                 if accepted {
                     if let Some(t) = ticket {
-                        if t != r.prepare_export() {
-                            return Err(BricksError::stale("records.stale_ticket"));
-                        }
+                        let t = r.confirm_export(t)?;
                         let path = storage::export(&self.directory, &t)?;
                         self.notice = format!("已匯出至 {}", path.display());
                     } else {

@@ -6,7 +6,9 @@ use bricks_behavior::{
     ActionSlot, ComboboxDecision, ComboboxEngine, ComboboxOption, FieldOwnership,
     FieldValidationState, FormEngine,
 };
-use bricks_list_data::{HeaderCheckState, ListStore, SelectionActionTicket, SelectionScope};
+use bricks_list_data::{
+    HeaderCheckState, ListStore, SelectionAction, SelectionActionTicket, SelectionScope,
+};
 use bricks_resolve::{ThemePublisher, ThemeSpec};
 use bricks_tokens::{
     ActionId, BrandPreset, BricksError, CollectionId, Density, FieldKey, MountId, RadiusScale,
@@ -742,6 +744,8 @@ impl RecordsModel {
     ) -> Result<(), BricksError> {
         let keys = rows.map(|row| row.id);
         self.store.publish_order(&keys[..len])?;
+        // 改條件後可能恰好保留相同排列，但回第一頁仍需放下上一頁的範圍起點。
+        self.store.clear_anchor();
         self.ordered = rows;
         self.matched = len;
         self.page = 0;
@@ -768,6 +772,32 @@ impl RecordsModel {
         self.commit_grid(grid, !self.newest_first)
     }
 
+    /// <summary>以相同的範圍凍結跨頁匯出。只有確認時消耗提議才可取得檔案交付目標。</summary>
+    pub fn request_export(&mut self) -> Result<SelectionAction<u32, 32>, BricksError> {
+        let keys = self.current_page_keys();
+        let count = self.current_page_slice().1;
+        self.store.prepare_selection_action(
+            ActionId::try_from(57)?,
+            SelectionScope::All,
+            &keys[..count],
+        )
+    }
+
+    /// <summary>核對原列表、資料和選取。確認畫面中的頁外筆數變更也要重新提問。</summary>
+    pub fn confirm_export(
+        &self,
+        action: SelectionAction<u32, 32>,
+    ) -> Result<SelectionActionTicket<u32, 32>, BricksError> {
+        let ticket = self
+            .store
+            .deliver_selection_action(action, ActionId::try_from(57)?, &[])?;
+        if ticket != self.prepare_export() {
+            return Err(BricksError::stale("records.stale_ticket"));
+        }
+        Ok(ticket)
+    }
+
+    /// <summary>供畫面推導統計，摘要本身不具有交付資格。</summary>
     pub fn prepare_export(&self) -> SelectionActionTicket<u32, 32> {
         let keys = self.current_page_keys();
         let (_, len) = self.current_page_slice();
