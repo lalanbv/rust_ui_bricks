@@ -1,0 +1,151 @@
+[package]
+name = "bricks-components"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# 舊應用維持完整 API。單獨選用時以註冊識別去掉 bricks. 前綴作為功能名稱。
+default = ["full"]
+full = [
+    "bricks-behavior/full", "bricks-resolve/full",
+    "registry",
+    "button", "button_group", "copy_button", "link", "segmented_control",
+    "filter_chip", "kbd", "text_field", "textarea", "password",
+    "number_stepper", "otp_input", "switch", "checkbox", "radio_group",
+    "select", "combobox", "slider", "range_slider", "rate",
+    "tag_input", "upload", "dropzone", "tabs", "breadcrumb",
+    "pagination", "stepper", "accordion", "menu", "context_menu",
+    "command_palette", "tree", "cascader", "data_list", "data_table",
+    "stat_card", "number_flow", "price_trend_card", "progress", "avatar",
+    "badge", "tag", "timeline", "skeleton", "empty_state",
+    "weather_card", "currency_swap", "dialog", "alert_dialog", "drawer",
+    "popover", "tooltip", "hover_card", "floating_arrow", "action_sheet",
+    "callout", "toast", "sonner_stack", "result", "split_pane",
+    "sortable_list", "carousel", "transfer", "seat_map", "pull_refresh",
+    "swipe_cell", "infinite_scroll", "date_picker", "date_range_picker", "time_picker",
+    "card", "divider", "scroll_area", "color_picker", "background_editor",
+    "image_frame", "zone_container", "block_widget", "hud_bar", "minimap_radar",
+    "inventory_slot", "quest_tracker", "dialogue_box", "skill_hotbar", "leaderboard",
+    "achievement_toast", "comic_panel", "speech_bubble", "character_card",
+]
+# 只有需要列舉全部規格或無障礙角色對照的工具才需註冊表。
+registry = []
+
+# Actions
+button = []
+button_group = ["bricks-behavior/orientation"]
+copy_button = []
+link = []
+segmented_control = ["bricks-behavior/segmented_control"]
+filter_chip = []
+kbd = []
+
+# Forms
+text_field = []
+textarea = []
+password = []
+number_stepper = []
+otp_input = ["bricks-behavior/otp"]
+switch = []
+checkbox = []
+radio_group = []
+select = []
+combobox = ["bricks-behavior/combobox"]
+slider = ["bricks-behavior/slider"]
+range_slider = ["bricks-behavior/range_slider"]
+rate = ["bricks-behavior/rate"]
+tag_input = ["bricks-behavior/tag_input"]
+upload = ["bricks-behavior/dropzone"]
+dropzone = ["bricks-behavior/dropzone"]
+
+# Navigation
+tabs = ["bricks-behavior/tabs"]
+breadcrumb = []
+pagination = ["bricks-behavior/pagination"]
+stepper = ["bricks-behavior/stepper"]
+accordion = ["bricks-behavior/accordion"]
+menu = ["bricks-behavior/menu"]
+context_menu = ["bricks-behavior/menu"]
+command_palette = ["bricks-behavior/command"]
+tree = ["bricks-behavior/tree"]
+cascader = ["bricks-behavior/tree"]
+
+# DataDisplay
+data_list = ["dep:bricks-list-data"]
+data_table = ["dep:bricks-list-data", "bricks-list-data/table"]
+stat_card = []
+number_flow = ["bricks-behavior/number_flow"]
+price_trend_card = []
+progress = []
+avatar = []
+badge = []
+tag = []
+timeline = []
+skeleton = []
+empty_state = []
+weather_card = []
+currency_swap = ["bricks-behavior/number_flow"]
+
+# Overlays
+dialog = ["bricks-behavior/overlay"]
+alert_dialog = []
+drawer = ["bricks-behavior/overlay"]
+popover = []
+tooltip = ["bricks-behavior/overlay"]
+hover_card = []
+floating_arrow = ["bricks-behavior/overlay"]
+action_sheet = []
+
+# Feedback
+callout = []
+toast = ["bricks-behavior/toast"]
+sonner_stack = ["bricks-behavior/sonner"]
+result = []
+
+# DirectManipulation
+split_pane = ["bricks-behavior/manipulation"]
+sortable_list = ["bricks-behavior/sortable"]
+carousel = ["bricks-behavior/carousel"]
+transfer = ["bricks-behavior/transfer"]
+seat_map = ["bricks-behavior/seatmap"]
+pull_refresh = ["bricks-behavior/pull_refresh"]
+swipe_cell = ["bricks-behavior/swipe_cell"]
+infinite_scroll = ["bricks-behavior/infinite_scroll"]
+
+# DateTime
+date_picker = ["bricks-behavior/calendar"]
+date_range_picker = ["bricks-behavior/calendar"]
+time_picker = ["bricks-behavior/time_picker"]
+
+# LayoutTheme
+card = []
+divider = ["bricks-behavior/orientation"]
+scroll_area = []
+color_picker = []
+background_editor = []
+image_frame = []
+zone_container = ["bricks-behavior/layout"]
+block_widget = ["bricks-behavior/layout"]
+
+# StylizedGame
+hud_bar = []
+minimap_radar = []
+inventory_slot = []
+quest_tracker = []
+dialogue_box = []
+skill_hotbar = []
+leaderboard = []
+achievement_toast = []
+comic_panel = []
+speech_bubble = []
+character_card = []
+
+[dependencies]
+bricks-tokens = { path = "../bricks-tokens" }
+bricks-resolve = { path = "../bricks-resolve", default-features = false }
+bricks-behavior = { path = "../bricks-behavior", optional = true, default-features = false }
+bricks-list-data = { path = "../bricks-list-data", optional = true, default-features = false }
+
+[lints]
+workspace = true

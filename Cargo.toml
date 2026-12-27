@@ -5,6 +5,7 @@ members = [
     "crates/bricks-resolve",
     "crates/bricks-behavior",
     "crates/bricks-list-data",
+    "crates/bricks-components",
 ]
 exclude = [
     "hosts",
