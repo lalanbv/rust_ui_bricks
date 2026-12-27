@@ -18,6 +18,7 @@ pub use bricks_components::RecordColumn;
 pub use bricks_components::apps::RecordViewMode;
 mod settings;
 pub use settings::SettingsPage;
+mod save;
 mod storage;
 pub use choice::{Checked, ChoiceChange, ChoiceIntent, ChoiceKind, ChoiceSpec, ChoiceStamp};
 pub use storage::BoardFile;
@@ -85,7 +86,6 @@ pub struct Prompt {
     pub accept: &'static str,
 }
 
-#[derive(Debug)]
 pub struct Workbench {
     pub screen: Screen,
     instance: u64,
@@ -118,6 +118,18 @@ pub struct Workbench {
     pending_visual: Option<std::sync::Arc<bricks_resolve::PreparedPublication>>,
     // 放在最後，工作台其他欄位歸還後才釋放存活憑據。
     binding: Option<lifetime::WindowBinding>,
+}
+
+impl std::fmt::Debug for Workbench {
+    /// <summary>只輸出診斷識別及操作狀態，避免輸出編輯器、目錄、選取內容或提示原文。</summary>
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Workbench")
+            .field("screen", &self.screen)
+            .field("instance", &self.instance)
+            .field("error", &self.error)
+            .field("closing", &self.closing)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Workbench {
@@ -386,7 +398,8 @@ impl Workbench {
             Action::Save | Action::Discard => {
                 self.screen == Screen::Settings
                     && (action == Action::Discard
-                        || (self.oversized_name.is_none()
+                        || (!self.settings.form.has_validating_fields()
+                            && self.oversized_name.is_none()
                             && self.name.can_submit()
                             && self.settings.combobox.can_submit()))
                     && self.settings_dirty()
@@ -535,17 +548,7 @@ impl Workbench {
                 self.station_query.clear();
             }
             Action::Save => {
-                let id = self.ids.next_id()?;
-                let next = p.begin_save(id)?;
-                let write = storage::save(
-                    &self.directory,
-                    self.saved_settings.then_some(&p.baseline),
-                    &next,
-                );
-                p.finish_save(id, write.is_ok())?;
-                write?;
-                self.saved_settings = true;
-                self.notice = "設定已儲存".into();
+                self.save_settings()?;
             }
             Action::Discard => {
                 self.prompt = Some(Prompt {

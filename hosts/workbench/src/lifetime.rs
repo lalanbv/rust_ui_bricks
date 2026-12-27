@@ -58,7 +58,7 @@ struct Tracked {
     owner: Weak<()>,
 }
 
-/// <summary>每個獨立桌面視窗持有一個執行期，追蹤業務模型、原生訂閱與宿主釋放三種獨立證據。</summary>
+/// <summary>每個獨立桌面視窗持有一個執行期，分別追蹤業務模型、原生訂閱、工作者退出與宿主釋放。</summary>
 #[derive(Debug)]
 pub struct DesktopWindow {
     runtime: Runtime,
@@ -70,6 +70,7 @@ pub struct DesktopWindow {
     tracked: Vec<Tracked>,
     subscriptions: usize,
     resources: usize,
+    workers: usize,
 }
 
 impl DesktopWindow {
@@ -118,6 +119,7 @@ impl DesktopWindow {
             tracked: Vec::with_capacity(Self::LIMIT),
             subscriptions: 0,
             resources: 0,
+            workers: 0,
         };
         model.binding = Some(WindowBinding {
             gate: Arc::downgrade(&host.gate),
@@ -141,6 +143,11 @@ impl DesktopWindow {
         self.track(CleanupKind::Resource)
     }
 
+    /// <summary>啟動工作前預留清理票，持有至實際退出。取消、完成或移除視窗均不可提早歸還。</summary>
+    pub fn track_worker(&mut self) -> Result<WindowLease, BricksError> {
+        self.track(CleanupKind::Worker)
+    }
+
     /// <summary>在取得清理票後建立一份強引用。帳本只保留弱引用，不能阻止實際擁有者退出。</summary>
     fn track(&mut self, kind: CleanupKind) -> Result<WindowLease, BricksError> {
         if !self.gate.load(Ordering::Acquire) {
@@ -157,11 +164,12 @@ impl DesktopWindow {
             ticket,
             owner: Arc::downgrade(&live),
         });
-        if kind == CleanupKind::Subscription {
-            self.subscriptions = self.subscriptions.saturating_add(1);
-        } else {
-            self.resources = self.resources.saturating_add(1);
-        }
+        let count = match kind {
+            CleanupKind::Subscription => &mut self.subscriptions,
+            CleanupKind::Resource => &mut self.resources,
+            CleanupKind::Worker => &mut self.workers,
+        };
+        *count = count.saturating_add(1);
         Ok(WindowLease { _live: live })
     }
 
@@ -242,6 +250,9 @@ impl DesktopWindow {
             return Err(BricksError::invalid("desktop.incomplete"));
         }
         if report {
+            if self.workers > 0 {
+                println!("工作者退出 {} 未結案 0", self.workers);
+            }
             println!(
                 "視窗結案 {} 世代 {} 資源 {} 訂閱 {} 未結案 0",
                 proof.label(),
@@ -278,6 +289,7 @@ impl Workbench {
         {
             gate.store(false, Ordering::Release);
         }
+        self.settings.retire_interactions();
         self.retire_prompt();
     }
 }
