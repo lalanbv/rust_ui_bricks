@@ -192,3 +192,53 @@ fn dropped_candidate_releases_only_its_own_slot() -> Result<(), Box<dyn Error>> 
     assert!(model.commit_visual(b).is_err());
     Ok(())
 }
+
+/// <summary>LIST-13、LIST-33。同鍵重掛後的舊提問不能寫檔。原視窗重新選取再確認只能建立一份檔案。</summary>
+#[test]
+fn export_cannot_cross_identical_record_mounts() -> Result<(), Box<dyn Error>> {
+    let dir = tempfile::tempdir()?;
+    let mut a = Workbench::at(Screen::Records, dir.path().into())?;
+    let mut b = Workbench::at(Screen::Records, dir.path().into())?;
+    for model in [&mut a, &mut b] {
+        model.dispatch(Action::SelectPage);
+    }
+    a.dispatch(Action::Export);
+    let reply = Action::Reply(a.prompt.as_ref().ok_or("缺少原提問")?.id, true);
+    assert_eq!(a.records.prepare_export(), b.records.prepare_export());
+    std::mem::swap(&mut a.records, &mut b.records);
+    a.dispatch(reply);
+    assert!(a.error && a.prompt.is_none());
+    assert_eq!(dir.path().read_dir()?.count(), 0);
+    a.dispatch(Action::Export);
+    let confirmed = Action::Reply(a.prompt.as_ref().ok_or("缺少新提問")?.id, true);
+    a.dispatch(confirmed);
+    a.dispatch(confirmed);
+    let mut files = dir.path().read_dir()?;
+    let csv = std::fs::read_to_string(files.next().ok_or("沒有匯出")??.path())?;
+    assert_eq!(csv.lines().count(), 6);
+    assert!(files.next().is_none());
+    Ok(())
+}
+
+/// <summary>背景重新整理及同鍵取代後舊資料不可匯出，使用者仍能清除選取。</summary>
+#[test]
+fn unavailable_records_disable_export_but_keep_clear() -> Result<(), Box<dyn Error>> {
+    let dir = tempfile::tempdir()?;
+    let mut model = Workbench::at(Screen::Records, dir.path().into())?;
+    model.dispatch(Action::SelectPage);
+    assert!(model.enabled(Action::Export));
+    let request = model
+        .records
+        .store
+        .begin_query(bricks_tokens::RequestId::try_from(1)?);
+    assert!(!model.enabled(Action::Export));
+    assert!(model.records.store.fail_query(request));
+    assert!(!model.enabled(Action::Export));
+    model.records.store.publish_collection(&[])?;
+    assert!(!model.enabled(Action::Export));
+    assert!(model.enabled(Action::Clear));
+    model.dispatch(Action::Clear);
+    assert_eq!(model.records.store.selected_count(), 0);
+    assert_eq!(dir.path().read_dir()?.count(), 0);
+    Ok(())
+}
