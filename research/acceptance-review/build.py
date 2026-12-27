@@ -42,6 +42,8 @@ def records(path):
 
 def cases(document):
     """<summary>將同組進度展開到每個原始案例。只呈現文件記錄的判斷，不自動升級驗收狀態。</summary>"""
+    import verify_scenarios
+    executed = verify_scenarios.verify()
     progress = {}
     for line in document.splitlines():
         if not line.startswith("| ARCH-"):
@@ -60,7 +62,7 @@ def cases(document):
     for row in records("research/native-architecture/驗收案例.tsv"):
         key = row["案例編號"]
         tasks.append([key, row["驗收層"], *progress.pop(key), row["前置條件"], row["操作順序"],
-                      row["通過條件"], row["必要證據"], row["原規格追溯"], row["狀態"]])
+                      row["通過條件"], row["必要證據"], row["原規格追溯"], row["狀態"], executed.get(key, "")])
     if progress or [item[0] for item in tasks] != [f"ARCH-{i:02}" for i in range(1, 37)]:
         raise ValueError("案例範圍不完整")
     return tasks
@@ -174,6 +176,7 @@ def render(folder=None, embedded=None):
     if str(ROOT / "hosts") not in sys.path:
         sys.path.insert(0, str(ROOT / "hosts"))
     from verify_preview import verify_catalog, verify_coverage
+    from verify_scenarios import trace_rows
     rows = list(records("hosts/evidence/component-coverage.tsv"))
     traces, combinations = verify_coverage(rows)
     verify_catalog((ROOT / "hosts/evidence/catalog-macos-arm64.txt").read_text(encoding="utf-8"))
@@ -187,6 +190,7 @@ def render(folder=None, embedded=None):
     data = {"frames": frames(folder, embedded), "date": date[0], "items": items,
             "tasks": cases(document), "screens": screenshots()}
     data["rules"] = requirements(data["tasks"])
+    data["steps"] = [row.split(",")[1:] for row in trace_rows()[:8]]
     source = (HERE / "review.html").read_text(encoding="utf-8")
     if source.count("@@EVIDENCE@@") != 1:
         raise ValueError("模板缺少唯一資料位置")

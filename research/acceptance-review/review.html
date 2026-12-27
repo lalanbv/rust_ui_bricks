@@ -43,6 +43,24 @@ header b{display:flex;align-items:center;gap:10px}picture img{display:block}
 .comparison{padding:0 12px 16px}.comparison .frames{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .comparison figure{margin:10px 0 0;min-width:0}.comparison img{display:block;max-width:100%;border-radius:12px;border:1px solid var(--line)}
 .comparison figcaption{padding:5px 0;font-weight:600}
+.steps{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.steps caption{text-align:left;padding-block:0 10px;color:var(--dim)}
+.steps th,.steps td{text-align:center;padding:8px 4px;border-bottom:1px solid var(--line)}
+.steps th:first-child{text-align:left}
+.steps tr[data-pending]{background:var(--bg)}
+.steps td strong{color:var(--tone)}
+details[open]>dl{padding-top:10px}
+dd.tests{white-space:pre-line}
+dd code span{white-space:nowrap}
+dd code,dd.tests{font-size:.9rem;overflow-wrap:anywhere}
+@media(max-width:620px){.steps{font-size:.85rem}.steps th,.steps td{padding:7px 2px}}
+@media(max-width:470px){
+  .steps thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .steps tbody tr{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);padding:8px}
+  .steps th[scope=row]{grid-column:1/-1;padding:0 4px 4px;font-size:1rem;color:var(--tone)}
+  .steps th,.steps td{border:0}.steps td{font-size:1rem}
+  .steps td:before{content:attr(data-field);display:block;color:var(--dim);font-size:.82rem}
+}
 @media(max-width:620px){.comparison .frames{grid-template-columns:1fr}}
 </style>
 </head>
@@ -74,7 +92,7 @@ header b{display:flex;align-items:center;gap:10px}picture img{display:block}
     <img id="screenImage" alt="">
   </figure>
 </dialog>
-<footer>資料源自元件與宿主對照表、原生架構驗收案例及本機驗收記錄。展開條目可查驗收依據。案例進度沿用原記錄的分組結論。本頁不寫入驗收結果。</footer>
+<footer>資料源自元件與宿主對照表、原生架構驗收案例及本機驗收記錄。前 24 項案例可查核心重播結果，分組進度與實機缺口另列。本頁不寫入驗收結果。</footer>
 <script type="application/json" id="evidence">@@EVIDENCE@@</script>
 <script>
 'use strict';
@@ -121,6 +139,41 @@ function options(select,values){
   for(const value of new Set(values)){select.add(new Option(value,value));}
 }
 options(host,data.items.map(r=>{return r[3];}));
+/// <summary>四模式比對一致後共用八步。保留交付累計與草稿版次，區分正在儲存及已保存的值。</summary>
+function showSteps(detail){
+  const labels=['開啟','提議乙','接受乙','儲存乙','改為丙','乙寫入完成','改為丁','重開'];
+  const section=document.createElement('section'),table=document.createElement('table');
+  section.className='comparison';
+  table.className='steps';
+  table.createCaption().textContent='四種呈現模式逐步相符。第 5 步儲存完成時，草稿保留丙，已保存的值為乙。';
+  const heading=table.createTHead().insertRow();
+  const fields=['步驟','草稿','版次','已保存','狀態','提議','交付'];
+  for(const title of fields){
+    const cell=document.createElement('th');
+    cell.scope='col';
+    cell.textContent=title;
+    heading.append(cell);
+  }
+  const body=table.createTBody();
+  for(const [step,draft,revision,baseline,enabled,busy,proposals,writes] of data.steps){
+    const row=body.insertRow(),title=document.createElement('th');
+    title.scope='row';
+    title.textContent=step+' '+labels[Number(step)];
+    row.append(title);
+    const state=busy==='true'?'寫入中':enabled==='true'?'可儲存':'不可儲存';
+    if(busy==='true'){row.dataset.pending='';}
+    for(const [i,value] of [draft,revision,baseline,state,proposals,writes].entries()){
+      const cell=row.insertCell();
+      cell.dataset.field=fields[i+1];
+      if(step==='5'&&(i===0||i===2)){
+        cell.append(document.createElement('strong'));
+        cell.firstChild.textContent=value;
+      }else{cell.textContent=value;}
+    }
+  }
+  section.append(table);
+  detail.append(section);
+}
 /// <summary>逐筆列出通過條件或實際示範流程，缺少證據時明示尚未收集。</summary>
 function show(row){
   const detail=document.createElement('details');
@@ -142,13 +195,23 @@ function show(row){
   const fields=tasks===2?[['規格原文',row[6]],['原始文件與行號',row[4]],['對應案例',row[3]],['測試引用',row[7]],['判讀方式',row[8]]]:tasks?[['目前缺口',row[3]],['前置條件',row[4]],['通過條件',row[6]],['必要證據',row[7]],['原規格',row[8]],['原始狀態',row[9]]]:
     [['分類',row[2]],['可重跑操作',row[5]==='—'?'目前沒有登錄可重跑流程':row[5]],['能力推算',row[6]],['材質推算',row[8]],
      ['明暗操作',row[7]],['核心層級',row[9]],['核心引擎',row[10]],['規格角色',row[11]]];
+  if(tasks===1&&row[10]){
+    fields.splice(1,0,['通過的核心測試',row[10]],['重跑這一項',row[0]]);
+  }
   for(const [key,value] of fields){
     const label=document.createElement('dt'),desc=document.createElement('dd');
     label.textContent=key;
-    desc.textContent=value;
+    if(key==='通過的核心測試'){desc.className='tests';}
+    if(key==='重跑這一項'){
+      const command=document.createElement('code'),id=document.createElement('span');
+      id.textContent=value;
+      command.append('hosts/run.zsh scenarios ',id);
+      desc.append(command);
+    }else{desc.textContent=value;}
     content.append(label,desc);
   }
   detail.append(summary,content);
+  if(tasks===1&&row[0]==='ARCH-01'){showSteps(detail);}
   if(!tasks){
     const frame=data.frames[row[0]];
     for(const [key,value] of [['輸入事件',frame.events+' 次'],['重播劇本',frame.script],['預期變化',frame.expected]]){

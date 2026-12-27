@@ -233,10 +233,30 @@ async function inspect(browser, width, scheme) {
     assert.match(await page.textContent('#count'),/共 36 筆/);
     assert.ok(await page.isHidden('#host') && await page.isHidden('#proof'));
     await countUnique(page,36);
+    await page.fill('#query','four_presentations_preserve_one_frozen_write');
+    assert.equal(await page.locator('summary').count(),1);
+    await page.locator('summary').press('Enter');
+    assert.equal(await page.textContent('details[open] code'),'hosts/run.zsh scenarios ARCH-01');
+    assert.equal(await page.locator('.steps tbody tr').count(),8);
+    assert.deepEqual(await page.locator('.steps tbody tr').nth(5).locator('td').allTextContents(),
+        ['丙','3','乙','可儲存','2','1']);
+    assert.equal(await page.locator('.steps tr[data-pending]').count(),2);
+    assert.equal(await page.locator('.steps tbody tr').first().evaluate(row=>{
+        return getComputedStyle(row).display;
+    }), width<=470?'grid':'table-row');
+    await checkWidth(page);
+    await page.locator('details[open]').screenshot({path:path.join(dir,'scenario-'+width+'.png')});
+    await page.fill('#query','one_input_one_intent_and_one_terminal');
+    assert.equal(await page.locator('summary').count(),3);
+    await page.fill('#query','ARCH-23');
+    await page.locator('summary').press('Enter');
+    assert.equal((await page.textContent('details[open] .tests')).split('\n').length,5);
+    await checkWidth(page);
     await page.fill('#query','arch-34');
     assert.equal(await page.locator('summary').count(),1);
     await page.locator('summary').press('Enter');
     assert.match(await page.textContent('details[open]'), /清理無飢餓.+拒絕率及恢復時間.+待驗證/);
+    assert.equal(await page.locator('details[open] .tests').count(),0);
     await checkWidth(page);
     await page.click('#components');
     assert.equal(await page.inputValue('#query'),'2414');
