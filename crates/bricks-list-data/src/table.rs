@@ -227,6 +227,9 @@ impl<const MAX_COLS: usize, const MAX_SORTS: usize> TableEngine<MAX_COLS, MAX_SO
     }
 
     pub fn clear_sorts(&mut self) {
+        if self.sort_len == 0 {
+            return;
+        }
         self.sort_len = 0;
         self.bump_revision();
     }
@@ -244,6 +247,9 @@ impl<const MAX_COLS: usize, const MAX_SORTS: usize> TableEngine<MAX_COLS, MAX_SO
             if self.columns[idx].visible && self.visible_column_count() <= 1 {
                 return Err(BricksError::invalid("table.last_visible_column"));
             }
+        }
+        if self.columns[idx].visible == visible {
+            return Ok(());
         }
         self.columns[idx].visible = visible;
         self.bump_revision();
@@ -293,6 +299,10 @@ impl<const MAX_COLS: usize, const MAX_SORTS: usize> TableEngine<MAX_COLS, MAX_SO
     }
 
     pub fn set_total_rows(&mut self, total_rows: usize) {
+        // 宿主每幀都會回填篩選筆數，重讀相同資料不應撤銷拖曳。
+        if self.total_rows == total_rows {
+            return;
+        }
         self.total_rows = total_rows;
         self.clamp_page_index();
         self.bump_revision();
@@ -302,6 +312,9 @@ impl<const MAX_COLS: usize, const MAX_SORTS: usize> TableEngine<MAX_COLS, MAX_SO
         if page_size == 0 {
             return Err(BricksError::invalid("table.page_size_zero"));
         }
+        if self.page_size == page_size {
+            return Ok(());
+        }
         self.page_size = page_size;
         self.clamp_page_index();
         self.bump_revision();
@@ -309,9 +322,12 @@ impl<const MAX_COLS: usize, const MAX_SORTS: usize> TableEngine<MAX_COLS, MAX_SO
     }
 
     pub fn set_page_index(&mut self, page_index: usize) {
+        let before = self.page_index;
         self.page_index = page_index;
         self.clamp_page_index();
-        self.bump_revision();
+        if self.page_index != before {
+            self.bump_revision();
+        }
     }
 
     pub fn next_page(&mut self) -> bool {
@@ -336,6 +352,9 @@ impl<const MAX_COLS: usize, const MAX_SORTS: usize> TableEngine<MAX_COLS, MAX_SO
     }
 
     pub fn set_active_filters(&mut self, count: u16) {
+        if self.active_filter_count == count && self.page_index == 0 {
+            return;
+        }
         self.active_filter_count = count;
         self.page_index = 0;
         self.bump_revision();

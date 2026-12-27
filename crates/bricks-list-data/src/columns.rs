@@ -6,6 +6,8 @@
 //! - 計算左右凍結欄位的確定性 sticky 偏移，零堆積配置。
 
 use bricks_tokens::BricksError;
+mod resize;
+pub use resize::{ColumnKey, ColumnResized, LockedColumn, ResizeMode, ResizePolicy, ResizePreview};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ColumnPin {
@@ -43,11 +45,24 @@ pub struct ColumnGeometry {
     pub sticky_offset_px: u32,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct ColumnLayoutEngine<const MAX_COLS: usize> {
     cols: [ColumnDef; MAX_COLS],
     len: usize,
     geometry_revision: u64,
+    resizing: Option<resize::Session>,
+}
+
+impl<const N: usize> Clone for ColumnLayoutEngine<N> {
+    /// <summary>只複製已發布的欄位，另一視窗不能繼承原先的拖曳和等待回覆。</summary>
+    fn clone(&self) -> Self {
+        Self {
+            cols: self.cols,
+            len: self.len,
+            geometry_revision: self.geometry_revision,
+            resizing: None,
+        }
+    }
 }
 
 impl<const MAX_COLS: usize> Default for ColumnLayoutEngine<MAX_COLS> {
@@ -62,6 +77,7 @@ impl<const MAX_COLS: usize> ColumnLayoutEngine<MAX_COLS> {
             cols: [ColumnDef::EMPTY; MAX_COLS],
             len: 0,
             geometry_revision: 1,
+            resizing: None,
         }
     }
 
@@ -89,9 +105,10 @@ impl<const MAX_COLS: usize> ColumnLayoutEngine<MAX_COLS> {
         }
         col.width_px = col.width_px.clamp(col.min_width_px, col.max_width_px);
         let idx = self.len;
+        self.geometry_revision = crate::next_revision(self.geometry_revision)?;
+        self.resizing = None;
         self.cols[idx] = col;
         self.len += 1;
-        self.geometry_revision = self.geometry_revision.saturating_add(1);
         Ok(idx)
     }
 
@@ -101,8 +118,9 @@ impl<const MAX_COLS: usize> ColumnLayoutEngine<MAX_COLS> {
             .find(|c| c.id == id)
             .ok_or_else(|| BricksError::stale("columns.unknown_id"))?;
         if col.pin != pin {
+            self.geometry_revision = crate::next_revision(self.geometry_revision)?;
+            self.resizing = None;
             col.pin = pin;
-            self.geometry_revision = self.geometry_revision.saturating_add(1);
         }
         Ok(())
     }
@@ -127,29 +145,18 @@ impl<const MAX_COLS: usize> ColumnLayoutEngine<MAX_COLS> {
             return Ok(self.cols[index].width_px);
         }
         let cur = self.cols[index];
-        let mut target = (i64::from(cur.width_px) + i64::from(delta_px))
-            .clamp(i64::from(cur.min_width_px), i64::from(cur.max_width_px))
-            as u32;
-        let mut applied = i64::from(target) - i64::from(cur.width_px);
-
-        if preserve_total_with_next {
+        let neighbour = if preserve_total_with_next {
             if index + 1 >= self.len || !self.cols[index + 1].resizable {
                 return Ok(cur.width_px);
             }
-            let next = self.cols[index + 1];
-            let next_target = (i64::from(next.width_px) - applied)
-                .clamp(i64::from(next.min_width_px), i64::from(next.max_width_px))
-                as u32;
-            let actual_next_delta = i64::from(next.width_px) - i64::from(next_target);
-            applied = actual_next_delta;
-            target = (i64::from(cur.width_px) + applied) as u32;
-            self.cols[index + 1].width_px = next_target;
-        }
-
-        if target != cur.width_px {
-            self.cols[index].width_px = target;
-            self.geometry_revision = self.geometry_revision.saturating_add(1);
-        }
+            Some(index + 1)
+        } else {
+            None
+        };
+        let (min, max) = resize::bounds(cur, neighbour.map(|i| self.cols[i]), 1)?;
+        let width = (i64::from(cur.width_px) + i64::from(delta_px))
+            .clamp(i64::from(min), i64::from(max)) as u32;
+        self.publish_width(index, neighbour, width)?;
         Ok(self.cols[index].width_px)
     }
 

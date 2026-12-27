@@ -37,7 +37,10 @@ fn next_revision(value: u64) -> Result<u64, BricksError> {
 }
 
 #[cfg(feature = "table")]
-pub use columns::{ColumnDef, ColumnGeometry, ColumnLayoutEngine, ColumnPin};
+pub use columns::{
+    ColumnDef, ColumnGeometry, ColumnKey, ColumnLayoutEngine, ColumnPin, ColumnResized,
+    LockedColumn, ResizeMode, ResizePolicy, ResizePreview,
+};
 #[cfg(feature = "table")]
 pub use table::{ColumnSort, SortDirection, TableColumnState, TableEngine, TablePagination};
 pub use viewport::{VariableVirtualRange, VariableVirtualViewport};
