@@ -311,6 +311,7 @@ impl IntentSink for Broken {
 
 /// <summary>回呼失敗立即隔離，保留尚未交付的尾端，健康視窗仍能接收輸入和交付。</summary>
 #[test]
+#[cfg_attr(panic = "abort", ignore = "由 verify_core.py 隔離執行並核對中止原因")]
 fn receiver_unwind_quarantines_only_the_faulty_window() -> Result<(), BricksError> {
     let (mut rt, inbox) = Runtime::with_host(
         RuntimeBudget {
@@ -376,37 +377,129 @@ fn receiver_unwind_quarantines_only_the_faulty_window() -> Result<(), BricksErro
 }
 
 /// <summary>區分可恢復輸入錯誤、原生錯誤與可展開失敗。隔離後再次呼叫不進入宿主。</summary>
+fn check_host_fault(unwind: bool) -> Result<(), BricksError> {
+    let mut rt = Runtime::new(RuntimeBudget::default())?;
+    let w = rt.create_window()?;
+    let good = rt.create_window()?;
+    let bad = BricksError::invalid("test.input");
+    assert_eq!(rt.run_host_callback(w, || { Err::<(), _>(bad) }), Err(bad));
+    assert_eq!(session(&mut rt, w)?.health(), HealthState::Healthy);
+    let result = rt.run_host_callback(w, || {
+        if unwind {
+            panic!("模擬外部介面展開");
+        }
+        Err::<(), _>(BricksError::host_failure("test.foreign"))
+    });
+    let code = if unwind {
+        "host.callback_unwind"
+    } else {
+        "test.foreign"
+    };
+    assert_eq!(result, Err(BricksError::host_failure(code)));
+    assert!(
+        rt.run_host_callback::<()>(w, || { panic!("不應再次進入") })
+            .is_err()
+    );
+    assert_eq!(session(&mut rt, w)?.health(), HealthState::Failed);
+    assert_eq!(rt.diagnostics().len(), 1);
+    assert_eq!(rt.diagnostics()[0].code, "host.callback_failed");
+    assert_eq!(rt.run_host_callback(good, || { Ok(42) })?, 42);
+    rt.finish_shutdown(None);
+    assert_eq!(rt.state(), RuntimeState::Closed);
+    Ok(())
+}
+
+/// <summary>所有目標都能使用明確的宿主錯誤回報，無須依賴可展開的恐慌。</summary>
 #[test]
 fn host_faults_have_fixed_diagnostics() -> Result<(), BricksError> {
-    for unwind in [false, true] {
-        let mut rt = Runtime::new(RuntimeBudget::default())?;
-        let w = rt.create_window()?;
-        let good = rt.create_window()?;
-        let bad = BricksError::invalid("test.input");
-        assert_eq!(rt.run_host_callback(w, || { Err::<(), _>(bad) }), Err(bad));
-        assert_eq!(session(&mut rt, w)?.health(), HealthState::Healthy);
-        let result = rt.run_host_callback(w, || {
-            if unwind {
-                panic!("模擬外部介面展開");
-            }
-            Err::<(), _>(BricksError::host_failure("test.foreign"))
-        });
-        assert!(result.is_err());
-        assert!(
-            rt.run_host_callback::<()>(w, || { panic!("不應再次進入") })
-                .is_err()
+    check_host_fault(false)
+}
+
+/// <summary>可展開時捕捉故障。中止型目標須由獨立實例觀察終止，不能在本實例繼續斷言。</summary>
+#[test]
+#[cfg_attr(panic = "abort", ignore = "由 verify_core.py 隔離執行並核對中止原因")]
+fn host_unwind_has_fixed_diagnostics() -> Result<(), BricksError> {
+    check_host_fault(true)
+}
+
+/// <summary>不依賴展開。分別在交付第一筆之前、之後報錯。故障視窗由獨立接收器接手，健康視窗照常結案。</summary>
+#[test]
+fn explicit_host_failure_preserves_only_the_undelivered_tail() -> Result<(), BricksError> {
+    for delivered in [0, 1] {
+        let (mut rt, inbox) = Runtime::with_host(
+            RuntimeBudget {
+                max_windows: 2,
+                max_intents_per_window: 2,
+                ..budget()
+            },
+            1,
+        )?;
+        let failed = rt.create_window()?;
+        let live = rt.create_window()?;
+        let failed_ticket = host(&mut rt, failed)?;
+        let live_ticket = host(&mut rt, live)?;
+        let worker = session(&mut rt, failed)?.track_cleanup(CleanupKind::Worker)?;
+        let first = ComponentIntent::ShortcutTriggered {
+            window: failed,
+            action: ActionId::try_from(1)?,
+        };
+        let last = ComponentIntent::ShortcutTriggered {
+            window: failed,
+            action: ActionId::try_from(2)?,
+        };
+        let healthy = ComponentIntent::ShortcutTriggered {
+            window: live,
+            action: ActionId::try_from(3)?,
+        };
+        for item in [first, last] {
+            session(&mut rt, failed)?.enqueue_intent(item)?;
+        }
+        let mut original = RecordingSink::with_capacity(2);
+        assert_eq!(
+            rt.dispatch_guarded(failed, &mut original, delivered)?,
+            delivered
         );
-        assert_eq!(session(&mut rt, w)?.health(), HealthState::Failed);
-        assert_eq!(rt.diagnostics().len(), 1);
-        assert_eq!(rt.diagnostics()[0].code, "host.callback_failed");
-        assert_eq!(rt.run_host_callback(good, || { Ok(42) })?, 42);
+        let fault = BricksError::host_failure("test.offline");
+        assert_eq!(
+            rt.run_host_callback(failed, || { Err::<(), _>(fault) }),
+            Err(fault)
+        );
+        assert!(rt.dispatch_guarded(failed, &mut original, 2).is_err());
+        assert_eq!(original.intents, [first, last][..delivered]);
+        assert_eq!(session(&mut rt, failed)?.health(), HealthState::Failed);
+        // 失敗後才加入另一視窗的操作，檢查全域關閉不會重送或清掉被隔離的尾端。
+        session(&mut rt, live)?.enqueue_intent(healthy)?;
+        let mut normal = RecordingSink::with_capacity(1);
+        rt.finish_shutdown(Some(&mut normal));
+        assert_eq!(normal.intents, [healthy]);
+        assert_eq!(rt.close_progress().pending, 2 - delivered);
+        assert!(rt.acknowledge_cleanup(failed_ticket));
+        assert!(rt.acknowledge_cleanup(live_ticket));
+        let mut recovery = RecordingSink::with_capacity(2);
+        assert_eq!(rt.recover_pending(failed, &mut recovery, 2)?, 2 - delivered);
+        assert_eq!(rt.recover_pending(failed, &mut recovery, 2)?, 0);
+        assert_eq!(recovery.intents, [first, last][delivered..]);
         rt.finish_shutdown(None);
+        assert_eq!(rt.state(), RuntimeState::Quiescing);
+        assert!(inbox.monitor().report().is_none());
+        assert!(rt.acknowledge_cleanup(worker));
+        rt.finish_shutdown(None);
+        assert_eq!(rt.state(), RuntimeState::Closed);
+        assert_eq!(
+            inbox.monitor().report().map(|r| r.progress),
+            Some(CloseProgress {
+                accepted: 3,
+                delivered: 3,
+                ..CloseProgress::default()
+            })
+        );
     }
     Ok(())
 }
 
 /// <summary>關閉時同一接收器跨窗共用。首次展開必須立即返回，避免第二扇視窗也遭同一故障污染。</summary>
 #[test]
+#[cfg_attr(panic = "abort", ignore = "由 verify_core.py 隔離執行並核對中止原因")]
 fn shutdown_stops_using_a_faulty_shared_receiver() -> Result<(), BricksError> {
     let (mut rt, inbox) = Runtime::with_host(
         RuntimeBudget {

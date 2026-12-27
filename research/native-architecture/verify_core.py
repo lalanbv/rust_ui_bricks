@@ -1,0 +1,166 @@
+"""<summary>從同一工作區執行純核心測試。中止型目標的三項故障注入必須在獨立實例驗證。</summary>"""
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+WASI = "wasm32-wasip2"
+INTEL = "x86_64-apple-darwin"
+DEATHS = {
+    "host_unwind_has_fixed_diagnostics": "模擬外部介面展開",
+    "receiver_unwind_quarantines_only_the_faulty_window": "模擬接收器展開",
+    "shutdown_stops_using_a_faulty_shared_receiver": "模擬接收器展開",
+}
+RECOVERABLE = {"host_faults_have_fixed_diagnostics", "explicit_host_failure_preserves_only_the_undelivered_tail"}
+
+
+def execute(args, timeout=90):
+    """<summary>以前景程序執行單一測試檔。保留輸出以便指出第一處失敗。</summary>"""
+    result = subprocess.run(args, cwd=ROOT, text=True, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, timeout=timeout)
+    if result.returncode:
+        raise RuntimeError(result.stdout[-4000:])
+    return result.stdout
+
+
+def build(target, directory):
+    """<summary>只讀取本輪編譯器回傳的測試路徑，不掃描舊產物或以檔名猜測。</summary>"""
+    args = ["cargo", "test", "--locked", "--offline", "--workspace", "--lib", "--tests",
+            "--no-run", "--release", "--target", target, "--message-format=json",
+            "--target-dir", str(directory), "--jobs", "1"]
+    result = subprocess.run(args, cwd=ROOT, text=True, stdout=subprocess.PIPE, timeout=600,
+                            env={**os.environ, "CARGO_HOME": str(directory / "empty-home")})
+    if result.returncode:
+        raise RuntimeError(result.stdout[-4000:])
+    binaries = {}
+    for entry in map(json.loads, result.stdout.splitlines()):
+        if entry["reason"] != "compiler-artifact" or not entry["profile"]["test"] or not entry["executable"]:
+            continue
+        name = entry["target"]["name"]
+        path = Path(entry["executable"]).resolve()
+        if name in binaries or directory not in path.parents or not path.is_file():
+            raise ValueError(f"測試路徑重複或超出本輪編譯目錄 {name}")
+        binaries[name] = path
+    tests = {p.stem for p in ROOT.glob("crates/*/tests/*.rs")}
+    libraries = {p.name.replace("-", "_") for p in (ROOT / "crates").glob("bricks-*") if (p / "src/lib.rs").is_file()}
+    if set(binaries) != tests | libraries:
+        raise ValueError(f"測試檔案不符 {set(binaries) ^ (tests | libraries)}")
+    return binaries
+
+
+def check_abort(name, result):
+    """<summary>只接受指定故障點的預期中止。載入失敗、其他斷言及正常退出均拒收。</summary>"""
+    log = result.stdout
+    message = re.escape(DEATHS[name])
+    if (result.returncode != 134 or log.count("panicked at") != 1 or
+            not re.search(r"running 1 test\ntest " + re.escape(name) + r" \.\.\. ", log) or
+            not re.search(r"panicked at crates/bricks-testkit/tests/window_cleanup.rs:\d+:\d+:\n" + message + r"\n", log) or
+            "wasm trap: wasm `unreachable` instruction executed" not in log or "test result:" in log):
+        raise RuntimeError(f"隔離中止不符 {name}\n{log[-1500:]}")
+
+
+def counters(log):
+    """<summary>核對正負對照、既有路徑全集、三種次數和四種位元組。釋放整個執行期另列。</summary>"""
+    pattern = r"\[0GC PROOF\]\s+(\S+)"
+    baseline = (ROOT / "hosts/evidence/core-macos-arm64.txt").read_text()
+    expected = set(re.findall(pattern, baseline))
+    rows = re.findall(pattern + r" +iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0"
+                      r" p50=\d+ns p95=\d+ns p99=(\d+)ns max=\d+ns", log)
+    if (len(expected) != 83 or len(rows) != len(expected) or {name for name, _ in rows} != expected or
+            log.count("[0GC PROOF]") != len(rows) or
+            "positive=[1, 1, 1, 64, 64, 128, 128] empty=[0, 0, 0, 0, 0, 0, 0]" not in log):
+        raise ValueError("配置對照或逐路徑量測不符")
+    if (log.count("[DROP]") != 2 or
+            "[DROP] connected=true iters=10000 allocs=0 reallocs=0 deallocs=0" not in log or
+            not re.search(r"\[DROP\] connected=false iters=10000 allocs=0 reallocs=0 deallocs=[1-9]\d*", log)):
+        raise ValueError("執行期釋放帳目不符")
+    for row in log.splitlines():
+        if row.startswith(("[0GC PROOF]", "[DROP]")) or "[CONTROL]" in row:
+            print(row[row.index("["):])
+    print("量測", len(rows), "項，最大第 99 百分位", max(int(p99) for _, p99 in rows), "奈秒")
+
+
+def verify(target, binaries, runner):
+    """<summary>逐檔核對全部結果及隔離清單，最後重啟相同模組，確認可回報錯誤仍能正常結案。</summary>"""
+    total = 0
+    for name, binary in sorted(binaries.items()):
+        log = execute([*runner, binary, "--test-threads=1", "--nocapture", "--color=never"])
+        result = re.findall(r"^test result: ok\. (\d+) passed; 0 failed; (\d+) ignored; 0 measured; 0 filtered out;", log, re.M)
+        if len(result) != 1:
+            raise ValueError(f"無法核對 {name} 的執行結果")
+        passed, ignored = map(int, result[0])
+        isolated = set(DEATHS) if target == WASI and name == "window_cleanup" else set()
+        excluded = re.findall(r"^test (\S+) \.\.\. ignored", log, re.M)
+        cases = re.findall(r"^test (\S+) \.\.\. ", log, re.M)
+        if (ignored != len(isolated) or set(excluded) != isolated or len(cases) != passed + ignored or
+                len(set(cases)) != len(cases)):
+            raise ValueError(f"測試缺漏或意外略過 {name} {excluded}")
+        total += passed
+        print(name, "通過", passed, "另行隔離", ignored)
+        if name == "window_cleanup":
+            if not RECOVERABLE.union(DEATHS).issubset(cases):
+                raise ValueError("回呼故障案例缺漏")
+            if not isolated and (log.count("panicked at") != 3 or
+                                 any(log.count(message) != list(DEATHS.values()).count(message)
+                                     for message in set(DEATHS.values()))):
+                raise ValueError("未觀察到三次預期展開")
+            for case in sorted(isolated):
+                # 每份故障都須單獨啟動，絕不把失敗回傳碼本身當作通過。
+                probe = subprocess.run([*runner, binary, "--ignored", "--exact", case,
+                                        "--nocapture", "--test-threads=1", "--color=never"],
+                                       cwd=ROOT, text=True, stdout=subprocess.PIPE,
+                                       stderr=subprocess.STDOUT, timeout=30)
+                check_abort(case, probe)
+                print("預期中止", case, DEATHS[case], probe.returncode)
+            if isolated:
+                for case in sorted(RECOVERABLE):
+                    again = execute([*runner, binary, "--exact", case, "--test-threads=1", "--color=never"])
+                    if "test result: ok. 1 passed; 0 failed; 0 ignored;" not in again:
+                        raise ValueError(f"新實例複驗失敗 {case}")
+                    print("新實例複驗", case, "通過")
+        if name == "snapshot_pool":
+            for line in log.splitlines():
+                if "峰值=" in line or "容量 掛載=" in line:
+                    print(line.split(" ... ")[-1])
+        if name == "zero_gc_proof":
+            counters(log)
+    probes = len(DEATHS) if target == WASI else 0
+    if total + probes < 198:
+        raise ValueError("核心測試缺漏")
+    print(target, "測試檔", len(binaries), "一般通過", total, "獨立預期中止", probes)
+
+
+def main():
+    """<summary>使用既有目標和執行器。原生版本直接執行，轉譯版本明示機器與轉譯狀態。</summary>"""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("target", choices=["native", INTEL, WASI])
+    parser.add_argument("--wasmtime", default="wasmtime")
+    args = parser.parse_args()
+    version = execute(["rustc", "-vV"])
+    host = re.search(r"^host: (\S+)", version, re.M)[1]
+    target = host if args.target == "native" else args.target
+    cfg = execute(["rustc", "--print", "cfg", "--target", target])
+    panic = re.search(r'^panic="(\w+)"', cfg, re.M)[1]
+    if panic != ("abort" if target == WASI else "unwind"):
+        raise ValueError(f"請先核對此目標的恐慌策略 {panic}")
+    print(version.splitlines()[0], platform.system(), platform.release(), host, "目標", target, panic)
+    runner = []
+    if target == WASI:
+        print(execute([args.wasmtime, "--version"]).strip())
+        runner = [args.wasmtime, "run"]
+    elif target == INTEL and platform.machine() == "arm64":
+        runner = ["/usr/bin/arch", "-x86_64"]
+        if execute([*runner, "/usr/sbin/sysctl", "-in", "sysctl.proc_translated"]).strip() != "1":
+            raise RuntimeError("未能核對轉譯環境")
+        print("Rosetta 轉譯執行，非 Intel 實機")
+    with tempfile.TemporaryDirectory(prefix="bricks-replay-") as temp:
+        verify(target, build(target, Path(temp).resolve()), runner)
+
+
+if __name__ == "__main__":
+    main()
