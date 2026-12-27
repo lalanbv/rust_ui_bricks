@@ -240,10 +240,34 @@ impl Workbench {
 }
 
 /// <summary>待回覆的欄位驗證。頁面只能傳回請求號，判定結果永遠由模型產生。</summary>
+#[must_use]
+pub struct NameCheck(
+    bricks_behavior::ValidationTicket,
+    [u8; bricks_behavior::text::TEXT_BYTES],
+    usize,
+);
+
+impl std::fmt::Debug for NameCheck {
+    /// <summary>不將凍結名稱寫入執行紀錄。</summary>
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("NameCheck").field(&self.0.request).finish()
+    }
+}
+
+/// <summary>由工作者計算的名稱結論，必須交回原視窗核對。應用無法自行構造通過結果。</summary>
 #[derive(Debug)]
-pub struct NameCheck(bricks_behavior::ValidationTicket);
+#[must_use]
+pub struct CheckedName(NameCheck, Result<(), BricksError>);
 
 impl NameCheck {
+    /// <summary>只讀取發出時凍結的完整文字，不持有視窗，也不在回覆時重新取樣草稿。</summary>
+    pub fn evaluate(self) -> CheckedName {
+        let result = std::str::from_utf8(&self.1[..self.2])
+            .map_err(|_| BricksError::invalid("name.encoding"))
+            .and_then(WorkspaceSettings::validate_name);
+        CheckedName(self, result)
+    }
+
     /// <summary>用於對外關聯請求。驗證票的其他維度僅由工作台持有。</summary>
     pub fn request(&self) -> RequestId {
         self.0.request
@@ -259,22 +283,47 @@ impl Workbench {
         if self.screen != Screen::Settings || self.oversized_name.is_some() || self.overlay_open() {
             return Ok(None);
         }
-        let ticket = self.settings.form.begin_field_validation(
-            bricks_components::apps::FIELD_WORKSPACE_NAME,
-            self.ids.next_id()?,
-        )?;
-        Ok(Some(NameCheck(ticket)))
+        use bricks_behavior::FieldValidationState as State;
+        let key = bricks_components::apps::FIELD_WORKSPACE_NAME;
+        if self.settings.form.is_composing()
+            || self.settings.form.field(key).is_some_and(|f| {
+                matches!(
+                    f.validation,
+                    State::Error { external: true, .. } | State::Warning { .. }
+                )
+            })
+        {
+            return Ok(None);
+        }
+        let bytes = self.settings.draft.name.as_bytes();
+        let mut saved = [0; bricks_behavior::text::TEXT_BYTES];
+        saved
+            .get_mut(..bytes.len())
+            .ok_or_else(|| BricksError::limit_exceeded("text.too_many_bytes"))?
+            .copy_from_slice(bytes);
+        let ticket = self
+            .settings
+            .form
+            .begin_field_validation(key, self.ids.next_id()?)?;
+        Ok(Some(NameCheck(ticket, saved, bytes.len())))
     }
 
     /// <summary>回覆只能結案原來的編輯，不可把舊結果填入重掛或已更動的欄位。</summary>
     pub fn finish_name_check(&mut self, check: NameCheck) -> bool {
+        self.publish_name_check(check.evaluate())
+    }
+
+    /// <summary>回覆必須仍對應同一份正式值、掛載與版次。晚到的取消也只能釋放自己的位置。</summary>
+    pub fn publish_name_check(&mut self, result: CheckedName) -> bool {
         use bricks_behavior::FieldValidationState;
-        if !self.accepts_input() {
+        let CheckedName(check, valid) = result;
+        if !self.accepts_input()
+            || self.oversized_name.is_some()
+            || self.settings.draft.name.as_bytes() != &check.1[..check.2]
+        {
             self.cancel_name_check(check);
             return false;
         }
-        let valid =
-            bricks_components::apps::WorkspaceSettings::validate_name(&self.settings.draft.name);
         let state = match valid {
             Ok(()) => FieldValidationState::Valid,
             Err(e) => FieldValidationState::Error {

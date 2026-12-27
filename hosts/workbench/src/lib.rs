@@ -26,7 +26,7 @@ pub use storage::BoardFile;
 /// <summary>提供隔離的設定與匯出預覽目錄，最後釋放目錄物件時由 tempfile 清理內容。</summary>
 pub use tempfile::TempDir as PreviewDirectory;
 mod visual;
-pub use visual::{NameCheck, NativeResult, VisualUpdate};
+pub use visual::{CheckedName, NameCheck, NativeResult, VisualUpdate};
 
 use bricks_behavior::{FieldOwnership, TextField, TextQueue};
 
@@ -299,6 +299,22 @@ impl Workbench {
     fn edit_name(&mut self, value: &str) -> Result<(), BricksError> {
         let mut queue = TextQueue::<1>::default();
         if let Err(reason) = self.name.edit(self.name.stamp(), value, &mut queue) {
+            // 超長草稿不會寫入局部緩衝，但已開始的新編輯須撤銷待答驗證，回到原文也不能復活。
+            if self
+                .settings
+                .form
+                .field(bricks_components::apps::FIELD_WORKSPACE_NAME)
+                .is_some_and(|f| {
+                    matches!(
+                        f.validation,
+                        bricks_behavior::FieldValidationState::Validating { .. }
+                    )
+                })
+            {
+                self.settings
+                    .form
+                    .clear_feedback(bricks_components::apps::FIELD_WORKSPACE_NAME)?;
+            }
             self.oversized_name = Some(value.into());
             return Err(reason);
         }
@@ -307,6 +323,39 @@ impl Workbench {
         }
         self.oversized_name = None;
         Ok(())
+    }
+
+    /// <summary>僅顯示屬於目前名稱的回饋。儲存衝突、磁碟失敗和站點問題不會把名稱標成無效。</summary>
+    pub fn name_feedback(&self) -> (bool, &'static str, &'static str) {
+        use bricks_behavior::FieldValidationState as State;
+        let Some(field) = self
+            .settings
+            .form
+            .field(bricks_components::apps::FIELD_WORKSPACE_NAME)
+        else {
+            return (false, "", "");
+        };
+        if self.oversized_name.is_some() {
+            return (
+                field.required,
+                "",
+                "已保留完整名稱。請縮短至 24 個字以內，或放棄變更。",
+            );
+        }
+        let (warning, error) = match field.validation {
+            State::Warning { .. } => ("請確認工作區名稱後再儲存。", ""),
+            State::Error { code, .. } => (
+                "",
+                match code {
+                    "name.blank" => "請輸入工作區名稱",
+                    "name.single_line" => "工作區名稱限單行，請移除換行或控制字元",
+                    "name.too_long" => "工作區名稱最多 24 個字",
+                    _ => "名稱未獲接受，請檢查工作區名稱後再試。",
+                },
+            ),
+            _ => ("", ""),
+        };
+        (field.required, warning, error)
     }
 
     /// <summary>清楚呈現錯誤並保留可繼續編輯的草稿。</summary>

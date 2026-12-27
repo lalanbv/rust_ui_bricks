@@ -202,3 +202,61 @@ fn independent_writer_settles_once_and_exits_before_cleanup() -> ResultOfTest {
     }
     Ok(())
 }
+
+/// <summary>FORM-24、FORM-16。以隔離目錄量測應用端延後驗證和檔案保存，核對拒收及下一代草稿。非核心配置計數。</summary>
+#[test]
+fn measured_checks_and_writes_keep_new_edits() -> ResultOfTest {
+    use bricks_components::apps::FIELD_WORKSPACE_NAME as NAME;
+    use std::time::Instant;
+    let dir = tempfile::tempdir()?;
+    let mut app = Workbench::at(Screen::Settings, dir.path().into())?;
+    let mut validation = Vec::new();
+    let mut saving = Vec::new();
+    for i in 0..32 {
+        let text = format!("工作區 {i}");
+        app.edit(&text);
+        let stamp = Instant::now();
+        let check = app.begin_name_check()?.ok_or("缺少工作票")?;
+        assert!(!format!("{check:?}").contains(&text));
+        let result = thread::scope(|s| s.spawn(move || check.evaluate()).join())
+            .map_err(|_| "名稱驗證執行緒異常中止")?;
+        assert!(app.publish_name_check(result));
+        validation.push(stamp.elapsed().as_micros());
+        let stamp = Instant::now();
+        let write = app.prepare_write()?;
+        let baseline = app
+            .has_saved_settings()
+            .then(|| app.settings.baseline.clone());
+        let directory = dir.path();
+        let receipt = thread::scope(|s| {
+            let worker = s.spawn(move || write.execute(directory, baseline.as_ref()));
+            app.edit("下一輪草稿");
+            worker.join()
+        })
+        .map_err(|_| "設定寫入執行緒異常中止")?;
+        app.apply_receipt(receipt)?;
+        saving.push(stamp.elapsed().as_micros());
+        assert_eq!(app.settings.draft.name, "下一輪草稿");
+        assert_eq!(app.settings.baseline.name, text);
+        assert_eq!(storage::load(dir.path())?.ok_or("未保存")?.name, text);
+    }
+    validation.sort_unstable();
+    saving.sort_unstable();
+    println!(
+        "32 次應用延後驗證與寫入，微秒，中位數與最大值 {} {} {} {}",
+        validation[15], validation[31], saving[15], saving[31]
+    );
+    app.settings.form.set_external_error(NAME, "taken")?;
+    assert!(
+        app.begin_name_check()?.is_none(),
+        "失焦不可用本機檢查覆蓋伺服器錯誤"
+    );
+    assert_eq!(app.settings.form.first_error_field(), Some(NAME));
+    app.edit("短名稱");
+    let late = app.begin_name_check()?.ok_or("未啟動驗證")?.evaluate();
+    app.edit(&"長".repeat(256));
+    app.edit("短名稱");
+    assert!(!app.publish_name_check(late));
+    assert!(!app.settings.form.has_validating_fields());
+    Ok(())
+}
