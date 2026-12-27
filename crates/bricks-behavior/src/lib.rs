@@ -141,8 +141,9 @@ pub use history::UndoRedoStack;
 pub use layout::{BlockKind, BlockRecord, LayoutPreset, ZoneLayoutEngine, ZoneRecord, ZoneSlot};
 #[cfg(feature = "manipulation")]
 pub use manipulation::{
-    DropPosition, DropProposal, ManipulationEngine, ManipulationKind, ManipulationPhase,
-    ManipulationTerminal, SplitConstraints, solve_split_pane,
+    Capture, DragAxis, DragPolicy, DropPosition, DropProposal, DropTarget, ManipulationEngine,
+    ManipulationKind, ManipulationPhase, ManipulationTerminal, NormalizedPointer, PointerKind,
+    PointerStep, ScrollRoom, SplitConstraints, scroll_velocity, solve_split_pane,
 };
 #[cfg(feature = "full")]
 pub use motion::{MotionPhase, MotionTimeline};
@@ -187,7 +188,9 @@ pub use sonner::{
     SonnerEngine, SonnerEntry, SonnerPosition, ToastLayoutSlot, ToastPhase, ToastTone,
 };
 #[cfg(feature = "sortable")]
-pub use sortable::{AxisLock, CollisionStrategy, SortableEngine, SortablePhase, SortableSensor};
+pub use sortable::{
+    AxisLock, CollisionStrategy, SortProposal, SortableEngine, SortablePhase, SortableSensor,
+};
 #[cfg(feature = "full")]
 pub use text::{TEXT_BYTES, TextField, TextNotice, TextQueue, TextStamp};
 #[cfg(feature = "tree")]

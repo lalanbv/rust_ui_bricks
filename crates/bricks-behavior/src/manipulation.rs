@@ -3,6 +3,11 @@
 use bricks_tokens::{
     BricksError, GeometryRevision, IdAllocator, InputId, ManipulationId, PointerSerial,
 };
+mod pointer;
+pub use pointer::{
+    Capture, DragAxis, DragPolicy, DropTarget, NormalizedPointer, PointerKind, PointerStep,
+    ScrollRoom, scroll_velocity,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ManipulationKind {
@@ -62,12 +67,20 @@ pub struct ManipulationEngine {
     geometry_revision: GeometryRevision,
     suppressed_click: Option<(InputId, PointerSerial)>,
     pending_proposal: Option<DropProposal>,
+    last_terminal: Option<(ManipulationId, ManipulationTerminal)>,
+    tracking: Option<pointer::Tracking>,
+    last_serial: PointerSerial,
 }
 
 impl ManipulationEngine {
     pub const fn new() -> Self {
+        Self::with_limit(ManipulationId::MAX_VALID)
+    }
+
+    /// <summary>限制單窗可簽發的操作數量，取消和退出永遠不需要新識別。</summary>
+    pub const fn with_limit(limit: u64) -> Self {
         Self {
-            id_alloc: IdAllocator::new(),
+            id_alloc: IdAllocator::with_limit(limit),
             phase: ManipulationPhase::Idle,
             current_id: None,
             kind: None,
@@ -76,11 +89,19 @@ impl ManipulationEngine {
             pointer_serial: None,
             start_x: 0,
             start_y: 0,
-            threshold_px: 6,
+            threshold_px: 3,
             geometry_revision: GeometryRevision::INVALID,
             suppressed_click: None,
             pending_proposal: None,
+            last_terminal: None,
+            tracking: None,
+            last_serial: PointerSerial::INVALID,
         }
+    }
+
+    /// <summary>保留最近一次已結案的操作與結果，舊回呼與重複清理不會改寫。</summary>
+    pub const fn last_terminal(&self) -> Option<(ManipulationId, ManipulationTerminal)> {
+        self.last_terminal
     }
 
     pub const fn phase(&self) -> ManipulationPhase {
@@ -114,6 +135,9 @@ impl ManipulationEngine {
                 "manip.already_owned",
             ));
         }
+        if !input_id.is_valid() || !pointer_serial.is_valid() || !geometry_revision.is_valid() {
+            return Err(BricksError::invalid("manip.invalid_identity"));
+        }
         let id = ManipulationId::from_raw(self.id_alloc.next_raw()?)
             .ok_or_else(|| BricksError::quota("manip.id_exhausted"))?;
         self.phase = ManipulationPhase::Armed;
@@ -122,6 +146,7 @@ impl ManipulationEngine {
         self.source_key = source_key;
         self.input_id = Some(input_id);
         self.pointer_serial = Some(pointer_serial);
+        self.last_serial = self.last_serial.max(pointer_serial);
         self.start_x = x;
         self.start_y = y;
         self.threshold_px = threshold_px.max(1);
@@ -132,14 +157,14 @@ impl ManipulationEngine {
 
     /// 指標移動：超過門檻才轉 `Active`；以 `i64` 差值計算杜絕極端座標溢位。
     pub fn pointer_move(&mut self, id: ManipulationId, x: i32, y: i32) -> bool {
-        if self.current_id != Some(id) {
+        if self.current_id != Some(id) || self.tracking.is_some() {
             return false;
         }
         if self.phase == ManipulationPhase::Armed {
             let dx = (i64::from(x) - i64::from(self.start_x)).abs();
             let dy = (i64::from(y) - i64::from(self.start_y)).abs();
             let thresh = i64::from(self.threshold_px);
-            if dx >= thresh || dy >= thresh {
+            if dx > thresh || dy > thresh {
                 self.phase = ManipulationPhase::Active;
                 return true;
             }
@@ -147,13 +172,27 @@ impl ManipulationEngine {
         false
     }
 
-    /// 幾何版次前進時作廢舊目標提議，若正處於 `DropAccepted` 則退回 `Active` 避免提交過期提議（INV-56）。
+    /// <summary>幾何版次前進時作廢舊目標提議。已放開的指標不能重新捕捉，取消過期提議（INV-56）。</summary>
     pub fn advance_geometry(&mut self, next_rev: GeometryRevision) {
-        self.geometry_revision = next_rev;
-        self.pending_proposal = None;
-        if self.phase == ManipulationPhase::DropAccepted {
-            self.phase = ManipulationPhase::Active;
+        if !next_rev.is_valid() || next_rev <= self.geometry_revision {
+            return;
         }
+        self.geometry_revision = next_rev;
+        if let Some(track) = self.tracking.as_mut() {
+            track.target = None;
+        }
+        if self.phase == ManipulationPhase::DropAccepted {
+            self.finish(ManipulationTerminal::Cancelled);
+        }
+    }
+
+    /// <summary>非同步量測必須同時符合操作與版次，避免舊視窗的延後回覆推進新操作。</summary>
+    pub fn measured(&mut self, id: ManipulationId, next: GeometryRevision) -> bool {
+        if self.current_id != Some(id) || !next.is_valid() || next <= self.geometry_revision {
+            return false;
+        }
+        self.advance_geometry(next);
+        true
     }
 
     /// 放開指標：
@@ -173,23 +212,31 @@ impl ManipulationEngine {
         }
         if self.phase == ManipulationPhase::Armed {
             // 門檻前放開：不抑制 click，回到 Idle
-            self.reset_idle();
+            self.finish(ManipulationTerminal::Cancelled);
             return Ok(None);
         }
         if self.phase != ManipulationPhase::Active {
             return Err(ManipulationTerminal::Rejected);
         }
-        // 拖曳已啟動：登記同輸入 click 抑制（不依賴 setTimeout，INV-52）
-        if let (Some(in_id), Some(serial)) = (self.input_id, self.pointer_serial) {
-            self.suppressed_click = Some((in_id, serial));
+        if !matches!(
+            self.kind,
+            Some(ManipulationKind::DragReorder | ManipulationKind::ExternalDrop)
+        ) {
+            return Err(ManipulationTerminal::Rejected);
         }
 
+        // 正規化拖曳只能放到最後一次通過資格及幾何檢查的目標。
+        if self.tracking.is_some()
+            && self.drag_target(id, observed_geometry) != Some((target_key, position))
+        {
+            return Err(ManipulationTerminal::Rejected);
+        }
         // 結構非法或幾何過期由核心拒絕（INV-53、INV-56）
         if target_key == self.source_key
             || is_ancestor_or_descendant
             || observed_geometry != self.geometry_revision
         {
-            self.reset_idle();
+            self.finish(ManipulationTerminal::Rejected);
             return Err(ManipulationTerminal::Rejected);
         }
 
@@ -201,6 +248,7 @@ impl ManipulationEngine {
             geometry_revision: observed_geometry,
         };
         // DropAccepted 與 Committed 分開（INV-54）
+        self.release_pointer();
         self.phase = ManipulationPhase::DropAccepted;
         self.pending_proposal = Some(proposal);
         Ok(Some(proposal))
@@ -214,7 +262,7 @@ impl ManipulationEngine {
         {
             return Err(BricksError::stale("manip.not_drop_accepted"));
         }
-        self.reset_idle();
+        self.finish(ManipulationTerminal::Committed);
         Ok(ManipulationTerminal::Committed)
     }
 
@@ -234,13 +282,10 @@ impl ManipulationEngine {
             return Err(BricksError::invalid("manip.requires_drop_proposal"));
         }
         if observed_geometry != self.geometry_revision {
-            self.reset_idle();
+            self.finish(ManipulationTerminal::Rejected);
             return Ok(ManipulationTerminal::Rejected);
         }
-        if let (Some(in_id), Some(serial)) = (self.input_id, self.pointer_serial) {
-            self.suppressed_click = Some((in_id, serial));
-        }
-        self.reset_idle();
+        self.finish(ManipulationTerminal::Committed);
         Ok(ManipulationTerminal::Committed)
     }
 
@@ -249,7 +294,7 @@ impl ManipulationEngine {
         if self.phase == ManipulationPhase::Idle {
             return None;
         }
-        self.reset_idle();
+        self.finish(ManipulationTerminal::Abandoned);
         Some(ManipulationTerminal::Abandoned)
     }
 
@@ -261,12 +306,7 @@ impl ManipulationEngine {
         if self.phase == ManipulationPhase::Idle {
             return None;
         }
-        if let (ManipulationPhase::Active, Some(in_id), Some(serial)) =
-            (self.phase, self.input_id, self.pointer_serial)
-        {
-            self.suppressed_click = Some((in_id, serial));
-        }
-        self.reset_idle();
+        self.finish(ManipulationTerminal::Cancelled);
         Some(ManipulationTerminal::Cancelled)
     }
 
@@ -280,13 +320,28 @@ impl ManipulationEngine {
         }
     }
 
-    fn reset_idle(&mut self) {
+    /// <summary>拖曳已啟動才登記同輸入 click 抑制（不依賴 setTimeout，INV-52）。接受後立刻釋放捕捉。</summary>
+    fn release_pointer(&mut self) {
+        if self.phase == ManipulationPhase::Active {
+            self.suppressed_click = self.input_id.zip(self.pointer_serial);
+        }
+        self.tracking = None;
+    }
+
+    /// <summary>所有終態共用唯一的清理入口。延遲發布完成時不會再次登記已用過的抑制。</summary>
+    fn finish(&mut self, terminal: ManipulationTerminal) {
+        self.release_pointer();
+        self.last_terminal = self.current_id.map(|id| (id, terminal));
         self.phase = ManipulationPhase::Idle;
         self.current_id = None;
         self.kind = None;
         self.input_id = None;
         self.pointer_serial = None;
         self.pending_proposal = None;
+        self.source_key = 0;
+        self.start_x = 0;
+        self.start_y = 0;
+        self.geometry_revision = GeometryRevision::INVALID;
     }
 }
 
