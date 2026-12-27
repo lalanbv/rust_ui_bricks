@@ -939,12 +939,48 @@ fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
     store.publish_order(&order).unwrap();
     let page = [1, 2, 3];
 
+    let action = ActionId::try_from(22).unwrap();
+    let mut request = 0;
     measure_zero_gc("list_selection_and_virtual_range", 2_000, || {
+        // 完整回合也包含跨頁接續、條件核對、控制式回覆、整批反轉及單次交付。
+        use bricks_list_data::{CursorToken, PageContinuation, ScopeCommand, SelectionMode};
+        request += 2;
+        let root = store
+            .try_begin_query(RequestId::try_from(request).unwrap(), false)
+            .unwrap();
+        let next = PageContinuation::More(CursorToken::new(b"next").unwrap());
+        let mut chain = store
+            .accept_cursor_root::<16, 2>(root, &rows[..4], &order[..4], next)
+            .unwrap();
+        let (ticket, _) = store
+            .begin_next_page(&chain, RequestId::try_from(request + 1).unwrap())
+            .unwrap();
+        assert!(
+            store
+                .accept_next_page(&mut chain, ticket, &rows[4..], PageContinuation::End)
+                .unwrap()
+        );
+        let proposal = store
+            .propose_selection(5, false, SelectionMode::Multiple)
+            .unwrap();
+        store.resolve_selection(proposal, true).unwrap();
+        store
+            .apply_scope(SelectionScope::CurrentPage, &[5], ScopeCommand::Invert)
+            .unwrap();
         let _ = store.toggle_row(1, false);
         let _ = store.toggle_row(4, true);
         store.select_scope(SelectionScope::CurrentPage, &page, true);
         let hdr = store.header_check_state(&page);
         let ticket = store.prepare_action_ticket(&page);
+        let frozen = store
+            .prepare_selection_action(action, SelectionScope::All, &page)
+            .unwrap();
+        assert_eq!(
+            store
+                .deliver_selection_action(frozen, action, &page)
+                .unwrap(),
+            ticket
+        );
         let vr = compute_virtual_range(50_000, 44, 12_340, 880, 3);
         store.clear_selection();
         core::hint::black_box((hdr, ticket.ready_count, vr));
