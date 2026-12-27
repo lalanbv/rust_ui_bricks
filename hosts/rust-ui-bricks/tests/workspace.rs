@@ -133,7 +133,14 @@ fn saved_style_and_app_state_survive_navigation() -> Result<()> {
     let visible = reopened.page.ok_or("已重新開啟")?;
     assert_eq!(visible.cards, t.cards);
     assert_eq!(visible.blue, t.blue);
-    assert_eq!(visible.bg, Theme::Midnight.palette().bg);
+    assert_eq!(
+        visible,
+        Palette::brand(BrandPreset::Plum, ThemeMode::Dark).with_surface(
+            SurfaceStyle::Hud,
+            RadiusScale::Sharp,
+            Density::Compact
+        )
+    );
     reopened.click("加入一筆")?;
     assert_eq!(reopened.count, 1);
     Ok(())
@@ -201,6 +208,7 @@ fn persisted_defaults_are_distinct_from_missing_files() -> Result<()> {
     // 明確選回舊版預設值，重新開啟時不得以新版缺檔的預設外觀取代。
     app.click("外觀與品牌 · 靛藍")?;
     app.click("表面材質 · 簡潔")?;
+    app.click("圓角")?;
     app.click("北站 · 港區")?;
     app.click("儲存設定")?;
     assert_eq!(

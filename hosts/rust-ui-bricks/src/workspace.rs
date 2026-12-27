@@ -76,7 +76,7 @@ impl Workspace {
             NavItem::new(Icon::Records, "紀錄瀏覽器"),
         ];
         let count = if self.records.is_some() { 3 } else { 2 };
-        let bar = NavBar::new(title, &tabs[..count], 0).account(&self.center.saved().name);
+        let bar = NavBar::new(title, &tabs[..count], 0);
         crate::page(ctx, &mut self.preview, t, "workspace", |ui| {
             match ui.top_bar(bar) {
                 Some(NavAction::Section(1) | NavAction::Account) => {

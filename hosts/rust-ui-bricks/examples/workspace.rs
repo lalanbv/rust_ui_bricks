@@ -6,27 +6,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let center = SettingsCenter::open()?;
     let mut guests = 3;
     let mut reminder = true;
-    Workspace::new(center)
-        .with_records()?
-        .run("鏽磚", move |page| {
-            page.heading("空間預約");
-            page.grid(2, 260., |index, column| {
-                column.card(index, |ui| {
-                    if index == 0 {
-                        ui.section(Icon::Office, "雪山廳");
-                        ui.stepper("出席人數", &mut guests, 1..=12);
-                        ui.switch("會前提醒", &mut reminder);
+    Workspace::new(center).run("鏽磚", move |page| {
+        page.heading("空間預約");
+        page.grid(2, 260., |index, column| {
+            column.card(index, |ui| {
+                if index == 0 {
+                    ui.section(Icon::Office, "雪山廳");
+                    ui.stepper("出席人數", &mut guests, 1..=12);
+                    ui.switch("會前提醒", &mut reminder);
+                } else {
+                    ui.section(Icon::Calendar, "預約摘要");
+                    ui.metric(&format!("{guests} 位"));
+                    ui.note(if reminder {
+                        "已開啟會前提醒"
                     } else {
-                        ui.section(Icon::Calendar, "預約摘要");
-                        ui.metric(&format!("{guests} 位"));
-                        ui.note(if reminder {
-                            "已開啟會前提醒"
-                        } else {
-                            "未開啟會前提醒"
-                        });
-                    }
-                });
+                        "未開啟會前提醒"
+                    });
+                }
             });
-        })?;
+        });
+    })?;
     Ok(())
 }
