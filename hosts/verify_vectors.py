@@ -20,6 +20,8 @@ def replay(program, *args, static=False):
         if result.returncode != 1 or "此檔案沒有可播放的動畫" not in result.stderr:
             raise ValueError(f"未正確拒絕靜態檔案 {result.returncode} {result.stderr}")
         return "靜態圖拒絕動畫驗收"
+    if result.returncode and "標誌未在前景完成播放" in result.stderr:
+        raise ValueError(f"請保持桌面可用並先結束同名舊預覽，再重跑完整驗收。{result.stderr.strip()}")
     if result.returncode:
         raise ValueError(f"視窗無法完成檢查 {result.returncode} {result.stderr}")
     return result.stdout.strip()

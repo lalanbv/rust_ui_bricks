@@ -148,7 +148,8 @@ def requirements(tasks):
     reference = re.compile(r"(?<![A-Z0-9])(?:API|LC|INV|TH|FORM|CMB|OVL|LIST|MAN)-(?:[0-9]{2}|[A-Z])(?![a-zA-Z0-9])")
     for dirname in ["crates", "hosts", "research/combobox-contract-lab", "research/visual-contract-lab"]:
         for path in sorted((ROOT / dirname).glob("**/tests/*.rs")):
-            if "target" in path.parts:
+            # 只排除工程內的建置產物。交付包本身可能就解壓在另一個工程的 target 之下。
+            if "target" in path.relative_to(ROOT).parts:
                 continue
             for line, text in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
                 for key in set(reference.findall(text)):

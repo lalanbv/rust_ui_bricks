@@ -1,5 +1,8 @@
 """<summary>在暫存目錄模擬壓縮包改動。所有測試均不讀寫既有交付包。</summary>"""
 from hashlib import sha256
+from importlib.util import module_from_spec, spec_from_file_location
+from shutil import copyfile
+from subprocess import CompletedProcess
 import csv
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -12,12 +15,36 @@ import pairs
 import package
 import portable_kit
 import verify_integrated
+import verify_vectors
 from verify_distribution import delivery, delivery_manifest, executables
 from verify_preview import BASE, EVIDENCE, verify_core, verify_gallery
 
 
 class IntegratedEvidenceTest(unittest.TestCase):
     """<summary>確定本輪驗收器會拒絕偽造的零配置或重複視窗結案。</summary>"""
+
+    def test_nested_delivery_keeps_references(self):
+        """<summary>交付位置的上層目錄可以叫 target，只有工程內部的同名重建目錄才排除。</summary>"""
+        spec = spec_from_file_location("review", package.ROOT / "research/acceptance-review/build.py")
+        review = module_from_spec(spec)
+        spec.loader.exec_module(review)
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            snapshots = []
+            for root in (folder / "source", folder / "target/source"):
+                docs = root / "research/web-ui-component-libraries"
+                docs.mkdir(parents=True)
+                for source in (package.ROOT / "research/web-ui-component-libraries").glob("*.md"):
+                    copyfile(source, docs / source.name)
+                for name in ("crates/app/tests/keep.rs", "hosts/target/app/tests/exclude.rs"):
+                    file = root / name
+                    file.parent.mkdir(parents=True)
+                    file.write_text("// TH-01\n")
+                with patch.object(review, "ROOT", root):
+                    snapshots.append(review.requirements([]))
+            self.assertEqual(snapshots[0], snapshots[1])
+            self.assertEqual(next(row[7] for row in snapshots[1] if row[0] == "TH-01"),
+                             "crates/app/tests/keep.rs#1")
 
     def test_packaged_macro(self):
         """<summary>接受 Cargo 程序巨集和重複相依標記，同時拒絕解析後落在壓縮包外的來源。</summary>"""
@@ -56,6 +83,15 @@ class IntegratedEvidenceTest(unittest.TestCase):
             verify_integrated.lifecycle(data + data.splitlines()[0])
         with self.assertRaises(ValueError):
             verify_integrated.allocations(verify_integrated.read("allocations").replace("snapshot_32x256_handoff", "unknown"))
+
+    def test_vector_foreground_timeout(self):
+        """<summary>前景播放未完成仍須報錯，且須保留原始訊息。其他錯誤不能歸因於桌面狀態。</summary>"""
+        for message, expected in (("標誌未在前景完成播放", "舊預覽.*標誌未在前景完成播放"),
+                                  ("其他錯誤", "視窗無法完成檢查 1 其他錯誤")):
+            failed = CompletedProcess(["preview"], 1, "", message)
+            with patch.object(verify_vectors.subprocess, "run", return_value=failed):
+                with self.assertRaisesRegex(ValueError, expected):
+                    verify_vectors.replay("preview")
 
     def test_vector_sources(self):
         """<summary>兩個來源、三種匯入、靜態對照及配置量測缺一不可。</summary>"""
