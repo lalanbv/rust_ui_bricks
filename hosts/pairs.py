@@ -1,4 +1,5 @@
 """<summary>依序開啟五個驗收視窗，收齊明暗兩組實測結果後才更新覆蓋表。</summary>"""
+from hashlib import sha256
 import os
 from pathlib import Path
 import re
@@ -10,6 +11,7 @@ HERE = Path(__file__).resolve().parent
 HOSTS = {"Egui": "egui", "Gtk4": "gtk", "Iced": "iced", "Gpui": "gpui", "Tauri": "tauri"}
 CASES = HERE / "rust-ui-bricks/src/cases.tsv"
 FILE = HERE / "evidence/bricks-pairs.tsv"
+CANVAS_PROOF = FILE.with_name("bricks-canvases.txt")
 HEADER = "元件識別\t宿主\t輸入數\t淺色起始\t淺色完成\t深色起始\t深色完成\t操作\t判定"
 
 
@@ -50,6 +52,41 @@ def read(text):
     if lines:
         raise ValueError("出現多餘紀錄")
     return result
+
+
+def canvas_images(directory):
+    """<summary>按情境與明暗、操作前後的固定次序讀取原始擷取。畫布名稱一律從本機劇本取得。</summary>"""
+    root = Path(directory).resolve(strict=True)
+    result = {}
+    for key in cases():
+        images = []
+        for mode in ("light", "dark"):
+            for phase in ("before", "after"):
+                path = root / mode / (key + "-" + phase + ".png")
+                if path.resolve() != path or not path.is_file() or path.stat().st_size > 2_000_000:
+                    raise ValueError(f"缺少或無效的畫布 {path}")
+                images.append(path.read_bytes())
+        result[key] = images
+    return result
+
+
+def canvas_proof(table, images):
+    """<summary>綁定同次配對表及有順序的 356 份圖片。逐檔用固定長度摘要分隔，避免交換操作前後的圖仍通過。</summary>"""
+    read(table)
+    keys = cases()
+    if images.keys() != keys.keys():
+        raise ValueError("畫布清單與情境不符")
+    digest = sha256(table.encode("utf-8"))
+    for key in keys:
+        if len(images[key]) != 4:
+            raise ValueError(f"明暗畫布缺漏 {key}")
+        for png in images[key]:
+            if (len(png) > 2_000_000 or not png.startswith(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR")
+                    or png[16:26] != bytes.fromhex("000002300000026c0806")
+                    or not png.endswith(b"IEND\xaeB\x60\x82")):
+                raise ValueError(f"畫布規格不符 {key}")
+            digest.update(sha256(png).digest())
+    return digest.hexdigest() + "\n"
 
 
 def run(directory, dark, host, binary, shots):
@@ -114,8 +151,13 @@ def main():
                             "component_coverage", "--", report], cwd=HERE.parent, stdout=out, check=True)
         if len(coverage.read_text(encoding="utf-8").splitlines()) != len(proof)+1:
             raise ValueError("覆蓋表不完整")
+        if shots:
+            receipt = Path(tmp) / CANVAS_PROOF.name
+            receipt.write_text(canvas_proof(text, canvas_images(shots)), encoding="ascii")
         report.replace(FILE)
         coverage.replace(FILE.parent / coverage.name)
+        if shots:
+            receipt.replace(CANVAS_PROOF)
     print(f"通過 {len(proof)} 組，明暗合計 {len(proof)*2} 次。指紋取自交給宿主的共用 Rust 畫布。")
 
 

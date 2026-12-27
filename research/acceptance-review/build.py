@@ -95,29 +95,22 @@ def screenshots():
     return images
 
 
-def frames():
+def frames(folder=None, embedded=None):
     """<summary>一個元件只嵌入一份五宿主共用的畫布。指定了擷取目錄時，任一圖缺失就拒絕建置。</summary>"""
-    folder = os.environ.get("BRICKS_SNAPSHOTS")
+    import pairs
+    table = (ROOT / "hosts/evidence/bricks-pairs.tsv").read_text(encoding="utf-8")
+    pairs.read(table)
+    images = pairs.canvas_images(folder) if folder else embedded
+    if images is not None and pairs.canvas_proof(table, images) != pairs.CANVAS_PROOF.read_text(encoding="ascii"):
+        raise ValueError("畫布與本次配對證據不符，請用同一次擷取重建盤點")
     result = {}
     for row in records("hosts/evidence/bricks-pairs.tsv"):
         key = row["元件識別"]
         if key in result:
             continue
-        images = []
-        hashes = []
-        for mode, theme in (("light", "淺色"), ("dark", "深色")):
-            for phase, state in (("before", "起始"), ("after", "完成")):
-                hashes.append(row[theme + state])
-                if not folder:
-                    continue
-                path = Path(folder).absolute() / mode / (key + "-" + phase + ".png")
-                if path.is_symlink() or not path.is_file() or path.stat().st_size > 2_000_000:
-                    raise ValueError(f"缺少或無效的畫布 {path}")
-                png = path.read_bytes()
-                if not png.startswith(b"\x89PNG\r\n\x1a\n") or png[16:24] != bytes.fromhex("000002300000026c"):
-                    raise ValueError(f"畫布規格不符 {path}")
-                images.append(base64.b64encode(png).decode("ascii"))
-        result[key] = {"images": images, "hashes": hashes, "events": row["輸入數"],
+        hashes = [row[tone + state] for tone in ("淺色", "深色") for state in ("起始", "完成")]
+        encoded = [] if images is None else [base64.b64encode(png).decode("ascii") for png in images[key]]
+        result[key] = {"images": encoded, "hashes": hashes, "events": row["輸入數"],
                        "script": row["操作"], "expected": row["判定"]}
     return result
 
@@ -176,9 +169,10 @@ def requirements(tasks):
     return rows
 
 
-def build():
+def render(folder=None, embedded=None):
     """<summary>重用工程驗收器檢查每一組搭配，所有資料以純文字嵌入，不連網取得資源。</summary>"""
-    sys.path.insert(0, str(ROOT / "hosts"))
+    if str(ROOT / "hosts") not in sys.path:
+        sys.path.insert(0, str(ROOT / "hosts"))
     from verify_preview import verify_catalog, verify_coverage
     rows = list(records("hosts/evidence/component-coverage.tsv"))
     traces, combinations = verify_coverage(rows)
@@ -190,19 +184,52 @@ def build():
     date = re.search(r"^\d{4}-\d\d-\d\d(?: 至 \d{4}-\d\d-\d\d)?(?= 在 )", document, re.MULTILINE)
     if not date:
         raise ValueError("缺少取樣日期")
-    data = {"frames": frames(), "date": date[0], "items": items, "tasks": cases(document), "screens": screenshots()}
+    data = {"frames": frames(folder, embedded), "date": date[0], "items": items,
+            "tasks": cases(document), "screens": screenshots()}
     data["rules"] = requirements(data["tasks"])
     source = (HERE / "review.html").read_text(encoding="utf-8")
     if source.count("@@EVIDENCE@@") != 1:
         raise ValueError("模板缺少唯一資料位置")
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    output = ROOT / "target/rust-ui-bricks/驗收盤點.html"
-    output.parent.mkdir(parents=True, exist_ok=True)
     for key in ("mark", "mark-dark"):
         image = (ROOT / "assets/logo/native" / (key + ".png")).read_bytes()
         source = source.replace("@@" + key + "@@", base64.b64encode(image).decode("ascii"))
-    output.write_text(source.replace("@@EVIDENCE@@", payload), encoding="utf-8")
-    print(f"{output}　{traces}/{combinations} 組有應用流程，{len(data['tasks'])} 項原始案例，{len(data['rules'])} 項編號規格")
+    summary = f"{traces}/{combinations} 組有應用流程，{len(data['tasks'])} 項原始案例，{len(data['rules'])} 項編號規格"
+    return source.replace("@@EVIDENCE@@", payload), summary
+
+
+def verify(path):
+    """<summary>只取回內嵌的畫布。其餘資料、圖示、視窗與頁面程式全部以當前工程重建，絕不執行交付頁。</summary>"""
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 64 * 1024 * 1024:
+        raise ValueError("驗收盤點來源或大小異常")
+    source = path.read_text(encoding="utf-8")
+    marker = '<script type="application/json" id="evidence">'
+    if source.count(marker) != 1:
+        raise ValueError("驗收盤點缺少唯一證據區段")
+    try:
+        payload = json.loads(source.partition(marker)[2].partition("</script>")[0])
+        captured = {key: frame["images"] for key, frame in payload["frames"].items()}
+        if any(not isinstance(group, list) or len(group) not in (0, 4) for group in captured.values()):
+            raise ValueError("畫布缺漏")
+        images = None
+        if any(captured.values()):
+            images = {key: [base64.b64decode(png, validate=True) for png in group]
+                      for key, group in captured.items()}
+    except (KeyError, TypeError, ValueError, AttributeError, RecursionError) as error:
+        raise ValueError("驗收盤點資料格式異常") from error
+    expected, summary = render(embedded=images)
+    if expected != source:
+        raise ValueError("驗收盤點與當前工程不符")
+    return summary, sum(map(len, captured.values()))
+
+
+def build():
+    """<summary>完成所有配對及圖片查驗後才寫入產物，避免錯版畫布覆蓋先前的盤點。</summary>"""
+    source, summary = render(folder=os.environ.get("BRICKS_SNAPSHOTS"))
+    output = ROOT / "target/rust-ui-bricks/驗收盤點.html"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(source, encoding="utf-8")
+    print(f"{output}　{summary}")
 
 
 if __name__ == "__main__":
