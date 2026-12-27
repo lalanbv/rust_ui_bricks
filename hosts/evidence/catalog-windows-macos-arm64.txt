@@ -1,0 +1,163 @@
+移動後的工程，紀錄視窗未完成
+檢查 egui_records
+egui 紀錄視窗等候鍵盤焦點逾時，未完成明細驗證
+視窗結案 事件迴圈返回 世代 1 資源 1 訂閱 0 未結案 0
+egui_records 匯出檔數量錯誤 0
+
+其餘視窗逐項重跑
+檢查 egui_settings
+提問復焦 egui 取消 掛載 40
+提問復焦 egui 確認 主欄位
+快速命令 Settings 分組返回與執行通過
+視窗繪製完成 35 幀 Dark
+視窗結案 事件迴圈返回 世代 1 資源 1 訂閱 0 未結案 0
+已讀回港區設定、直角及緊湊間距
+完成視窗 egui_settings
+檢查 gtk4_settings
+
+Gdk-WARNING gdk_frame_timings_presented() called on skipped frame.
+GTK4 兩組單選各自保留
+視窗換色與輸入 Dark 海 樣式正常 Some(true)
+取件站 8
+提問復焦 gtk4 取消 掛載 40
+GTK4 取消還原保留草稿
+提問復焦 gtk4 確認 主欄位
+GTK4 確認還原已儲存設定且釋放對話框
+快速命令 Settings 分組返回與執行通過
+視窗結案 原生銷毀 世代 1 資源 2 訂閱 3 未結案 0
+已讀回港區設定、直角及緊湊間距
+完成視窗 gtk4_settings
+檢查 gtk4_records
+
+Gdk-WARNING gdk_frame_timings_presented() called on skipped frame.
+工具提示 gtk4 複製按鈕提示位置核對通過，退出後明細保留
+紀錄明細 gtk4 PK-2414 停用列查閱、隔離複製與復焦通過
+視窗換色與輸入 Dark 海 樣式正常 Some(true)
+GTK4 部分選取與舊回呼隔離
+空態清除後保留五筆
+提問復焦 gtk4 確認 掛載 57
+數字步進器 gtk4 每頁 3→4→3 筆，六筆選取與排序保留
+表格多欄排序與換位通過
+條件外六筆確認通過
+提問復焦 gtk4 取消 掛載 57
+組合篩選與移除標籤通過
+快速命令 Records 分組返回與執行通過
+視窗結案 原生銷毀 世代 1 資源 2 訂閱 2 未結案 0
+已讀回單一匯出檔，共六筆，預約時間及狀態逐筆相符
+完成視窗 gtk4_records
+檢查 iced_settings
+提問復焦 iced 取消 掛載 40
+提問復焦 iced 確認 主欄位
+快速命令 Settings 分組返回與執行通過
+視窗繪製完成 35 幀 Dark
+視窗結案 事件迴圈返回 世代 1 資源 1 訂閱 1 未結案 0
+已讀回港區設定、直角及緊湊間距
+完成視窗 iced_settings
+檢查 iced_records
+工具提示 iced 複製按鈕提示位置核對通過，退出後明細保留
+紀錄明細 iced PK-2414 停用列查閱、隔離複製與復焦通過
+部分選取一筆
+已全選五筆可用紀錄
+空態清除後保留五筆
+提問復焦 iced 確認 掛載 57
+數字步進器 iced 每頁 3→4→3 筆，六筆選取與排序保留
+表格多欄排序與換位通過
+條件外六筆確認通過
+提問復焦 iced 取消 掛載 57
+組合篩選與移除標籤通過
+快速命令 Records 分組返回與執行通過
+視窗繪製完成 35 幀 Dark
+視窗結案 事件迴圈返回 世代 1 資源 1 訂閱 1 未結案 0
+已讀回單一匯出檔，共六筆，預約時間及狀態逐筆相符
+完成視窗 iced_records
+檢查 gpui_settings
+GPUI 建立應用
+GPUI 開始開窗
+GPUI 視窗已建立
+GPUI 進入繪製
+提問復焦 gpui 取消 掛載 40
+提問復焦 gpui 確認 主欄位
+快速命令 Settings 分組返回與執行通過
+逐輪繪製完成 35 輪 Dark
+視窗結案 視窗清單移除 世代 1 資源 1 訂閱 3 未結案 0
+已讀回港區設定、直角及緊湊間距
+完成視窗 gpui_settings
+檢查 gpui_records
+GPUI 建立應用
+GPUI 開始開窗
+GPUI 視窗已建立
+GPUI 進入繪製
+工具提示 gpui 複製按鈕提示位置核對通過，退出後明細保留
+紀錄明細 gpui PK-2414 停用列查閱、隔離複製與復焦通過
+部分選取一筆
+已全選五筆可用紀錄
+空態清除後保留五筆
+提問復焦 gpui 確認 掛載 57
+數字步進器 gpui 每頁 3→4→3 筆，六筆選取與排序保留
+表格多欄排序與換位通過
+條件外六筆確認通過
+提問復焦 gpui 取消 掛載 57
+組合篩選與移除標籤通過
+快速命令 Records 分組返回與執行通過
+逐輪繪製完成 35 輪 Dark
+視窗結案 視窗清單移除 世代 1 資源 1 訂閱 2 未結案 0
+已讀回單一匯出檔，共六筆，預約時間及狀態逐筆相符
+完成視窗 gpui_records
+檢查 tauri_settings
+Tauri 頁面已握手，等待兩個掛載確認
+Tauri 頁面已握手，等待兩個掛載確認
+第一個目標已確認，重載撤銷未完成候選
+快速命令 Settings 分組返回與執行通過
+網頁提問 Settings 舊節點隔離與兩次復焦通過
+兩個目標均確認，已確認本機頁面基準及深色發布
+視窗結案 原生銷毀 世代 1 資源 3 訂閱 0 未結案 0
+已讀回港區設定、直角及緊湊間距
+完成視窗 tauri_settings
+檢查 tauri_records
+Tauri 頁面已握手，等待兩個掛載確認
+Tauri 頁面已握手，等待兩個掛載確認
+數字步進器 tauri 每頁 3→4→3 筆，六筆選取與排序保留
+條件外六筆確認通過
+組合篩選與移除標籤通過
+第一個目標已確認，重載撤銷未完成候選
+快速命令 Records 分組返回與執行通過
+網頁提問 Records 舊節點隔離與兩次復焦通過
+表格多欄排序與換位通過
+工具提示 tauri 複製按鈕提示位置核對通過，退出後明細保留
+紀錄明細 tauri PK-2414 停用列查閱、隔離複製與復焦通過
+兩個目標均確認，已確認本機頁面基準及深色發布
+視窗結案 原生銷毀 世代 1 資源 3 訂閱 0 未結案 0
+已讀回單一匯出檔，共六筆，預約時間及狀態逐筆相符
+完成視窗 tauri_records
+檢查 relm4_scope
+控制器發布 Light
+控制器發布 Dark
+控制器切換後欄位 確認保留
+完成視窗 relm4_scope
+檢查 gtk4_lifecycle
+GTK4 建立回復通過，四個取得點與一次展開均可重試
+GTK4 訊號隔離通過，原生錯誤與展開各一次，健康視窗各收到兩次操作
+GTK4 執行緒結案 完成先到 最後確認工作者 發布 1 世代 1 未結案 0
+GTK4 執行緒結案 取消先到 最後確認工作者 發布 0 世代 1 未結案 0
+GTK4 執行緒結案 完成先到 最後確認宿主 發布 1 世代 1 未結案 0
+GTK4 執行緒結案 取消先到 最後確認宿主 發布 0 世代 1 未結案 0
+GTK4 下層先卸載 上層第二個動作保留焦點 五個訊號有效
+GTK4 雙品牌開啟 發布 1 來源 1 2 兩層十訊號 乙關閉後焦點回甲
+GTK4 甲卸載焦點回退 乙同號重開保留焦點 舊退場零效果 確認一次取消一次
+GTK4 已移動焦點不搶回 兩個目標停用不復焦
+GTK4 回覆展開僅進入一次 故障視窗已關閉 健康視窗可重開
+GTK4 關閉內卸載只交付一次 堆疊 0 捲動鎖 0 待清理 0 訂閱 0
+GTK4 準備失敗 保留發布 1 原生寫入 0 仍可互動
+GTK4 部分寫入 2 回復發布 3 兩個目標僅通知 3 仍可互動
+GTK4 回復失敗 部分寫入 2 再寫入 3 視窗隔離 後續輸入 0
+GTK4 正常換色 發布 2 兩個目標僅通知 2 仍可互動
+完成 1000 輪 GTK4 樣式安裝、替換、釋放
+完成視窗 gtk4_lifecycle
+檢查 gtk4_windows
+完成 3 輪，Rust 最大增量 0，末輪增量 0，程序常駐量取樣峰值 69600 KiB
+cycle,paint_callbacks,save,late_rejected,subscriptions,live_widgets,live_rust_bytes,delta_rust_bytes,rss_kib,elapsed_us,close_count,route,close_generation,last_pending,transferred,accepted,callbacks,delivered,abandoned,unconfirmed_hosts,unconfirmed_workers,unconfirmed_subscriptions,unconfirmed_resources,runtime_closed
+0,2,completed,1,0,0,1700,0,69600,27066,1,explicit,1,host,0,1,1,1,0,0,0,0,0,1
+1,2,cancelled,1,0,0,1700,0,,23671,1,transfer,1,host,1,1,1,1,0,0,0,0,0,1
+2,2,completed,1,0,0,1700,0,,24773,1,continue,1,host,1,1,1,1,0,0,0,0,0,1
+3,2,cancelled,1,0,0,1700,0,69600,27130,1,stopped,0,unconfirmed,0,1,0,0,1,1,1,4,1,0
+完成視窗 gtk4_windows

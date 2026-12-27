@@ -1,0 +1,7 @@
+[MIX] control count=824 max_rounds=3 max_ns=101083
+[MIX] completion count=1648 max_rounds=3 max_ns=101542
+[MIX] input count=3232 max_rounds=1 max_ns=64250
+[MIX] dispatch count=3296 max_rounds=3 max_ns=101917
+[MIX] cleanup count=3360 max_rounds=4 max_ns=112875
+[MIX] rejected job=4752 text=3168 intent=3104 offered_each=6400
+[MIX] peer_close_rounds=4 recovery_rounds=5 recovery_ns=17959

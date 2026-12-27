@@ -1,0 +1,446 @@
+元件識別	名稱	分類	層級	核心引擎	規格角色	宿主	能力推算	玻璃材質推算	應用流程	可重跑操作	獨立元件驗收
+bricks.button	按鈕	Actions	StatefulEngine	ActionSlot + resolve_button	button	Egui	NativeFull	Flat	有對應流程	儲存、匯出與停用條件	待驗收
+bricks.button	按鈕	Actions	StatefulEngine	ActionSlot + resolve_button	button	Gtk4	NativeFull	Flat	有對應流程	儲存、匯出與停用條件	待驗收
+bricks.button	按鈕	Actions	StatefulEngine	ActionSlot + resolve_button	button	Iced	NativeFull	Flat	有對應流程	儲存、匯出與停用條件	待驗收
+bricks.button	按鈕	Actions	StatefulEngine	ActionSlot + resolve_button	button	Gpui	NativeFull	Glass	有對應流程	儲存、匯出與停用條件	待驗收
+bricks.button	按鈕	Actions	StatefulEngine	ActionSlot + resolve_button	button	Tauri	NativeFull	Glass	有對應流程	儲存、匯出與停用條件	待驗收
+bricks.button_group	按鈕群組	Actions	CorePrimitive	—	group	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.button_group	按鈕群組	Actions	CorePrimitive	—	group	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.button_group	按鈕群組	Actions	CorePrimitive	—	group	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.button_group	按鈕群組	Actions	CorePrimitive	—	group	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.button_group	按鈕群組	Actions	CorePrimitive	—	group	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.copy_button	一鍵複製按鈕	Actions	CompositePattern	ActionSlot	button	Egui	NativeFull	Flat	有對應流程	已取消印件 PK-2414 仍可查閱，隔離接收完整編號後回到原列	待驗收
+bricks.copy_button	一鍵複製按鈕	Actions	CompositePattern	ActionSlot	button	Gtk4	NativeFull	Flat	有對應流程	已取消印件 PK-2414 仍可查閱，隔離接收完整編號後回到原列	待驗收
+bricks.copy_button	一鍵複製按鈕	Actions	CompositePattern	ActionSlot	button	Iced	NativeFull	Flat	有對應流程	已取消印件 PK-2414 仍可查閱，隔離接收完整編號後回到原列	待驗收
+bricks.copy_button	一鍵複製按鈕	Actions	CompositePattern	ActionSlot	button	Gpui	NativeFull	Glass	有對應流程	已取消印件 PK-2414 仍可查閱，隔離接收完整編號後回到原列	待驗收
+bricks.copy_button	一鍵複製按鈕	Actions	CompositePattern	ActionSlot	button	Tauri	NativeFull	Glass	有對應流程	已取消印件 PK-2414 仍可查閱，隔離接收完整編號後回到原列	待驗收
+bricks.link	語義連結	Actions	CorePrimitive	—	link	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.link	語義連結	Actions	CorePrimitive	—	link	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.link	語義連結	Actions	CorePrimitive	—	link	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.link	語義連結	Actions	CorePrimitive	—	link	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.link	語義連結	Actions	CorePrimitive	—	link	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.segmented_control	分段控制器	Actions	StatefulEngine	SegmentedEngine	radiogroup	Egui	NativeFull	Flat	有對應流程	依序選擇列表、卡片與表格，保留跨頁選取	待驗收
+bricks.segmented_control	分段控制器	Actions	StatefulEngine	SegmentedEngine	radiogroup	Gtk4	NativeFull	Flat	有對應流程	依序選擇列表、卡片與表格，保留跨頁選取	待驗收
+bricks.segmented_control	分段控制器	Actions	StatefulEngine	SegmentedEngine	radiogroup	Iced	NativeFull	Flat	有對應流程	依序選擇列表、卡片與表格，保留跨頁選取	待驗收
+bricks.segmented_control	分段控制器	Actions	StatefulEngine	SegmentedEngine	radiogroup	Gpui	NativeFull	Glass	有對應流程	依序選擇列表、卡片與表格，保留跨頁選取	待驗收
+bricks.segmented_control	分段控制器	Actions	StatefulEngine	SegmentedEngine	radiogroup	Tauri	NativeFull	Glass	有對應流程	依序選擇列表、卡片與表格，保留跨頁選取	待驗收
+bricks.filter_chip	篩選膠囊	Actions	CorePrimitive	—	button	Egui	NativeFull	Flat	有對應流程	南區或港區共十筆，再限定已停用只剩 2414	待驗收
+bricks.filter_chip	篩選膠囊	Actions	CorePrimitive	—	button	Gtk4	NativeFull	Flat	有對應流程	南區或港區共十筆，再限定已停用只剩 2414	待驗收
+bricks.filter_chip	篩選膠囊	Actions	CorePrimitive	—	button	Iced	NativeFull	Flat	有對應流程	南區或港區共十筆，再限定已停用只剩 2414	待驗收
+bricks.filter_chip	篩選膠囊	Actions	CorePrimitive	—	button	Gpui	NativeFull	Glass	有對應流程	南區或港區共十筆，再限定已停用只剩 2414	待驗收
+bricks.filter_chip	篩選膠囊	Actions	CorePrimitive	—	button	Tauri	NativeFull	Glass	有對應流程	南區或港區共十筆，再限定已停用只剩 2414	待驗收
+bricks.kbd	快捷鍵鍵帽	Actions	CorePrimitive	—	presentation	Egui	NativeFull	Flat	有對應流程	頁首快速命令顯示平台對應的快捷鍵	待驗收
+bricks.kbd	快捷鍵鍵帽	Actions	CorePrimitive	—	presentation	Gtk4	NativeFull	Flat	有對應流程	頁首快速命令顯示平台對應的快捷鍵	待驗收
+bricks.kbd	快捷鍵鍵帽	Actions	CorePrimitive	—	presentation	Iced	NativeFull	Flat	有對應流程	頁首快速命令顯示平台對應的快捷鍵	待驗收
+bricks.kbd	快捷鍵鍵帽	Actions	CorePrimitive	—	presentation	Gpui	NativeFull	Glass	有對應流程	頁首快速命令顯示平台對應的快捷鍵	待驗收
+bricks.kbd	快捷鍵鍵帽	Actions	CorePrimitive	—	presentation	Tauri	NativeFull	Glass	有對應流程	頁首快速命令顯示平台對應的快捷鍵	待驗收
+bricks.text_field	單行文字欄位	Forms	StatefulEngine	FormEngine	textbox	Egui	NativeFull	Flat	有對應流程	工作區名稱與紀錄搜尋	待驗收
+bricks.text_field	單行文字欄位	Forms	StatefulEngine	FormEngine	textbox	Gtk4	NativeFull	Flat	有對應流程	工作區名稱與紀錄搜尋	待驗收
+bricks.text_field	單行文字欄位	Forms	StatefulEngine	FormEngine	textbox	Iced	DegradedSupported(ImeCompositionFallback)	Flat	有對應流程	工作區名稱與紀錄搜尋	待驗收
+bricks.text_field	單行文字欄位	Forms	StatefulEngine	FormEngine	textbox	Gpui	NativeFull	Glass	有對應流程	工作區名稱與紀錄搜尋	待驗收
+bricks.text_field	單行文字欄位	Forms	StatefulEngine	FormEngine	textbox	Tauri	NativeFull	Glass	有對應流程	工作區名稱與紀錄搜尋	待驗收
+bricks.textarea	多行文字區	Forms	StatefulEngine	FormEngine	textbox	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.textarea	多行文字區	Forms	StatefulEngine	FormEngine	textbox	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.textarea	多行文字區	Forms	StatefulEngine	FormEngine	textbox	Iced	DegradedSupported(ImeCompositionFallback)	Flat	待補證據	—	待驗收
+bricks.textarea	多行文字區	Forms	StatefulEngine	FormEngine	textbox	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.textarea	多行文字區	Forms	StatefulEngine	FormEngine	textbox	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.password	密碼顯隱欄位	Forms	CompositePattern	FormEngine	textbox	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.password	密碼顯隱欄位	Forms	CompositePattern	FormEngine	textbox	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.password	密碼顯隱欄位	Forms	CompositePattern	FormEngine	textbox	Iced	DegradedSupported(ImeCompositionFallback)	Flat	待補證據	—	待驗收
+bricks.password	密碼顯隱欄位	Forms	CompositePattern	FormEngine	textbox	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.password	密碼顯隱欄位	Forms	CompositePattern	FormEngine	textbox	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.number_stepper	數字步進器	Forms	StatefulEngine	NumberStepperSpec::change	spinbutton	Egui	NativeFull	Flat	有對應流程	每頁筆數由三筆增至四筆再減回三筆，六筆選取與多欄排序保留	待驗收
+bricks.number_stepper	數字步進器	Forms	StatefulEngine	NumberStepperSpec::change	spinbutton	Gtk4	NativeFull	Flat	有對應流程	每頁筆數由三筆增至四筆再減回三筆，六筆選取與多欄排序保留	待驗收
+bricks.number_stepper	數字步進器	Forms	StatefulEngine	NumberStepperSpec::change	spinbutton	Iced	NativeFull	Flat	有對應流程	每頁筆數由三筆增至四筆再減回三筆，六筆選取與多欄排序保留	待驗收
+bricks.number_stepper	數字步進器	Forms	StatefulEngine	NumberStepperSpec::change	spinbutton	Gpui	NativeFull	Glass	有對應流程	每頁筆數由三筆增至四筆再減回三筆，六筆選取與多欄排序保留	待驗收
+bricks.number_stepper	數字步進器	Forms	StatefulEngine	NumberStepperSpec::change	spinbutton	Tauri	NativeFull	Glass	有對應流程	每頁筆數由三筆增至四筆再減回三筆，六筆選取與多欄排序保留	待驗收
+bricks.otp_input	OTP 驗證碼槽位	Forms	StatefulEngine	OtpEngine	group	Egui	NativeFull	Flat	有對應流程	展廳 · 貼上含空白及連字號的五位數，再退格回到未完成 · controls_and_commands	待驗收
+bricks.otp_input	OTP 驗證碼槽位	Forms	StatefulEngine	OtpEngine	group	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.otp_input	OTP 驗證碼槽位	Forms	StatefulEngine	OtpEngine	group	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.otp_input	OTP 驗證碼槽位	Forms	StatefulEngine	OtpEngine	group	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.otp_input	OTP 驗證碼槽位	Forms	StatefulEngine	OtpEngine	group	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.switch	開關切換器	Forms	CorePrimitive	—	switch	Egui	NativeFull	Flat	有對應流程	深色模式開關與主題發布	待驗收
+bricks.switch	開關切換器	Forms	CorePrimitive	—	switch	Gtk4	NativeFull	Flat	有對應流程	深色模式開關與主題發布	待驗收
+bricks.switch	開關切換器	Forms	CorePrimitive	—	switch	Iced	NativeFull	Flat	有對應流程	深色模式開關與主題發布	待驗收
+bricks.switch	開關切換器	Forms	CorePrimitive	—	switch	Gpui	NativeFull	Glass	有對應流程	深色模式開關與主題發布	待驗收
+bricks.switch	開關切換器	Forms	CorePrimitive	—	switch	Tauri	NativeFull	Glass	有對應流程	深色模式開關與主題發布	待驗收
+bricks.checkbox	三態核取方塊	Forms	CorePrimitive	—	checkbox	Egui	NativeFull	Flat	有對應流程	核取一列、混合態、全選可用列及翻頁	待驗收
+bricks.checkbox	三態核取方塊	Forms	CorePrimitive	—	checkbox	Gtk4	NativeFull	Flat	有對應流程	核取一列、混合態、全選可用列及翻頁	待驗收
+bricks.checkbox	三態核取方塊	Forms	CorePrimitive	—	checkbox	Iced	NativeFull	Flat	有對應流程	核取一列、部分選取文字、全選及翻頁	待驗收
+bricks.checkbox	三態核取方塊	Forms	CorePrimitive	—	checkbox	Gpui	NativeFull	Glass	有對應流程	核取一列、混合態、全選可用列及翻頁	待驗收
+bricks.checkbox	三態核取方塊	Forms	CorePrimitive	—	checkbox	Tauri	NativeFull	Glass	有對應流程	核取一列、混合態、全選可用列及翻頁	待驗收
+bricks.radio_group	單選按鈕群組	Forms	StatefulEngine	SegmentedEngine	radiogroup	Egui	NativeFull	Flat	有對應流程	分別選擇直角與緊湊間距，儲存後讀回兩個值	待驗收
+bricks.radio_group	單選按鈕群組	Forms	StatefulEngine	SegmentedEngine	radiogroup	Gtk4	NativeFull	Flat	有對應流程	分別選擇直角與緊湊間距，儲存後讀回兩個值	待驗收
+bricks.radio_group	單選按鈕群組	Forms	StatefulEngine	SegmentedEngine	radiogroup	Iced	NativeFull	Flat	有對應流程	分別選擇直角與緊湊間距，儲存後讀回兩個值	待驗收
+bricks.radio_group	單選按鈕群組	Forms	StatefulEngine	SegmentedEngine	radiogroup	Gpui	NativeFull	Glass	有對應流程	分別選擇直角與緊湊間距，儲存後讀回兩個值	待驗收
+bricks.radio_group	單選按鈕群組	Forms	StatefulEngine	SegmentedEngine	radiogroup	Tauri	NativeFull	Glass	有對應流程	分別選擇直角與緊湊間距，儲存後讀回兩個值	待驗收
+bricks.select	非搜尋下拉單選	Forms	CompositePattern	MenuEngine + OverlayArbiter	combobox	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.select	非搜尋下拉單選	Forms	CompositePattern	MenuEngine + OverlayArbiter	combobox	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.select	非搜尋下拉單選	Forms	CompositePattern	MenuEngine + OverlayArbiter	combobox	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.select	非搜尋下拉單選	Forms	CompositePattern	MenuEngine + OverlayArbiter	combobox	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.select	非搜尋下拉單選	Forms	CompositePattern	MenuEngine + OverlayArbiter	combobox	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.combobox	可搜尋單選組合框	Forms	StatefulEngine	ComboboxEngine + OverlayArbiter	combobox	Egui	NativeFull	Flat	有對應流程	站名搜尋、地區區分與停用站	待驗收
+bricks.combobox	可搜尋單選組合框	Forms	StatefulEngine	ComboboxEngine + OverlayArbiter	combobox	Gtk4	NativeFull	Flat	有對應流程	站名搜尋、地區區分與停用站	待驗收
+bricks.combobox	可搜尋單選組合框	Forms	StatefulEngine	ComboboxEngine + OverlayArbiter	combobox	Iced	DegradedSupported(ImeCompositionFallback)	Flat	有對應流程	站名搜尋、地區區分與停用站	待驗收
+bricks.combobox	可搜尋單選組合框	Forms	StatefulEngine	ComboboxEngine + OverlayArbiter	combobox	Gpui	NativeFull	Glass	有對應流程	站名搜尋、地區區分與停用站	待驗收
+bricks.combobox	可搜尋單選組合框	Forms	StatefulEngine	ComboboxEngine + OverlayArbiter	combobox	Tauri	NativeFull	Glass	有對應流程	站名搜尋、地區區分與停用站	待驗收
+bricks.slider	單點步進滑桿	Forms	StatefulEngine	ManipulationEngine + snap_slider_value	slider	Egui	NativeFull	Flat	有對應流程	展廳 · 把預算滑桿拖至右端，核對上限 12000 · controls_and_commands	待驗收
+bricks.slider	單點步進滑桿	Forms	StatefulEngine	ManipulationEngine + snap_slider_value	slider	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.slider	單點步進滑桿	Forms	StatefulEngine	ManipulationEngine + snap_slider_value	slider	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.slider	單點步進滑桿	Forms	StatefulEngine	ManipulationEngine + snap_slider_value	slider	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.slider	單點步進滑桿	Forms	StatefulEngine	ManipulationEngine + snap_slider_value	slider	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.range_slider	雙端區間滑桿	Forms	StatefulEngine	RangeSliderEngine	slider	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.range_slider	雙端區間滑桿	Forms	StatefulEngine	RangeSliderEngine	slider	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.range_slider	雙端區間滑桿	Forms	StatefulEngine	RangeSliderEngine	slider	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.range_slider	雙端區間滑桿	Forms	StatefulEngine	RangeSliderEngine	slider	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.range_slider	雙端區間滑桿	Forms	StatefulEngine	RangeSliderEngine	slider	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.rate	星等評分	Forms	StatefulEngine	RateEngine	radiogroup	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.rate	星等評分	Forms	StatefulEngine	RateEngine	radiogroup	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.rate	星等評分	Forms	StatefulEngine	RateEngine	radiogroup	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.rate	星等評分	Forms	StatefulEngine	RateEngine	radiogroup	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.rate	星等評分	Forms	StatefulEngine	RateEngine	radiogroup	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.tag_input	動態標籤輸入	Forms	StatefulEngine	TagInputEngine	group	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.tag_input	動態標籤輸入	Forms	StatefulEngine	TagInputEngine	group	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.tag_input	動態標籤輸入	Forms	StatefulEngine	TagInputEngine	group	Iced	DegradedSupported(ImeCompositionFallback)	Flat	待補證據	—	待驗收
+bricks.tag_input	動態標籤輸入	Forms	StatefulEngine	TagInputEngine	group	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.tag_input	動態標籤輸入	Forms	StatefulEngine	TagInputEngine	group	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.upload	標準檔案上傳	Forms	CompositePattern	DropzoneEngine	button	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.upload	標準檔案上傳	Forms	CompositePattern	DropzoneEngine	button	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.upload	標準檔案上傳	Forms	CompositePattern	DropzoneEngine	button	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.upload	標準檔案上傳	Forms	CompositePattern	DropzoneEngine	button	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.upload	標準檔案上傳	Forms	CompositePattern	DropzoneEngine	button	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.dropzone	拖放驗證上傳區	Forms	StatefulEngine	DropzoneEngine + validate_image_asset	button	Egui	NativeFull	Flat	有對應流程	展廳 · 點擊拖放區新增範例憑證再移除，保留一筆 · scroll_and_footer	待驗收
+bricks.dropzone	拖放驗證上傳區	Forms	StatefulEngine	DropzoneEngine + validate_image_asset	button	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.dropzone	拖放驗證上傳區	Forms	StatefulEngine	DropzoneEngine + validate_image_asset	button	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.dropzone	拖放驗證上傳區	Forms	StatefulEngine	DropzoneEngine + validate_image_asset	button	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.dropzone	拖放驗證上傳區	Forms	StatefulEngine	DropzoneEngine + validate_image_asset	button	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.tabs	頁籤導覽	Navigation	StatefulEngine	TabsEngine	tablist	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.tabs	頁籤導覽	Navigation	StatefulEngine	TabsEngine	tablist	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.tabs	頁籤導覽	Navigation	StatefulEngine	TabsEngine	tablist	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.tabs	頁籤導覽	Navigation	StatefulEngine	TabsEngine	tablist	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.tabs	頁籤導覽	Navigation	StatefulEngine	TabsEngine	tablist	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.breadcrumb	麵包屑路徑	Navigation	CorePrimitive	—	navigation	Egui	NativeFull	Flat	有對應流程	由品牌或檢視與翻頁分組返回快速命令並清空查詢	待驗收
+bricks.breadcrumb	麵包屑路徑	Navigation	CorePrimitive	—	navigation	Gtk4	NativeFull	Flat	有對應流程	由品牌或檢視與翻頁分組返回快速命令並清空查詢	待驗收
+bricks.breadcrumb	麵包屑路徑	Navigation	CorePrimitive	—	navigation	Iced	NativeFull	Flat	有對應流程	由品牌或檢視與翻頁分組返回快速命令並清空查詢	待驗收
+bricks.breadcrumb	麵包屑路徑	Navigation	CorePrimitive	—	navigation	Gpui	NativeFull	Glass	有對應流程	由品牌或檢視與翻頁分組返回快速命令並清空查詢	待驗收
+bricks.breadcrumb	麵包屑路徑	Navigation	CorePrimitive	—	navigation	Tauri	NativeFull	Glass	有對應流程	由品牌或檢視與翻頁分組返回快速命令並清空查詢	待驗收
+bricks.pagination	分頁導覽器	Navigation	StatefulEngine	PaginationEngine	navigation	Egui	NativeFull	Flat	有對應流程	切換至第二頁且保留選取	待驗收
+bricks.pagination	分頁導覽器	Navigation	StatefulEngine	PaginationEngine	navigation	Gtk4	NativeFull	Flat	有對應流程	切換至第二頁且保留選取	待驗收
+bricks.pagination	分頁導覽器	Navigation	StatefulEngine	PaginationEngine	navigation	Iced	NativeFull	Flat	有對應流程	切換至第二頁且保留選取	待驗收
+bricks.pagination	分頁導覽器	Navigation	StatefulEngine	PaginationEngine	navigation	Gpui	NativeFull	Glass	有對應流程	切換至第二頁且保留選取	待驗收
+bricks.pagination	分頁導覽器	Navigation	StatefulEngine	PaginationEngine	navigation	Tauri	NativeFull	Glass	有對應流程	切換至第二頁且保留選取	待驗收
+bricks.stepper	多階段步驟條	Navigation	StatefulEngine	StepperEngine	list	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.stepper	多階段步驟條	Navigation	StatefulEngine	StepperEngine	list	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.stepper	多階段步驟條	Navigation	StatefulEngine	StepperEngine	list	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.stepper	多階段步驟條	Navigation	StatefulEngine	StepperEngine	list	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.stepper	多階段步驟條	Navigation	StatefulEngine	StepperEngine	list	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.accordion	摺疊手風琴	Navigation	StatefulEngine	AccordionEngine	region	Egui	NativeFull	Flat	有對應流程	展開及收合篩選面板，已生效的條件仍可移除	待驗收
+bricks.accordion	摺疊手風琴	Navigation	StatefulEngine	AccordionEngine	region	Gtk4	NativeFull	Flat	有對應流程	展開及收合篩選面板，已生效的條件仍可移除	待驗收
+bricks.accordion	摺疊手風琴	Navigation	StatefulEngine	AccordionEngine	region	Iced	NativeFull	Flat	有對應流程	展開及收合篩選面板，已生效的條件仍可移除	待驗收
+bricks.accordion	摺疊手風琴	Navigation	StatefulEngine	AccordionEngine	region	Gpui	NativeFull	Glass	有對應流程	展開及收合篩選面板，已生效的條件仍可移除	待驗收
+bricks.accordion	摺疊手風琴	Navigation	StatefulEngine	AccordionEngine	region	Tauri	NativeFull	Glass	有對應流程	展開及收合篩選面板，已生效的條件仍可移除	待驗收
+bricks.menu	下拉命令選單	Navigation	StatefulEngine	MenuEngine + OverlayArbiter	menu	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.menu	下拉命令選單	Navigation	StatefulEngine	MenuEngine + OverlayArbiter	menu	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.menu	下拉命令選單	Navigation	StatefulEngine	MenuEngine + OverlayArbiter	menu	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.menu	下拉命令選單	Navigation	StatefulEngine	MenuEngine + OverlayArbiter	menu	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.menu	下拉命令選單	Navigation	StatefulEngine	MenuEngine + OverlayArbiter	menu	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.context_menu	右鍵情境選單	Navigation	CompositePattern	MenuEngine + compute_floating_position	menu	Egui	NativeFull	Flat	有對應流程	展廳 · 點選退票申請，再按退出鍵收起確認面板 · shared_card_positions_and_actions	待驗收
+bricks.context_menu	右鍵情境選單	Navigation	CompositePattern	MenuEngine + compute_floating_position	menu	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.context_menu	右鍵情境選單	Navigation	CompositePattern	MenuEngine + compute_floating_position	menu	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.context_menu	右鍵情境選單	Navigation	CompositePattern	MenuEngine + compute_floating_position	menu	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.context_menu	右鍵情境選單	Navigation	CompositePattern	MenuEngine + compute_floating_position	menu	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.command_palette	cmdk 快速命令面板	Navigation	StatefulEngine	CommandPaletteEngine + OverlayArbiter	dialog	Egui	DegradedSupported(ModalSheetFallback)	Flat	有對應流程	快速命令搜尋紫韻或卡片，執行後核對實際外觀或檢視	待驗收
+bricks.command_palette	cmdk 快速命令面板	Navigation	StatefulEngine	CommandPaletteEngine + OverlayArbiter	dialog	Gtk4	NativeFull	Flat	有對應流程	快速命令搜尋紫韻或卡片，執行後核對實際外觀或檢視	待驗收
+bricks.command_palette	cmdk 快速命令面板	Navigation	StatefulEngine	CommandPaletteEngine + OverlayArbiter	dialog	Iced	DegradedSupported(ModalSheetFallback)	Flat	有對應流程	快速命令搜尋紫韻或卡片，執行後核對實際外觀或檢視	待驗收
+bricks.command_palette	cmdk 快速命令面板	Navigation	StatefulEngine	CommandPaletteEngine + OverlayArbiter	dialog	Gpui	DegradedSupported(ModalSheetFallback)	Glass	有對應流程	快速命令搜尋紫韻或卡片，執行後核對實際外觀或檢視	待驗收
+bricks.command_palette	cmdk 快速命令面板	Navigation	StatefulEngine	CommandPaletteEngine + OverlayArbiter	dialog	Tauri	NativeFull	Glass	有對應流程	快速命令搜尋紫韻或卡片，執行後核對實際外觀或檢視	待驗收
+bricks.tree	三態樹狀檢視	Navigation	StatefulEngine	TreeEngine	tree	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.tree	三態樹狀檢視	Navigation	StatefulEngine	TreeEngine	tree	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.tree	三態樹狀檢視	Navigation	StatefulEngine	TreeEngine	tree	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.tree	三態樹狀檢視	Navigation	StatefulEngine	TreeEngine	tree	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.tree	三態樹狀檢視	Navigation	StatefulEngine	TreeEngine	tree	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.cascader	多層級聯選取器	Navigation	CompositePattern	TreeEngine + OverlayArbiter	combobox	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.cascader	多層級聯選取器	Navigation	CompositePattern	TreeEngine + OverlayArbiter	combobox	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.cascader	多層級聯選取器	Navigation	CompositePattern	TreeEngine + OverlayArbiter	combobox	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.cascader	多層級聯選取器	Navigation	CompositePattern	TreeEngine + OverlayArbiter	combobox	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.cascader	多層級聯選取器	Navigation	CompositePattern	TreeEngine + OverlayArbiter	combobox	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.data_list	跨頁選取資料列表	DataDisplay	StatefulEngine	ListStore + VariableVirtualViewport	grid	Egui	DegradedSupported(PagedFallback)	Flat	有對應流程	選取頁內及頁外共六筆並匯出	待驗收
+bricks.data_list	跨頁選取資料列表	DataDisplay	StatefulEngine	ListStore + VariableVirtualViewport	grid	Gtk4	DegradedSupported(PagedFallback)	Flat	有對應流程	選取頁內及頁外共六筆並匯出	待驗收
+bricks.data_list	跨頁選取資料列表	DataDisplay	StatefulEngine	ListStore + VariableVirtualViewport	grid	Iced	DegradedSupported(PagedFallback)	Flat	有對應流程	選取頁內及頁外共六筆並匯出	待驗收
+bricks.data_list	跨頁選取資料列表	DataDisplay	StatefulEngine	ListStore + VariableVirtualViewport	grid	Gpui	DegradedSupported(PagedFallback)	Glass	有對應流程	選取頁內及頁外共六筆並匯出	待驗收
+bricks.data_list	跨頁選取資料列表	DataDisplay	StatefulEngine	ListStore + VariableVirtualViewport	grid	Tauri	NativeFull	Glass	有對應流程	選取頁內及頁外共六筆並匯出	待驗收
+bricks.data_table	TanStack 無頭資料表	DataDisplay	StatefulEngine	TableEngine + ColumnLayoutEngine	table	Egui	DegradedSupported(PagedFallback)	Flat	有對應流程	依取件區及編號升序，隱藏負責人、移動欄位並改為每頁三筆	待驗收
+bricks.data_table	TanStack 無頭資料表	DataDisplay	StatefulEngine	TableEngine + ColumnLayoutEngine	table	Gtk4	DegradedSupported(PagedFallback)	Flat	有對應流程	依取件區及編號升序，隱藏負責人、移動欄位並改為每頁三筆	待驗收
+bricks.data_table	TanStack 無頭資料表	DataDisplay	StatefulEngine	TableEngine + ColumnLayoutEngine	table	Iced	DegradedSupported(PagedFallback)	Flat	有對應流程	依取件區及編號升序，隱藏負責人、移動欄位並改為每頁三筆	待驗收
+bricks.data_table	TanStack 無頭資料表	DataDisplay	StatefulEngine	TableEngine + ColumnLayoutEngine	table	Gpui	DegradedSupported(PagedFallback)	Glass	有對應流程	依取件區及編號升序，隱藏負責人、移動欄位並改為每頁三筆	待驗收
+bricks.data_table	TanStack 無頭資料表	DataDisplay	StatefulEngine	TableEngine + ColumnLayoutEngine	table	Tauri	NativeFull	Glass	有對應流程	依取件區及編號升序，隱藏負責人、移動欄位並改為每頁三筆	待驗收
+bricks.stat_card	KPI 指標卡	DataDisplay	CorePrimitive	—	region	Egui	NativeFull	Flat	有對應流程	統計全結果筆數、可選筆數與結果內已選數，隨條件更新	待驗收
+bricks.stat_card	KPI 指標卡	DataDisplay	CorePrimitive	—	region	Gtk4	NativeFull	Flat	有對應流程	統計全結果筆數、可選筆數與結果內已選數，隨條件更新	待驗收
+bricks.stat_card	KPI 指標卡	DataDisplay	CorePrimitive	—	region	Iced	NativeFull	Flat	有對應流程	統計全結果筆數、可選筆數與結果內已選數，隨條件更新	待驗收
+bricks.stat_card	KPI 指標卡	DataDisplay	CorePrimitive	—	region	Gpui	NativeFull	Glass	有對應流程	統計全結果筆數、可選筆數與結果內已選數，隨條件更新	待驗收
+bricks.stat_card	KPI 指標卡	DataDisplay	CorePrimitive	—	region	Tauri	NativeFull	Glass	有對應流程	統計全結果筆數、可選筆數與結果內已選數，隨條件更新	待驗收
+bricks.number_flow	滾動數字動畫	DataDisplay	StatefulEngine	NumberFlowEngine	status	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.number_flow	滾動數字動畫	DataDisplay	StatefulEngine	NumberFlowEngine	status	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.number_flow	滾動數字動畫	DataDisplay	StatefulEngine	NumberFlowEngine	status	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.number_flow	滾動數字動畫	DataDisplay	StatefulEngine	NumberFlowEngine	status	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.number_flow	滾動數字動畫	DataDisplay	StatefulEngine	NumberFlowEngine	status	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.price_trend_card	價格趨勢折線卡	DataDisplay	DomainShowcase	—	img	Egui	NativeFull	Flat	有對應流程	展廳 · 點擊首日票價，向右移動一天，再跳到最後一天 · shared_card_positions_and_actions	待驗收
+bricks.price_trend_card	價格趨勢折線卡	DataDisplay	DomainShowcase	—	img	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.price_trend_card	價格趨勢折線卡	DataDisplay	DomainShowcase	—	img	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.price_trend_card	價格趨勢折線卡	DataDisplay	DomainShowcase	—	img	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.price_trend_card	價格趨勢折線卡	DataDisplay	DomainShowcase	—	img	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.progress	線性／環形進度條	DataDisplay	CorePrimitive	—	progressbar	Egui	NativeFull	Flat	有對應流程	以五筆可用列計算本頁進度，零可選列時隱藏	待驗收
+bricks.progress	線性／環形進度條	DataDisplay	CorePrimitive	—	progressbar	Gtk4	NativeFull	Flat	有對應流程	以五筆可用列計算本頁進度，零可選列時隱藏	待驗收
+bricks.progress	線性／環形進度條	DataDisplay	CorePrimitive	—	progressbar	Iced	NativeFull	Flat	有對應流程	以五筆可用列計算本頁進度，零可選列時隱藏	待驗收
+bricks.progress	線性／環形進度條	DataDisplay	CorePrimitive	—	progressbar	Gpui	NativeFull	Glass	有對應流程	以五筆可用列計算本頁進度，零可選列時隱藏	待驗收
+bricks.progress	線性／環形進度條	DataDisplay	CorePrimitive	—	progressbar	Tauri	NativeFull	Glass	有對應流程	以五筆可用列計算本頁進度，零可選列時隱藏	待驗收
+bricks.avatar	使用者頭像與狀態點	DataDisplay	CorePrimitive	—	img	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.avatar	使用者頭像與狀態點	DataDisplay	CorePrimitive	—	img	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.avatar	使用者頭像與狀態點	DataDisplay	CorePrimitive	—	img	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.avatar	使用者頭像與狀態點	DataDisplay	CorePrimitive	—	img	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.avatar	使用者頭像與狀態點	DataDisplay	CorePrimitive	—	img	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.badge	語義狀態徽章	DataDisplay	CorePrimitive	—	status	Egui	NativeFull	Flat	有對應流程	跨頁及無搜尋結果時仍顯示可匯出的總數	待驗收
+bricks.badge	語義狀態徽章	DataDisplay	CorePrimitive	—	status	Gtk4	NativeFull	Flat	有對應流程	跨頁及無搜尋結果時仍顯示可匯出的總數	待驗收
+bricks.badge	語義狀態徽章	DataDisplay	CorePrimitive	—	status	Iced	NativeFull	Flat	有對應流程	跨頁及無搜尋結果時仍顯示可匯出的總數	待驗收
+bricks.badge	語義狀態徽章	DataDisplay	CorePrimitive	—	status	Gpui	NativeFull	Glass	有對應流程	跨頁及無搜尋結果時仍顯示可匯出的總數	待驗收
+bricks.badge	語義狀態徽章	DataDisplay	CorePrimitive	—	status	Tauri	NativeFull	Glass	有對應流程	跨頁及無搜尋結果時仍顯示可匯出的總數	待驗收
+bricks.tag	可關閉語義標籤	DataDisplay	CorePrimitive	—	status	Egui	NativeFull	Flat	有對應流程	面板收合後移除南區，保留港區與已停用兩個條件	待驗收
+bricks.tag	可關閉語義標籤	DataDisplay	CorePrimitive	—	status	Gtk4	NativeFull	Flat	有對應流程	面板收合後移除南區，保留港區與已停用兩個條件	待驗收
+bricks.tag	可關閉語義標籤	DataDisplay	CorePrimitive	—	status	Iced	NativeFull	Flat	有對應流程	面板收合後移除南區，保留港區與已停用兩個條件	待驗收
+bricks.tag	可關閉語義標籤	DataDisplay	CorePrimitive	—	status	Gpui	NativeFull	Glass	有對應流程	面板收合後移除南區，保留港區與已停用兩個條件	待驗收
+bricks.tag	可關閉語義標籤	DataDisplay	CorePrimitive	—	status	Tauri	NativeFull	Glass	有對應流程	面板收合後移除南區，保留港區與已停用兩個條件	待驗收
+bricks.timeline	作業事件時間軸	DataDisplay	CorePrimitive	—	list	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.timeline	作業事件時間軸	DataDisplay	CorePrimitive	—	list	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.timeline	作業事件時間軸	DataDisplay	CorePrimitive	—	list	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.timeline	作業事件時間軸	DataDisplay	CorePrimitive	—	list	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.timeline	作業事件時間軸	DataDisplay	CorePrimitive	—	list	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.skeleton	載入骨架屏	DataDisplay	CorePrimitive	—	status	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.skeleton	載入骨架屏	DataDisplay	CorePrimitive	—	status	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.skeleton	載入骨架屏	DataDisplay	CorePrimitive	—	status	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.skeleton	載入骨架屏	DataDisplay	CorePrimitive	—	status	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.skeleton	載入骨架屏	DataDisplay	CorePrimitive	—	status	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.empty_state	空狀態引導	DataDisplay	CorePrimitive	—	status	Egui	NativeFull	Flat	有對應流程	搜尋無結果後清除搜尋，五筆選取保留	待驗收
+bricks.empty_state	空狀態引導	DataDisplay	CorePrimitive	—	status	Gtk4	NativeFull	Flat	有對應流程	搜尋無結果後清除搜尋，五筆選取保留	待驗收
+bricks.empty_state	空狀態引導	DataDisplay	CorePrimitive	—	status	Iced	NativeFull	Flat	有對應流程	搜尋無結果後清除搜尋，五筆選取保留	待驗收
+bricks.empty_state	空狀態引導	DataDisplay	CorePrimitive	—	status	Gpui	NativeFull	Glass	有對應流程	搜尋無結果後清除搜尋，五筆選取保留	待驗收
+bricks.empty_state	空狀態引導	DataDisplay	CorePrimitive	—	status	Tauri	NativeFull	Glass	有對應流程	搜尋無結果後清除搜尋，五筆選取保留	待驗收
+bricks.weather_card	天氣預報 Bento 卡	DataDisplay	DomainShowcase	—	region	Egui	NativeFull	Flat	有對應流程	展廳 · 點擊週五預報，核對新增一筆通知 · shared_card_positions_and_actions	待驗收
+bricks.weather_card	天氣預報 Bento 卡	DataDisplay	DomainShowcase	—	region	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.weather_card	天氣預報 Bento 卡	DataDisplay	DomainShowcase	—	region	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.weather_card	天氣預報 Bento 卡	DataDisplay	DomainShowcase	—	region	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.weather_card	天氣預報 Bento 卡	DataDisplay	DomainShowcase	—	region	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.currency_swap	雙向匯率換算卡	DataDisplay	DomainShowcase	NumberFlowEngine	group	Egui	NativeFull	Flat	有對應流程	展廳 · 對調兩種貨幣後左側為日元 10,000 · shared_card_positions_and_actions	待驗收
+bricks.currency_swap	雙向匯率換算卡	DataDisplay	DomainShowcase	NumberFlowEngine	group	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.currency_swap	雙向匯率換算卡	DataDisplay	DomainShowcase	NumberFlowEngine	group	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.currency_swap	雙向匯率換算卡	DataDisplay	DomainShowcase	NumberFlowEngine	group	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.currency_swap	雙向匯率換算卡	DataDisplay	DomainShowcase	NumberFlowEngine	group	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.dialog	模態對話框	Overlays	StatefulEngine	OverlayArbiter	dialog	Egui	DegradedSupported(ModalSheetFallback)	Flat	有對應流程	模態層確認匯出	待驗收
+bricks.dialog	模態對話框	Overlays	StatefulEngine	OverlayArbiter	dialog	Gtk4	NativeFull	Flat	有對應流程	暫時子視窗確認匯出	待驗收
+bricks.dialog	模態對話框	Overlays	StatefulEngine	OverlayArbiter	dialog	Iced	DegradedSupported(ModalSheetFallback)	Flat	有對應流程	頁內確認匯出，未證實模態焦點	待驗收
+bricks.dialog	模態對話框	Overlays	StatefulEngine	OverlayArbiter	dialog	Gpui	DegradedSupported(ModalSheetFallback)	Glass	有對應流程	頁內確認匯出，未證實模態焦點	待驗收
+bricks.dialog	模態對話框	Overlays	StatefulEngine	OverlayArbiter	dialog	Tauri	NativeFull	Glass	有對應流程	網頁對話框確認匯出	待驗收
+bricks.alert_dialog	破壞性確認對話框	Overlays	CompositePattern	OverlayArbiter	alertdialog	Egui	DegradedSupported(ModalSheetFallback)	Flat	待補證據	—	待驗收
+bricks.alert_dialog	破壞性確認對話框	Overlays	CompositePattern	OverlayArbiter	alertdialog	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.alert_dialog	破壞性確認對話框	Overlays	CompositePattern	OverlayArbiter	alertdialog	Iced	DegradedSupported(ModalSheetFallback)	Flat	待補證據	—	待驗收
+bricks.alert_dialog	破壞性確認對話框	Overlays	CompositePattern	OverlayArbiter	alertdialog	Gpui	DegradedSupported(ModalSheetFallback)	Glass	待補證據	—	待驗收
+bricks.alert_dialog	破壞性確認對話框	Overlays	CompositePattern	OverlayArbiter	alertdialog	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.drawer	側邊抽屜面板	Overlays	StatefulEngine	OverlayArbiter	dialog	Egui	DegradedSupported(ModalSheetFallback)	Flat	待補證據	—	待驗收
+bricks.drawer	側邊抽屜面板	Overlays	StatefulEngine	OverlayArbiter	dialog	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.drawer	側邊抽屜面板	Overlays	StatefulEngine	OverlayArbiter	dialog	Iced	DegradedSupported(ModalSheetFallback)	Flat	待補證據	—	待驗收
+bricks.drawer	側邊抽屜面板	Overlays	StatefulEngine	OverlayArbiter	dialog	Gpui	DegradedSupported(ModalSheetFallback)	Glass	待補證據	—	待驗收
+bricks.drawer	側邊抽屜面板	Overlays	StatefulEngine	OverlayArbiter	dialog	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.popover	錨點彈出氣泡	Overlays	StatefulEngine	OverlayArbiter + compute_floating_position	dialog	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.popover	錨點彈出氣泡	Overlays	StatefulEngine	OverlayArbiter + compute_floating_position	dialog	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.popover	錨點彈出氣泡	Overlays	StatefulEngine	OverlayArbiter + compute_floating_position	dialog	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.popover	錨點彈出氣泡	Overlays	StatefulEngine	OverlayArbiter + compute_floating_position	dialog	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.popover	錨點彈出氣泡	Overlays	StatefulEngine	OverlayArbiter + compute_floating_position	dialog	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.tooltip	輕量工具提示	Overlays	StatefulEngine	OverlayArbiter + compute_floating_position	tooltip	Egui	NativeFull	Flat	有對應流程	明細內聚焦複製編號，按退出鍵只收起提示，保留明細和按鈕焦點	待驗收
+bricks.tooltip	輕量工具提示	Overlays	StatefulEngine	OverlayArbiter + compute_floating_position	tooltip	Gtk4	NativeFull	Flat	有對應流程	明細內聚焦複製編號，按退出鍵只收起提示，保留明細和按鈕焦點	待驗收
+bricks.tooltip	輕量工具提示	Overlays	StatefulEngine	OverlayArbiter + compute_floating_position	tooltip	Iced	NativeFull	Flat	有對應流程	自管焦點移到複製編號，核對浮層繪製後退出，明細及邏輯焦點保留	待驗收
+bricks.tooltip	輕量工具提示	Overlays	StatefulEngine	OverlayArbiter + compute_floating_position	tooltip	Gpui	NativeFull	Glass	有對應流程	自管焦點移到複製編號，核對浮層繪製後退出，明細及邏輯焦點保留	待驗收
+bricks.tooltip	輕量工具提示	Overlays	StatefulEngine	OverlayArbiter + compute_floating_position	tooltip	Tauri	NativeFull	Glass	有對應流程	指標移進提示，核對描述和位置，退出後保留焦點，重開拒絕舊節點	待驗收
+bricks.hover_card	懸停資訊預覽卡	Overlays	CompositePattern	OverlayArbiter + compute_floating_position	dialog	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.hover_card	懸停資訊預覽卡	Overlays	CompositePattern	OverlayArbiter + compute_floating_position	dialog	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.hover_card	懸停資訊預覽卡	Overlays	CompositePattern	OverlayArbiter + compute_floating_position	dialog	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.hover_card	懸停資訊預覽卡	Overlays	CompositePattern	OverlayArbiter + compute_floating_position	dialog	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.hover_card	懸停資訊預覽卡	Overlays	CompositePattern	OverlayArbiter + compute_floating_position	dialog	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.floating_arrow	Floating UI 精準箭頭層	Overlays	StatefulEngine	compute_floating_position	dialog	Egui	NativeFull	Flat	有對應流程	展廳 · 捲動至定位示範，按左側並核對首選方向 · scroll_and_footer	待驗收
+bricks.floating_arrow	Floating UI 精準箭頭層	Overlays	StatefulEngine	compute_floating_position	dialog	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.floating_arrow	Floating UI 精準箭頭層	Overlays	StatefulEngine	compute_floating_position	dialog	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.floating_arrow	Floating UI 精準箭頭層	Overlays	StatefulEngine	compute_floating_position	dialog	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.floating_arrow	Floating UI 精準箭頭層	Overlays	StatefulEngine	compute_floating_position	dialog	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.action_sheet	行動端底部動作表	Overlays	CompositePattern	OverlayArbiter	dialog	Egui	DegradedSupported(ModalSheetFallback)	Flat	待補證據	—	待驗收
+bricks.action_sheet	行動端底部動作表	Overlays	CompositePattern	OverlayArbiter	dialog	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.action_sheet	行動端底部動作表	Overlays	CompositePattern	OverlayArbiter	dialog	Iced	DegradedSupported(ModalSheetFallback)	Flat	待補證據	—	待驗收
+bricks.action_sheet	行動端底部動作表	Overlays	CompositePattern	OverlayArbiter	dialog	Gpui	DegradedSupported(ModalSheetFallback)	Glass	待補證據	—	待驗收
+bricks.action_sheet	行動端底部動作表	Overlays	CompositePattern	OverlayArbiter	dialog	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.callout	語義行內橫幅	Feedback	CorePrimitive	—	note	Egui	NativeFull	Flat	有對應流程	條件外仍勾選六筆，顯示匯出提醒，清除篩選後消失	待驗收
+bricks.callout	語義行內橫幅	Feedback	CorePrimitive	—	note	Gtk4	NativeFull	Flat	有對應流程	條件外仍勾選六筆，顯示匯出提醒，清除篩選後消失	待驗收
+bricks.callout	語義行內橫幅	Feedback	CorePrimitive	—	note	Iced	NativeFull	Flat	有對應流程	條件外仍勾選六筆，顯示匯出提醒，清除篩選後消失	待驗收
+bricks.callout	語義行內橫幅	Feedback	CorePrimitive	—	note	Gpui	NativeFull	Glass	有對應流程	條件外仍勾選六筆，顯示匯出提醒，清除篩選後消失	待驗收
+bricks.callout	語義行內橫幅	Feedback	CorePrimitive	—	note	Tauri	NativeFull	Glass	有對應流程	條件外仍勾選六筆，顯示匯出提醒，清除篩選後消失	待驗收
+bricks.toast	單筆非阻斷通知	Feedback	StatefulEngine	ToastQueue	status	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.toast	單筆非阻斷通知	Feedback	StatefulEngine	ToastQueue	status	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.toast	單筆非阻斷通知	Feedback	StatefulEngine	ToastQueue	status	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.toast	單筆非阻斷通知	Feedback	StatefulEngine	ToastQueue	status	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.toast	單筆非阻斷通知	Feedback	StatefulEngine	ToastQueue	status	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.sonner_stack	Sonner 堆疊與 Promise 通知	Feedback	StatefulEngine	SonnerEngine	region	Egui	NativeFull	Flat	有對應流程	展廳 · 點擊連發，核對堆疊中有三筆通知 · scroll_and_footer	待驗收
+bricks.sonner_stack	Sonner 堆疊與 Promise 通知	Feedback	StatefulEngine	SonnerEngine	region	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.sonner_stack	Sonner 堆疊與 Promise 通知	Feedback	StatefulEngine	SonnerEngine	region	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.sonner_stack	Sonner 堆疊與 Promise 通知	Feedback	StatefulEngine	SonnerEngine	region	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.sonner_stack	Sonner 堆疊與 Promise 通知	Feedback	StatefulEngine	SonnerEngine	region	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.result	結果狀態頁	Feedback	CorePrimitive	—	status	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.result	結果狀態頁	Feedback	CorePrimitive	—	status	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.result	結果狀態頁	Feedback	CorePrimitive	—	status	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.result	結果狀態頁	Feedback	CorePrimitive	—	status	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.result	結果狀態頁	Feedback	CorePrimitive	—	status	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.split_pane	雙欄約束分割器	DirectManipulation	StatefulEngine	ManipulationEngine + solve_split_pane	separator	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.split_pane	雙欄約束分割器	DirectManipulation	StatefulEngine	ManipulationEngine + solve_split_pane	separator	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.split_pane	雙欄約束分割器	DirectManipulation	StatefulEngine	ManipulationEngine + solve_split_pane	separator	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.split_pane	雙欄約束分割器	DirectManipulation	StatefulEngine	ManipulationEngine + solve_split_pane	separator	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.split_pane	雙欄約束分割器	DirectManipulation	StatefulEngine	ManipulationEngine + solve_split_pane	separator	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.sortable_list	dnd-kit 雙感測器排序清單	DirectManipulation	StatefulEngine	SortableEngine	list	Egui	NativeFull	Flat	有對應流程	展廳 · 拖動老街早餐，鍵盤預覽下一次移動後取消，保留已提交的順序 · carousel_and_itinerary	待驗收
+bricks.sortable_list	dnd-kit 雙感測器排序清單	DirectManipulation	StatefulEngine	SortableEngine	list	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.sortable_list	dnd-kit 雙感測器排序清單	DirectManipulation	StatefulEngine	SortableEngine	list	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.sortable_list	dnd-kit 雙感測器排序清單	DirectManipulation	StatefulEngine	SortableEngine	list	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.sortable_list	dnd-kit 雙感測器排序清單	DirectManipulation	StatefulEngine	SortableEngine	list	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.carousel	Embla 流暢吸附輪播	DirectManipulation	StatefulEngine	CarouselEngine	region	Egui	NativeFull	Flat	有對應流程	展廳 · 點擊左右按鈕跨越首尾，再向左拖動切至第二張 · carousel_and_itinerary	待驗收
+bricks.carousel	Embla 流暢吸附輪播	DirectManipulation	StatefulEngine	CarouselEngine	region	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.carousel	Embla 流暢吸附輪播	DirectManipulation	StatefulEngine	CarouselEngine	region	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.carousel	Embla 流暢吸附輪播	DirectManipulation	StatefulEngine	CarouselEngine	region	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.carousel	Embla 流暢吸附輪播	DirectManipulation	StatefulEngine	CarouselEngine	region	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.transfer	雙欄穿梭選擇器	DirectManipulation	StatefulEngine	TransferEngine	group	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.transfer	雙欄穿梭選擇器	DirectManipulation	StatefulEngine	TransferEngine	group	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.transfer	雙欄穿梭選擇器	DirectManipulation	StatefulEngine	TransferEngine	group	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.transfer	雙欄穿梭選擇器	DirectManipulation	StatefulEngine	TransferEngine	group	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.transfer	雙欄穿梭選擇器	DirectManipulation	StatefulEngine	TransferEngine	group	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.seat_map	航空／場館選座矩陣	DirectManipulation	StatefulEngine	SeatMapEngine	grid	Egui	NativeFull	Flat	有對應流程	展廳 · 點擊已佔座位保留 15A，改選 11F 後總價變為 1954 · quote_and_seat	待驗收
+bricks.seat_map	航空／場館選座矩陣	DirectManipulation	StatefulEngine	SeatMapEngine	grid	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.seat_map	航空／場館選座矩陣	DirectManipulation	StatefulEngine	SeatMapEngine	grid	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.seat_map	航空／場館選座矩陣	DirectManipulation	StatefulEngine	SeatMapEngine	grid	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.seat_map	航空／場館選座矩陣	DirectManipulation	StatefulEngine	SeatMapEngine	grid	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.pull_refresh	阻尼下拉重新整理	DirectManipulation	StatefulEngine	PullRefreshEngine	status	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.pull_refresh	阻尼下拉重新整理	DirectManipulation	StatefulEngine	PullRefreshEngine	status	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.pull_refresh	阻尼下拉重新整理	DirectManipulation	StatefulEngine	PullRefreshEngine	status	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.pull_refresh	阻尼下拉重新整理	DirectManipulation	StatefulEngine	PullRefreshEngine	status	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.pull_refresh	阻尼下拉重新整理	DirectManipulation	StatefulEngine	PullRefreshEngine	status	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.swipe_cell	互斥滑動動作列	DirectManipulation	StatefulEngine	SwipeCellEngine	listitem	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.swipe_cell	互斥滑動動作列	DirectManipulation	StatefulEngine	SwipeCellEngine	listitem	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.swipe_cell	互斥滑動動作列	DirectManipulation	StatefulEngine	SwipeCellEngine	listitem	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.swipe_cell	互斥滑動動作列	DirectManipulation	StatefulEngine	SwipeCellEngine	listitem	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.swipe_cell	互斥滑動動作列	DirectManipulation	StatefulEngine	SwipeCellEngine	listitem	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.infinite_scroll	無限捲動載入哨兵	DirectManipulation	StatefulEngine	InfiniteScrollEngine	feed	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.infinite_scroll	無限捲動載入哨兵	DirectManipulation	StatefulEngine	InfiniteScrollEngine	feed	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.infinite_scroll	無限捲動載入哨兵	DirectManipulation	StatefulEngine	InfiniteScrollEngine	feed	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.infinite_scroll	無限捲動載入哨兵	DirectManipulation	StatefulEngine	InfiniteScrollEngine	feed	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.infinite_scroll	無限捲動載入哨兵	DirectManipulation	StatefulEngine	InfiniteScrollEngine	feed	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.date_picker	單日曆選擇器	DateTime	CompositePattern	CalendarEngine + OverlayArbiter	grid	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.date_picker	單日曆選擇器	DateTime	CompositePattern	CalendarEngine + OverlayArbiter	grid	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.date_picker	單日曆選擇器	DateTime	CompositePattern	CalendarEngine + OverlayArbiter	grid	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.date_picker	單日曆選擇器	DateTime	CompositePattern	CalendarEngine + OverlayArbiter	grid	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.date_picker	單日曆選擇器	DateTime	CompositePattern	CalendarEngine + OverlayArbiter	grid	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.date_range_picker	區間日曆選擇器	DateTime	CompositePattern	CalendarEngine + OverlayArbiter	grid	Egui	NativeFull	Flat	有對應流程	展廳 · 重選起訖日得到三晚，再切至下一年一月並返回 · quote_and_seat	待驗收
+bricks.date_range_picker	區間日曆選擇器	DateTime	CompositePattern	CalendarEngine + OverlayArbiter	grid	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.date_range_picker	區間日曆選擇器	DateTime	CompositePattern	CalendarEngine + OverlayArbiter	grid	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.date_range_picker	區間日曆選擇器	DateTime	CompositePattern	CalendarEngine + OverlayArbiter	grid	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.date_range_picker	區間日曆選擇器	DateTime	CompositePattern	CalendarEngine + OverlayArbiter	grid	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.time_picker	時分秒選擇器	DateTime	StatefulEngine	TimePickerEngine	group	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.time_picker	時分秒選擇器	DateTime	StatefulEngine	TimePickerEngine	group	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.time_picker	時分秒選擇器	DateTime	StatefulEngine	TimePickerEngine	group	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.time_picker	時分秒選擇器	DateTime	StatefulEngine	TimePickerEngine	group	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.time_picker	時分秒選擇器	DateTime	StatefulEngine	TimePickerEngine	group	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.card	通用表面卡片容器	LayoutTheme	CorePrimitive	—	region	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.card	通用表面卡片容器	LayoutTheme	CorePrimitive	—	region	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.card	通用表面卡片容器	LayoutTheme	CorePrimitive	—	region	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.card	通用表面卡片容器	LayoutTheme	CorePrimitive	—	region	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.card	通用表面卡片容器	LayoutTheme	CorePrimitive	—	region	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.divider	結構分隔線	LayoutTheme	CorePrimitive	—	separator	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.divider	結構分隔線	LayoutTheme	CorePrimitive	—	separator	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.divider	結構分隔線	LayoutTheme	CorePrimitive	—	separator	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.divider	結構分隔線	LayoutTheme	CorePrimitive	—	separator	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.divider	結構分隔線	LayoutTheme	CorePrimitive	—	separator	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.scroll_area	捲軸預算視口容器	LayoutTheme	CorePrimitive	—	region	Egui	NativeFull	Flat	有對應流程	展廳 · 捲動長頁後點擊票價欄並翻頁，確認命中位置 · scroll_and_footer	待驗收
+bricks.scroll_area	捲軸預算視口容器	LayoutTheme	CorePrimitive	—	region	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.scroll_area	捲軸預算視口容器	LayoutTheme	CorePrimitive	—	region	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.scroll_area	捲軸預算視口容器	LayoutTheme	CorePrimitive	—	region	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.scroll_area	捲軸預算視口容器	LayoutTheme	CorePrimitive	—	region	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.color_picker	自定義色彩 WCAG 稽核器	LayoutTheme	CompositePattern	derive_custom_palette	group	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.color_picker	自定義色彩 WCAG 稽核器	LayoutTheme	CompositePattern	derive_custom_palette	group	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.color_picker	自定義色彩 WCAG 稽核器	LayoutTheme	CompositePattern	derive_custom_palette	group	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.color_picker	自定義色彩 WCAG 稽核器	LayoutTheme	CompositePattern	derive_custom_palette	group	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.color_picker	自定義色彩 WCAG 稽核器	LayoutTheme	CompositePattern	derive_custom_palette	group	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.background_editor	結構化背景編輯器	LayoutTheme	CompositePattern	BackgroundSpec::validate	group	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.background_editor	結構化背景編輯器	LayoutTheme	CompositePattern	BackgroundSpec::validate	group	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.background_editor	結構化背景編輯器	LayoutTheme	CompositePattern	BackgroundSpec::validate	group	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.background_editor	結構化背景編輯器	LayoutTheme	CompositePattern	BackgroundSpec::validate	group	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.background_editor	結構化背景編輯器	LayoutTheme	CompositePattern	BackgroundSpec::validate	group	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.image_frame	安全圖片與 Scrim 畫框	LayoutTheme	CompositePattern	validate_image_asset	figure	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.image_frame	安全圖片與 Scrim 畫框	LayoutTheme	CompositePattern	validate_image_asset	figure	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.image_frame	安全圖片與 Scrim 畫框	LayoutTheme	CompositePattern	validate_image_asset	figure	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.image_frame	安全圖片與 Scrim 畫框	LayoutTheme	CompositePattern	validate_image_asset	figure	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.image_frame	安全圖片與 Scrim 畫框	LayoutTheme	CompositePattern	validate_image_asset	figure	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.zone_container	獨立主題作用域分區	LayoutTheme	StatefulEngine	ZoneLayoutEngine	region	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.zone_container	獨立主題作用域分區	LayoutTheme	StatefulEngine	ZoneLayoutEngine	region	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.zone_container	獨立主題作用域分區	LayoutTheme	StatefulEngine	ZoneLayoutEngine	region	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.zone_container	獨立主題作用域分區	LayoutTheme	StatefulEngine	ZoneLayoutEngine	region	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.zone_container	獨立主題作用域分區	LayoutTheme	StatefulEngine	ZoneLayoutEngine	region	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.block_widget	可搬移跨欄區塊卡	LayoutTheme	StatefulEngine	ZoneLayoutEngine	article	Egui	NativeFull	Flat	有對應流程	展廳 · 進入工作台，置頂日期、跨欄搬移偏好、復原及重做 · workbench_keeps_live_state	待驗收
+bricks.block_widget	可搬移跨欄區塊卡	LayoutTheme	StatefulEngine	ZoneLayoutEngine	article	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.block_widget	可搬移跨欄區塊卡	LayoutTheme	StatefulEngine	ZoneLayoutEngine	article	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.block_widget	可搬移跨欄區塊卡	LayoutTheme	StatefulEngine	ZoneLayoutEngine	article	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.block_widget	可搬移跨欄區塊卡	LayoutTheme	StatefulEngine	ZoneLayoutEngine	article	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.hud_bar	遊戲戰術資源條	StylizedGame	DomainShowcase	—	progressbar	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.hud_bar	遊戲戰術資源條	StylizedGame	DomainShowcase	—	progressbar	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.hud_bar	遊戲戰術資源條	StylizedGame	DomainShowcase	—	progressbar	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.hud_bar	遊戲戰術資源條	StylizedGame	DomainShowcase	—	progressbar	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.hud_bar	遊戲戰術資源條	StylizedGame	DomainShowcase	—	progressbar	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.minimap_radar	戰術小地圖雷達	StylizedGame	DomainShowcase	—	img	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.minimap_radar	戰術小地圖雷達	StylizedGame	DomainShowcase	—	img	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.minimap_radar	戰術小地圖雷達	StylizedGame	DomainShowcase	—	img	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.minimap_radar	戰術小地圖雷達	StylizedGame	DomainShowcase	—	img	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.minimap_radar	戰術小地圖雷達	StylizedGame	DomainShowcase	—	img	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.inventory_slot	五階稀有度裝備格	StylizedGame	DomainShowcase	—	button	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.inventory_slot	五階稀有度裝備格	StylizedGame	DomainShowcase	—	button	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.inventory_slot	五階稀有度裝備格	StylizedGame	DomainShowcase	—	button	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.inventory_slot	五階稀有度裝備格	StylizedGame	DomainShowcase	—	button	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.inventory_slot	五階稀有度裝備格	StylizedGame	DomainShowcase	—	button	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.quest_tracker	遊戲任務追蹤面板	StylizedGame	DomainShowcase	—	region	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.quest_tracker	遊戲任務追蹤面板	StylizedGame	DomainShowcase	—	region	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.quest_tracker	遊戲任務追蹤面板	StylizedGame	DomainShowcase	—	region	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.quest_tracker	遊戲任務追蹤面板	StylizedGame	DomainShowcase	—	region	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.quest_tracker	遊戲任務追蹤面板	StylizedGame	DomainShowcase	—	region	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.dialogue_box	視覺小說分支對話框	StylizedGame	DomainShowcase	—	region	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.dialogue_box	視覺小說分支對話框	StylizedGame	DomainShowcase	—	region	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.dialogue_box	視覺小說分支對話框	StylizedGame	DomainShowcase	—	region	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.dialogue_box	視覺小說分支對話框	StylizedGame	DomainShowcase	—	region	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.dialogue_box	視覺小說分支對話框	StylizedGame	DomainShowcase	—	region	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.skill_hotbar	技能快捷冷卻列	StylizedGame	DomainShowcase	—	toolbar	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.skill_hotbar	技能快捷冷卻列	StylizedGame	DomainShowcase	—	toolbar	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.skill_hotbar	技能快捷冷卻列	StylizedGame	DomainShowcase	—	toolbar	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.skill_hotbar	技能快捷冷卻列	StylizedGame	DomainShowcase	—	toolbar	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.skill_hotbar	技能快捷冷卻列	StylizedGame	DomainShowcase	—	toolbar	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.leaderboard	電競賽季積分榜	StylizedGame	DomainShowcase	—	table	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.leaderboard	電競賽季積分榜	StylizedGame	DomainShowcase	—	table	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.leaderboard	電競賽季積分榜	StylizedGame	DomainShowcase	—	table	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.leaderboard	電競賽季積分榜	StylizedGame	DomainShowcase	—	table	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.leaderboard	電競賽季積分榜	StylizedGame	DomainShowcase	—	table	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.achievement_toast	傳說成就解鎖橫幅	StylizedGame	DomainShowcase	SonnerEngine	status	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.achievement_toast	傳說成就解鎖橫幅	StylizedGame	DomainShowcase	SonnerEngine	status	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.achievement_toast	傳說成就解鎖橫幅	StylizedGame	DomainShowcase	SonnerEngine	status	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.achievement_toast	傳說成就解鎖橫幅	StylizedGame	DomainShowcase	SonnerEngine	status	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.achievement_toast	傳說成就解鎖橫幅	StylizedGame	DomainShowcase	SonnerEngine	status	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.comic_panel	漫畫網點分鏡格	StylizedGame	DomainShowcase	—	figure	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.comic_panel	漫畫網點分鏡格	StylizedGame	DomainShowcase	—	figure	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.comic_panel	漫畫網點分鏡格	StylizedGame	DomainShowcase	—	figure	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.comic_panel	漫畫網點分鏡格	StylizedGame	DomainShowcase	—	figure	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.comic_panel	漫畫網點分鏡格	StylizedGame	DomainShowcase	—	figure	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.speech_bubble	漫畫四態對話氣泡	StylizedGame	DomainShowcase	—	note	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.speech_bubble	漫畫四態對話氣泡	StylizedGame	DomainShowcase	—	note	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.speech_bubble	漫畫四態對話氣泡	StylizedGame	DomainShowcase	—	note	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.speech_bubble	漫畫四態對話氣泡	StylizedGame	DomainShowcase	—	note	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.speech_bubble	漫畫四態對話氣泡	StylizedGame	DomainShowcase	—	note	Tauri	NativeFull	Glass	待補證據	—	待驗收
+bricks.character_card	二次元角色立繪卡	StylizedGame	DomainShowcase	—	article	Egui	NativeFull	Flat	待補證據	—	待驗收
+bricks.character_card	二次元角色立繪卡	StylizedGame	DomainShowcase	—	article	Gtk4	NativeFull	Flat	待補證據	—	待驗收
+bricks.character_card	二次元角色立繪卡	StylizedGame	DomainShowcase	—	article	Iced	NativeFull	Flat	待補證據	—	待驗收
+bricks.character_card	二次元角色立繪卡	StylizedGame	DomainShowcase	—	article	Gpui	NativeFull	Glass	待補證據	—	待驗收
+bricks.character_card	二次元角色立繪卡	StylizedGame	DomainShowcase	—	article	Tauri	NativeFull	Glass	待補證據	—	待驗收

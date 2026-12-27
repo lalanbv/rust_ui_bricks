@@ -1,0 +1,324 @@
+hosts/run.zsh check
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.92s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.55s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.42s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.85s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+主題增補相容通過，已知色值一致，完整目錄拒絕未知項
+設定消費者通過，保存乙並保留丙
+紀錄消費者通過，單一宿主與跨頁選取六筆，已讀回進度及頁外筆數、三張統計卡與隱藏四筆的提示
+頁籤切換、返回首頁、空白紀錄與跨頁保留選座通過
+附件增刪、定位提示、命令切換場地與議程重排通過
+單一相依的空間預約面板通過三種視窗檢查、座位聯動、提交與紀錄搜尋
+檢查 egui_settings
+egui_settings error messaging the mach port for IMKCFRunLoopWakeUpReliable
+提問復焦 egui 取消 掛載 40
+提問復焦 egui 確認 主欄位
+快速命令 Settings 分組返回與執行通過
+視窗繪製完成 35 幀 Dark
+視窗結案 事件迴圈返回 世代 1 資源 1 訂閱 0 未結案 0
+已讀回港區設定、直角及緊湊間距
+檢查 egui_records
+egui_records error messaging the mach port for IMKCFRunLoopWakeUpReliable
+工具提示 egui 複製按鈕提示位置核對通過，退出後明細保留
+紀錄明細 egui PK-2414 停用列查閱、隔離複製與復焦通過
+部分選取一筆
+已全選五筆可用紀錄
+空態清除後保留五筆
+提問復焦 egui 確認 掛載 57
+數字步進器 egui 每頁 3→4→3 筆，六筆選取與排序保留
+表格多欄排序與換位通過
+條件外六筆確認通過
+提問復焦 egui 取消 掛載 57
+組合篩選與移除標籤通過
+快速命令 Records 分組返回與執行通過
+視窗繪製完成 35 幀 Dark
+視窗結案 事件迴圈返回 世代 1 資源 1 訂閱 0 未結案 0
+已讀回單一匯出檔，共六筆，預約時間及狀態逐筆相符
+檢查 gtk4_settings
+
+Gdk-WARNING gdk_frame_timings_presented() called on skipped frame.
+GTK4 兩組單選各自保留
+視窗換色與輸入 Dark 海 樣式正常 Some(true)
+取件站 8
+提問復焦 gtk4 取消 掛載 40
+GTK4 取消還原保留草稿
+提問復焦 gtk4 確認 主欄位
+GTK4 確認還原已儲存設定且釋放對話框
+快速命令 Settings 分組返回與執行通過
+視窗結案 原生銷毀 世代 1 資源 2 訂閱 3 未結案 0
+已讀回港區設定、直角及緊湊間距
+檢查 gtk4_records
+
+Gdk-WARNING gdk_frame_timings_presented() called on skipped frame.
+工具提示 gtk4 複製按鈕提示位置核對通過，退出後明細保留
+紀錄明細 gtk4 PK-2414 停用列查閱、隔離複製與復焦通過
+視窗換色與輸入 Dark 海 樣式正常 Some(true)
+GTK4 部分選取與舊回呼隔離
+空態清除後保留五筆
+提問復焦 gtk4 確認 掛載 57
+數字步進器 gtk4 每頁 3→4→3 筆，六筆選取與排序保留
+表格多欄排序與換位通過
+條件外六筆確認通過
+提問復焦 gtk4 取消 掛載 57
+組合篩選與移除標籤通過
+快速命令 Records 分組返回與執行通過
+視窗結案 原生銷毀 世代 1 資源 2 訂閱 2 未結案 0
+已讀回單一匯出檔，共六筆，預約時間及狀態逐筆相符
+檢查 iced_settings
+iced_settings error messaging the mach port for IMKCFRunLoopWakeUpReliable
+提問復焦 iced 取消 掛載 40
+提問復焦 iced 確認 主欄位
+快速命令 Settings 分組返回與執行通過
+視窗繪製完成 35 幀 Dark
+視窗結案 事件迴圈返回 世代 1 資源 1 訂閱 1 未結案 0
+已讀回港區設定、直角及緊湊間距
+檢查 iced_records
+iced_records error messaging the mach port for IMKCFRunLoopWakeUpReliable
+工具提示 iced 複製按鈕提示位置核對通過，退出後明細保留
+紀錄明細 iced PK-2414 停用列查閱、隔離複製與復焦通過
+部分選取一筆
+已全選五筆可用紀錄
+空態清除後保留五筆
+提問復焦 iced 確認 掛載 57
+數字步進器 iced 每頁 3→4→3 筆，六筆選取與排序保留
+表格多欄排序與換位通過
+條件外六筆確認通過
+提問復焦 iced 取消 掛載 57
+組合篩選與移除標籤通過
+快速命令 Records 分組返回與執行通過
+視窗繪製完成 35 幀 Dark
+視窗結案 事件迴圈返回 世代 1 資源 1 訂閱 1 未結案 0
+已讀回單一匯出檔，共六筆，預約時間及狀態逐筆相符
+檢查 gpui_settings
+GPUI 建立應用
+GPUI 開始開窗
+GPUI 視窗已建立
+GPUI 進入繪製
+提問復焦 gpui 取消 掛載 40
+提問復焦 gpui 確認 主欄位
+快速命令 Settings 分組返回與執行通過
+逐輪繪製完成 35 輪 Dark
+視窗結案 視窗清單移除 世代 1 資源 1 訂閱 3 未結案 0
+已讀回港區設定、直角及緊湊間距
+檢查 gpui_records
+GPUI 建立應用
+GPUI 開始開窗
+GPUI 視窗已建立
+GPUI 進入繪製
+工具提示 gpui 複製按鈕提示位置核對通過，退出後明細保留
+紀錄明細 gpui PK-2414 停用列查閱、隔離複製與復焦通過
+部分選取一筆
+已全選五筆可用紀錄
+空態清除後保留五筆
+提問復焦 gpui 確認 掛載 57
+數字步進器 gpui 每頁 3→4→3 筆，六筆選取與排序保留
+表格多欄排序與換位通過
+條件外六筆確認通過
+提問復焦 gpui 取消 掛載 57
+組合篩選與移除標籤通過
+快速命令 Records 分組返回與執行通過
+逐輪繪製完成 35 輪 Dark
+視窗結案 視窗清單移除 世代 1 資源 1 訂閱 2 未結案 0
+已讀回單一匯出檔，共六筆，預約時間及狀態逐筆相符
+檢查 tauri_settings
+Tauri 頁面已握手，等待兩個掛載確認
+Tauri 頁面已握手，等待兩個掛載確認
+第一個目標已確認，重載撤銷未完成候選
+快速命令 Settings 分組返回與執行通過
+網頁提問 Settings 舊節點隔離與兩次復焦通過
+兩個目標均確認，已確認本機頁面基準及深色發布
+視窗結案 原生銷毀 世代 1 資源 3 訂閱 0 未結案 0
+已讀回港區設定、直角及緊湊間距
+檢查 tauri_records
+Tauri 頁面已握手，等待兩個掛載確認
+Tauri 頁面已握手，等待兩個掛載確認
+數字步進器 tauri 每頁 3→4→3 筆，六筆選取與排序保留
+條件外六筆確認通過
+組合篩選與移除標籤通過
+第一個目標已確認，重載撤銷未完成候選
+快速命令 Records 分組返回與執行通過
+網頁提問 Records 舊節點隔離與兩次復焦通過
+表格多欄排序與換位通過
+工具提示 tauri 複製按鈕提示位置核對通過，退出後明細保留
+紀錄明細 tauri PK-2414 停用列查閱、隔離複製與復焦通過
+兩個目標均確認，已確認本機頁面基準及深色發布
+視窗結案 原生銷毀 世代 1 資源 3 訂閱 0 未結案 0
+已讀回單一匯出檔，共六筆，預約時間及狀態逐筆相符
+檢查 relm4_scope
+控制器發布 Light
+控制器發布 Dark
+控制器切換後欄位 確認保留
+檢查 gtk4_lifecycle
+GTK4 建立回復通過，四個取得點與一次展開均可重試
+GTK4 訊號隔離通過，原生錯誤與展開各一次，健康視窗各收到兩次操作
+GTK4 執行緒結案 完成先到 最後確認工作者 發布 1 世代 1 未結案 0
+GTK4 執行緒結案 取消先到 最後確認工作者 發布 0 世代 1 未結案 0
+GTK4 執行緒結案 完成先到 最後確認宿主 發布 1 世代 1 未結案 0
+GTK4 執行緒結案 取消先到 最後確認宿主 發布 0 世代 1 未結案 0
+GTK4 下層先卸載 上層第二個動作保留焦點 五個訊號有效
+GTK4 雙品牌開啟 發布 1 來源 1 2 兩層十訊號 乙關閉後焦點回甲
+GTK4 甲卸載焦點回退 乙同號重開保留焦點 舊退場零效果 確認一次取消一次
+GTK4 已移動焦點不搶回 兩個目標停用不復焦
+GTK4 回覆展開僅進入一次 故障視窗已關閉 健康視窗可重開
+GTK4 關閉內卸載只交付一次 堆疊 0 捲動鎖 0 待清理 0 訂閱 0
+GTK4 準備失敗 保留發布 1 原生寫入 0 仍可互動
+GTK4 部分寫入 2 回復發布 3 兩個目標僅通知 3 仍可互動
+GTK4 回復失敗 部分寫入 2 再寫入 3 視窗隔離 後續輸入 0
+GTK4 正常換色 發布 2 兩個目標僅通知 2 仍可互動
+完成 1000 輪 GTK4 樣式安裝、替換、釋放
+檢查 gtk4_windows
+完成 3 輪，Rust 最大增量 0，末輪增量 0，程序常駐量取樣峰值 69024 KiB
+cycle,paint_callbacks,save,late_rejected,subscriptions,live_widgets,live_rust_bytes,delta_rust_bytes,rss_kib,elapsed_us,close_count,route,close_generation,last_pending,transferred,accepted,callbacks,delivered,abandoned,unconfirmed_hosts,unconfirmed_workers,unconfirmed_subscriptions,unconfirmed_resources,runtime_closed
+0,2,completed,1,0,0,1700,0,68992,28147,1,explicit,1,host,0,1,1,1,0,0,0,0,0,1
+1,2,cancelled,1,0,0,1700,0,,22840,1,transfer,1,host,1,1,1,1,0,0,0,0,0,1
+2,2,completed,1,0,0,1700,0,,23851,1,continue,1,host,1,1,1,1,0,0,0,0,0,1
+3,2,cancelled,1,0,0,1700,0,69024,28565,1,stopped,0,unconfirmed,0,1,0,0,1,1,1,4,1,0
+
+hosts/run.zsh catalog --check
+圖鑑 89 個登錄項目，89 項複製內容一致
+圖鑑排版 63 份原生範例，360、700、1120 點
+
+hosts/run.zsh kit
+     Locking 367 packages to highest Rust 1.100.1 compatible versions
+      Adding wasm-bindgen v0.2.130 (available: v0.2.131)
+      Adding wasm-bindgen-macro v0.2.130 (available: v0.2.131)
+      Adding wasm-bindgen-macro-support v0.2.130 (available: v0.2.131)
+      Adding wasm-bindgen-shared v0.2.130 (available: v0.2.131)
+新專案已依照開發指南建置最小表單
+新專案已建置三欄旅程範本
+同一個外部專案已用單一相依建置設定中心
+外部專案已建置共用主頁、設定和紀錄頁的原生工作區
+單一相依紀錄瀏覽器建置成功
+單一相依材質圖鑑建置成功
+新專案已依照開發指南建置五項互動元件
+獨立清單已用應用自己的資料建置
+外部專案僅依賴原生元件庫，63 份圖鑑範例全部完成建置
+獨立材質範例已停用設定頁，未引入工作台
+九個範本共用編譯目錄，交替建置後各自保留獨立執行檔
+航程分段與整數步進器已各自用圖鑑建立單一相依專案
+日期範本已用單一相依建置，未引入設定工作台
+旅程偏好、搜尋式單選、可儲存工作台與工作區均由圖鑑建立單一相依專案並完成建置
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.96s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.51s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.18s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.61s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+頁籤切換、返回首頁、空白紀錄與跨頁保留選座通過
+附件增刪、定位提示、命令切換場地與議程重排通過
+單一相依的空間預約面板通過三種視窗檢查、座位聯動、提交與紀錄搜尋
+共用編譯快取重建雙欄工作台通過，直接相依指向搬移副本
+展廳通過 board_stale_window
+展廳通過 board_window_round_trip
+展廳通過 carousel_and_itinerary
+展廳通過 catalog_routes
+展廳通過 controls_and_commands
+展廳通過 quote_and_seat
+展廳通過 records_and_flights_are_distinct_destinations
+展廳通過 scroll_and_footer
+展廳通過 settings_round_trip
+展廳通過 shared_card_positions_and_actions
+展廳通過 studio_uses_shared_controls
+展廳通過 workbench_keeps_live_state
+展廳通過 wrap_and_scale
+完整展廳與內嵌圖鑑搬移重建通過，含測試各僅一個直接相依，展廳重播 13 項通過
+兩份元件庫逐檔一致，含清單共 273 個檔案，起始工程入口和展廳模組與範例相符
+單一相依開發包通過，273 個檔案
+
+hosts/run.zsh mac-kit
+原生展廳擷取通過 1180 × 1910
+egui_bento error messaging the mach port for IMKCFRunLoopWakeUpReliable
+行程工作台 (2240, 1760)
+澄序展廳 (1180, 1910)
+2026-12-27 06:16:38.433 dashboard-consumer[44506:22826877] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+頁籤切換、返回首頁、空白紀錄與跨頁保留選座通過
+附件增刪、定位提示、命令切換場地與議程重排通過
+單一相依的空間預約面板通過三種視窗檢查、座位聯動、提交與紀錄搜尋
+澄序空間預約 (2240, 1520)
+檢查 egui_settings
+egui_settings error messaging the mach port for IMKCFRunLoopWakeUpReliable
+提問復焦 egui 取消 掛載 40
+提問復焦 egui 確認 主欄位
+快速命令 Settings 分組返回與執行通過
+視窗繪製完成 35 幀 Dark
+視窗結案 事件迴圈返回 世代 1 資源 1 訂閱 0 未結案 0
+已讀回港區設定、直角及緊湊間距
+
+hosts/run.zsh mac-preview
+原生展廳擷取通過 1180 × 1910
+egui_bento error messaging the mach port for IMKCFRunLoopWakeUpReliable
+egui_bento error messaging the mach port for IMKCFRunLoopWakeUpReliable
+行程工作台 (2240, 1760)
+澄序展廳 (1180, 1910)
+2026-12-27 06:16:49.203 dashboard-consumer[44611:22827897] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+頁籤切換、返回首頁、空白紀錄與跨頁保留選座通過
+附件增刪、定位提示、命令切換場地與議程重排通過
+單一相依的空間預約面板通過三種視窗檢查、座位聯動、提交與紀錄搜尋
+澄序空間預約 (2240, 1520)
+檢查 egui_settings
+egui_settings error messaging the mach port for IMKCFRunLoopWakeUpReliable
+提問復焦 egui 取消 掛載 40
+提問復焦 egui 確認 主欄位
+快速命令 Settings 分組返回與執行通過
+視窗繪製完成 35 幀 Dark
+視窗結案 事件迴圈返回 世代 1 資源 1 訂閱 0 未結案 0
+已讀回港區設定、直角及緊湊間距
+檢查 egui_records
+egui_records error messaging the mach port for IMKCFRunLoopWakeUpReliable
+工具提示 egui 複製按鈕提示位置核對通過，退出後明細保留
+紀錄明細 egui PK-2414 停用列查閱、隔離複製與復焦通過
+部分選取一筆
+已全選五筆可用紀錄
+空態清除後保留五筆
+提問復焦 egui 確認 掛載 57
+數字步進器 egui 每頁 3→4→3 筆，六筆選取與排序保留
+表格多欄排序與換位通過
+條件外六筆確認通過
+提問復焦 egui 取消 掛載 57
+組合篩選與移除標籤通過
+快速命令 Records 分組返回與執行通過
+視窗繪製完成 35 幀 Dark
+視窗結案 事件迴圈返回 世代 1 資源 1 訂閱 0 未結案 0
+已讀回單一匯出檔，共六筆，預約時間及狀態逐筆相符
