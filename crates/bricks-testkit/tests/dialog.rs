@@ -153,7 +153,7 @@ fn source_unmount_only_retires_its_own_generation() -> Result<(), BricksError> {
     Ok(())
 }
 
-/// <summary>接受一般關閉後強制卸載，涵蓋取走意圖、交接、清理與舊動畫交錯。</summary>
+/// <summary>LC-26。接受一般關閉後強制卸載，涵蓋取走意圖、交接、清理與舊動畫交錯。</summary>
 #[test]
 fn force_keeps_exactly_one_accepted_intent_until_consumed() -> Result<(), BricksError> {
     for before in 0..=2 {
@@ -368,5 +368,33 @@ fn synchronous_backdrop_does_not_retain_blocked_down() -> Result<(), BricksError
     )?);
     assert!(!arbiter.top().is_some_and(|r| r.close_pending));
     assert!(arbiter.record_backdrop_down(a, serial));
+    Ok(())
+}
+
+/// <summary>LC-11、API-06。同一攔截的相反決定不得生效。兩種首次決定都可繼續強制銷毀，清理及交付各自一次。</summary>
+#[test]
+fn conflicting_decisions_never_block_forced_destruction() -> Result<(), BricksError> {
+    for allowed in [true, false] {
+        let mut dialogs = DialogStack::<u32, 1>::new()?;
+        let dialog = open(&mut dialogs, request(1, true)?)?;
+        let DismissOutcome::Pending(key) = dialogs.request(dialog, escape()?, 93)? else {
+            return Err(BricksError::invalid("test.intercept"));
+        };
+        assert!(dialogs.resolve(key, allowed));
+        assert!(!dialogs.resolve(key, !allowed));
+        assert!(dialogs.force(dialog));
+        assert!(!dialogs.resolve(key, true));
+        assert_eq!(
+            dialogs.take_intent(dialog).map(|it| it.value),
+            allowed.then_some(93)
+        );
+        assert!(dialogs.take_intent(dialog).is_none());
+        assert!(dialogs.released(dialog, ReleaseRoute::Forced));
+        assert!(!dialogs.released(dialog, ReleaseRoute::Forced));
+        assert_eq!(
+            (dialogs.locks(), dialogs.depth(), dialogs.occupied()),
+            (0, 0, 0)
+        );
+    }
     Ok(())
 }

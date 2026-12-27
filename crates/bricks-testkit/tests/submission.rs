@@ -96,7 +96,7 @@ fn pre_dispatch_changes_invalidate_candidate() -> Result<(), BricksError> {
     Ok(())
 }
 
-/// <summary>ARCH-19 舊視窗已交付的操作不在新掛載重送，兩代即使用同一請求數字也不互相解鎖。</summary>
+/// <summary>ARCH-19、LC-04。舊視窗已交付的操作不在新掛載重送，兩代即使用同一請求數字也不互相解鎖。</summary>
 #[test]
 fn post_dispatch_late_result_does_not_touch_new_form() -> Result<(), BricksError> {
     let mut ids = IdAllocator::new();
@@ -124,7 +124,7 @@ fn post_dispatch_late_result_does_not_touch_new_form() -> Result<(), BricksError
     Ok(())
 }
 
-/// <summary>ARCH-20、22、28 完成、取消與退出的次序分離。位置只在兩類責任都結案時歸還。</summary>
+/// <summary>ARCH-20、22、28、LC-07。完成、取消與退出的次序分離。位置只在兩類責任都結案時歸還。</summary>
 #[test]
 fn completion_and_cleanup_have_separate_lifetimes() -> Result<(), BricksError> {
     use Terminal::*;

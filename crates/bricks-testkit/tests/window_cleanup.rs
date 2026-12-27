@@ -43,7 +43,7 @@ fn fill(rt: &mut Runtime, id: WindowId) -> Result<ComponentIntent, BricksError> 
     Ok(event)
 }
 
-/// <summary>四種清理的全部 24 種到達順序，最後一項之前不能回收或回報已關閉。</summary>
+/// <summary>LC-27。四種清理的全部 24 種到達順序，最後一項之前不能回收或回報已關閉。</summary>
 #[test]
 fn every_cleanup_order_blocks_shutdown_until_the_last_ack() -> Result<(), BricksError> {
     let mut cases = 0;
@@ -104,7 +104,7 @@ fn every_cleanup_order_blocks_shutdown_until_the_last_ack() -> Result<(), Bricks
     Ok(())
 }
 
-/// <summary>移交前可以已經在關閉中。滿載時不複製佇列，沒有接收器的回合仍保留未交付意圖。</summary>
+/// <summary>LC-28、LC-30。移交前可以已經在關閉中。滿載時不複製佇列，沒有接收器的回合仍保留未交付意圖。</summary>
 #[test]
 fn full_queue_moves_once_and_continues_the_original_shutdown() -> Result<(), BricksError> {
     for started in [false, true] {
@@ -112,7 +112,16 @@ fn full_queue_moves_once_and_continues_the_original_shutdown() -> Result<(), Bri
         let w = rt.create_window()?;
         let t = host(&mut rt, w)?;
         let worker = session(&mut rt, w)?.track_cleanup(CleanupKind::Worker)?;
-        let event = fill(&mut rt, w)?;
+        let event = ComponentIntent::OverlayDismissed {
+            window: w,
+            overlay: bricks_tokens::OverlayId::try_from(1)?,
+            reason_code: 7,
+        };
+        session(&mut rt, w)?.enqueue_intent(event)?;
+        assert_eq!(
+            session(&mut rt, w)?.enqueue_intent(event),
+            Err(BricksError::quota("intent.queue_full"))
+        );
         let mut sink = RecordingSink::with_capacity(2);
         if started {
             rt.finish_shutdown(None);
@@ -157,7 +166,7 @@ fn full_queue_moves_once_and_continues_the_original_shutdown() -> Result<(), Bri
     Ok(())
 }
 
-/// <summary>宿主在移交前、移交完成但未取回、取回後停止，三種情況都保留未確認項及拋棄原因。</summary>
+/// <summary>LC-29。宿主在移交前、移交完成但未取回、取回後停止，三種情況都保留未確認項及拋棄原因。</summary>
 #[test]
 fn stopped_writer_never_forges_delivery_or_destruction() -> Result<(), BricksError> {
     for timing in 0..3 {
@@ -722,5 +731,195 @@ fn readiness_unwind_keeps_unattempted_item() -> Result<(), BricksError> {
     assert!(inbox.monitor().report().is_some_and(|r| {
         r.state == RuntimeState::Closed && r.progress.accepted == 1 && r.progress.delivered == 1
     }));
+    Ok(())
+}
+
+/// <summary>LC-01、LC-07、LC-15。每次建立即關閉，初始化工作者重複完成並延遲退出。連續一千代核對槽位、存活引用和舊票。</summary>
+#[test]
+fn delayed_initialization_cannot_leak_across_a_thousand_windows() -> Result<(), BricksError> {
+    use bricks_behavior::{CompletionPool, Terminal};
+    use std::rc::Rc;
+    let (mut rt, inbox) = Runtime::with_host(budget(), 2)?;
+    let mut jobs = CompletionPool::<1>::new()?;
+    let mut previous = None;
+    for generation in 1..=1_000 {
+        let (window, resource) = rt.try_create_window(|id| Ok(Rc::new(id)))?;
+        let weak = Rc::downgrade(&resource);
+        let node = host(&mut rt, window)?;
+        let worker = session(&mut rt, window)?.track_cleanup(CleanupKind::Worker)?;
+        let pending = session(&mut rt, window)?.track_cleanup(CleanupKind::Resource)?;
+        let job = jobs.reserve(rt.next_request_id()?)?;
+        if let Some((old, ticket, handle)) = previous {
+            assert!(rt.window(old).is_none());
+            assert!(!rt.acknowledge_cleanup(ticket));
+            assert!(!jobs.worker_exited(handle));
+            assert!(!jobs.settle(handle, Terminal::Completed));
+        }
+        let active = session(&mut rt, window)?;
+        active.begin_close();
+        assert_eq!(active.finish_close(), 0);
+        assert_eq!(active.state(), WindowLifecycle::Closing);
+        assert!(jobs.settle(job, Terminal::Cancelled));
+        assert!(rt.acknowledge_cleanup(node));
+        for _ in 0..2 {
+            assert!(!jobs.settle(job, Terminal::Completed));
+            assert!(rt.mount(window, None).is_err());
+            assert!(
+                rt.run_host_callback(window, || -> Result<(), BricksError> {
+                    panic!("已失效的回呼不可進入宿主")
+                })
+                .is_err()
+            );
+            assert_eq!(session(&mut rt, window)?.health(), HealthState::Healthy);
+            assert_eq!(session(&mut rt, window)?.live_mount_count(), 0);
+            assert_eq!(jobs.occupied(), 1);
+        }
+        drop(resource);
+        assert!(weak.upgrade().is_none());
+        assert!(rt.acknowledge_cleanup(pending));
+        assert!(!rt.acknowledge_cleanup(pending));
+        assert_eq!(
+            rt.close_progress(),
+            CloseProgress {
+                workers: 1,
+                ..Default::default()
+            }
+        );
+        assert!(rt.create_window().is_err());
+        assert!(jobs.worker_exited(job));
+        assert!(!jobs.worker_exited(job));
+        assert!(rt.acknowledge_cleanup(worker));
+        let win = session(&mut rt, window)?;
+        win.finish_close();
+        assert_eq!(win.state(), WindowLifecycle::Closed);
+        assert_eq!(jobs.occupied(), 0);
+        assert_eq!(
+            rt.close_progress(),
+            CloseProgress::default(),
+            "第 {generation} 代"
+        );
+        previous = Some((window, worker, job));
+    }
+    assert_eq!(jobs.begin_close(), 0);
+    assert!(jobs.is_closed());
+    rt.finish_shutdown(None);
+    assert_eq!(
+        inbox.monitor().report().unwrap().state,
+        RuntimeState::Closed
+    );
+    Ok(())
+}
+
+/// <summary>LC-08。逐一填滿診斷、文字、意圖、工作及清理表。拒絕的輸入可在下一輪重試，宿主關閉票始終獨立。</summary>
+#[test]
+fn saturated_inputs_keep_their_original_text_and_close_lane() -> Result<(), BricksError> {
+    use bricks_behavior::{CompletionPool, FieldOwnership, Terminal, TextField, TextQueue};
+    use bricks_tokens::{Diagnostic, ErrorKind};
+    let (mut rt, inbox) = Runtime::with_host(
+        RuntimeBudget {
+            max_diagnostics: 1,
+            ..budget()
+        },
+        1,
+    )?;
+    let w = rt.create_window()?;
+    let node = host(&mut rt, w)?;
+    let mut field = TextField::new(rt.mount(w, None)?, FieldOwnership::Local, "")?;
+    let mut queue = TextQueue::<1>::default();
+    let diag = Diagnostic::new(ErrorKind::InvalidState, "test.saturated", w.raw(), 1);
+    rt.try_record_diagnostic(diag)?;
+    assert!(rt.try_record_diagnostic(diag).is_err());
+    let initial = "鏽".repeat(85) + "A";
+    assert!(field.edit(field.stamp(), &initial, &mut queue)?);
+    let before = field.stamp();
+    let blocked = BricksError::quota("text.queue_full");
+    assert_eq!(field.edit(before, "待重試", &mut queue), Err(blocked));
+    assert_eq!(field.blocked(), Some(blocked));
+    assert!(!field.can_submit());
+    assert_ne!(field.stamp(), before);
+    assert_eq!(field.stamp().revision(), before.revision());
+    assert_eq!(field.value(), initial);
+    let accepted = fill(&mut rt, w)?;
+    let mut jobs = CompletionPool::<1>::new()?;
+    let job = jobs.reserve(rt.next_request_id()?)?;
+    assert!(jobs.reserve(rt.next_request_id()?).is_err());
+    let worker = session(&mut rt, w)?.track_cleanup(CleanupKind::Worker)?;
+    assert!(
+        session(&mut rt, w)?
+            .track_cleanup(CleanupKind::Resource)
+            .is_err()
+    );
+    assert_eq!(queue.pop().unwrap().text(), initial);
+    // 前次輸入已被阻擋，須由宿主明確重試全文。舊回呼不可自行重取新票。
+    assert!(field.edit(before, "過期事件", &mut queue).is_err());
+    assert!(field.edit(field.stamp(), "待重試", &mut queue)?);
+    assert!(field.can_submit());
+    assert_eq!(field.value(), "待重試");
+    rt.finish_shutdown(None);
+    assert_eq!(rt.state(), RuntimeState::Quiescing);
+    assert_eq!(queue.pop().unwrap().text(), "待重試");
+    assert!(queue.pop().is_none());
+    assert_eq!(jobs.begin_close(), 1);
+    assert!(!jobs.settle(job, Terminal::Completed));
+    assert!(rt.acknowledge_cleanup(node));
+    assert!(jobs.worker_exited(job) && jobs.is_closed());
+    assert!(rt.acknowledge_cleanup(worker));
+    let mut sink = RecordingSink::with_capacity(1);
+    rt.finish_shutdown(Some(&mut sink));
+    assert_eq!(sink.intents, [accepted]);
+    assert_eq!(rt.diagnostics(), [diag]);
+    assert_eq!(rt.diagnostic_overflow_count(), 1);
+    assert_eq!(
+        inbox.monitor().report().unwrap().state,
+        RuntimeState::Closed
+    );
+    Ok(())
+}
+
+/// <summary>LC-10。重定位、減少動效與關窗交錯，繪製取樣不改變版面採用的目標尺寸，過期回呼不可再次完成。</summary>
+#[test]
+fn late_animation_frames_cannot_reopen_a_closing_window() -> Result<(), BricksError> {
+    use bricks_behavior::{LayoutInput, MotionPhase, MotionTimeline, solve_responsive_layout};
+    for reduce in [true, false] {
+        let (mut rt, inbox) = Runtime::with_host(budget(), 1)?;
+        let w = rt.create_window()?;
+        let node = host(&mut rt, w)?;
+        let timer = session(&mut rt, w)?.track_cleanup(CleanupKind::Resource)?;
+        let mut motion = MotionTimeline::new(160.);
+        let old = motion.start(320., 60, false)?;
+        assert!(!motion.tick(old, 12));
+        let target = LayoutInput::desktop(600, 600);
+        let layout = solve_responsive_layout(target, 280, 16, 2);
+        let current = motion.start(target.viewport_width_px as f32, 80, reduce)?;
+        assert_eq!(layout.columns, 2);
+        assert!(!motion.tick(old, 100) && !motion.cancel(old));
+        if reduce {
+            assert_eq!(motion.value(), 600.);
+            assert_eq!(motion.phase(), MotionPhase::Completed);
+        } else {
+            assert!(motion.value() < 320.);
+            assert_eq!(motion.phase(), MotionPhase::Running);
+        }
+        rt.begin_shutdown();
+        assert_eq!(motion.cancel(current), !reduce);
+        let snapshot = motion;
+        for generation in [old, current, current] {
+            assert!(!motion.tick(generation, u32::MAX));
+            assert!(!motion.cancel(generation));
+        }
+        assert!(
+            rt.run_host_callback(w, || motion.start(780., 10, false))
+                .is_err()
+        );
+        assert_eq!(motion, snapshot);
+        assert_eq!(layout.content_width_px, 600);
+        assert!(rt.acknowledge_cleanup(timer));
+        assert!(rt.acknowledge_cleanup(node));
+        rt.finish_shutdown(None);
+        assert_eq!(
+            inbox.monitor().report().unwrap().state,
+            RuntimeState::Closed
+        );
+    }
     Ok(())
 }

@@ -247,7 +247,7 @@ fn replay(steps: &[Command], negative: bool) -> Result<Option<(usize, &'static s
     Ok(None)
 }
 
-/// <summary>每個種子固定兩百步，最後再關閉一次。分歧時只接受同欄位的縮減樣本。</summary>
+/// <summary>LC-14。每個種子固定兩百步，最後再關閉一次。分歧時只接受同欄位的縮減樣本。</summary>
 #[test]
 fn reentrant_session_and_completion_history() -> Result<(), BricksError> {
     use Command::*;

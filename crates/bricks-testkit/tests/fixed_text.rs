@@ -52,7 +52,7 @@ fn unchanged_reset_revokes_without_user_intent() -> Result<(), BricksError> {
     Ok(())
 }
 
-/// <summary>ARCH-15 局部值只通知一次，舊掛載的通知不能回填新掛載。</summary>
+/// <summary>ARCH-15、API-03。局部值只通知一次，舊掛載的通知不能回填新掛載。</summary>
 #[test]
 fn local_duplicates_and_stale_mounts_are_inert() -> Result<(), BricksError> {
     let mut ids = IdAllocator::new();
