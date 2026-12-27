@@ -12,15 +12,9 @@ use std::{
 
 /// <summary>只讀回本案例的根作用域發布標記，避免把按鈕角色類別當作已安裝主題。</summary>
 fn installed(widget: &Widget) -> Vec<u64> {
-    widget
-        .css_classes()
-        .iter()
-        .filter_map(|tag| {
-            let rest = tag.strip_prefix("bricks-")?.strip_suffix("-0")?;
-            let (instance, id) = rest.split_once('-')?;
-            instance.parse::<u64>().ok()?;
-            id.parse::<u64>().ok()
-        })
+    Sheet::style_markers(widget)
+        .into_iter()
+        .filter_map(|(id, scope)| scope.is_none().then_some(id.raw()))
         .collect()
 }
 

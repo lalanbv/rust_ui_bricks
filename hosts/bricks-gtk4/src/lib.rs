@@ -2,22 +2,18 @@
 pub mod dialog;
 mod number_stepper;
 pub use number_stepper::number_stepper;
+mod style_tag;
 mod tooltip;
 pub use tooltip::Tooltip;
 mod window;
 use bricks_adapters::gtk4::Gtk4Adapter;
 use bricks_resolve::{ComponentVariant, PublishedTheme, StyleQuery};
-use bricks_tokens::{BricksError, ScopeId};
+use bricks_tokens::{BricksError, PublicationId, ScopeId};
 use gtk4::{Button, CssProvider, Entry, Widget, gdk::Display, glib, prelude::*};
-use std::{
-    cell::Cell,
-    fmt::Write,
-    rc::Rc,
-    sync::atomic::{AtomicU64, Ordering},
-};
+use std::{cell::Cell, fmt::Write, rc::Rc};
 pub use window::prepare_window;
 
-static NEXT: AtomicU64 = AtomicU64::new(1);
+use style_tag::Tag;
 
 /// <summary>持有顯示裝置註冊與控制項弱參考，不延長視窗存活期。</summary>
 pub struct Sheet {
@@ -25,7 +21,7 @@ pub struct Sheet {
     provider: CssProvider,
     theme: PublishedTheme,
     scope: Option<ScopeId>,
-    tag: String,
+    tag: Tag,
     failed: Rc<Cell<bool>>,
     widgets: Vec<glib::WeakRef<Widget>>,
 }
@@ -37,15 +33,7 @@ impl Sheet {
         theme: &PublishedTheme,
         scope: Option<ScopeId>,
     ) -> Result<Self, BricksError> {
-        let serial = NEXT
-            .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
-            .map_err(|_| BricksError::quota("gtk4.tag"))?;
-        let tag = format!(
-            "bricks-{}-{}-{}",
-            serial,
-            theme.publication_id.raw(),
-            scope.map_or(0, ScopeId::raw)
-        );
+        let tag = Tag::acquire(theme.publication_id, scope)?;
         let provider = CssProvider::new();
         let failed = Rc::new(Cell::new(false));
         let diagnostic = failed.clone();
@@ -83,6 +71,26 @@ impl Sheet {
         self.widgets.iter().filter_map(|w| w.upgrade()).collect()
     }
 
+    /// <summary>讀回控制項上的鏽磚樣式標記，僅供當下診斷。應用請保留 rust-ui-bricks-sheet- 前綴給本庫。</summary>
+    pub fn style_markers(widget: &impl IsA<Widget>) -> Vec<(PublicationId, Option<ScopeId>)> {
+        widget
+            .css_classes()
+            .iter()
+            .filter_map(|name| Tag::identify(name))
+            .collect()
+    }
+
+    /// <summary>在任何寫入前拒絕接管外部同名類別。重新繫結時允許保留原有目標。</summary>
+    fn check_classes(&self, widgets: &[Widget], old: &[Widget]) -> Result<(), BricksError> {
+        if widgets
+            .iter()
+            .any(|widget| widget.has_css_class(&self.tag) && !old.contains(widget))
+        {
+            return Err(BricksError::host_failure("gtk4.class_in_use"));
+        }
+        Ok(())
+    }
+
     /// <summary>同一發布重新建立動態控制項時沿用原提供器。跨發布或跨來源必須重新準備。</summary>
     pub fn rebind(
         &mut self,
@@ -101,6 +109,7 @@ impl Sheet {
             return Err(BricksError::host_failure("gtk4.deferred_css"));
         }
         let old = self.targets();
+        self.check_classes(widgets, &old)?;
         let guards: Vec<_> = old
             .iter()
             .chain(widgets)
@@ -129,6 +138,7 @@ impl Sheet {
         if !self.healthy() {
             return Err(BricksError::host_failure("gtk4.deferred_css"));
         }
+        self.check_classes(widgets, &[])?;
         let mut all = widgets.to_vec();
         if let Some(sheet) = previous.as_ref() {
             for old in sheet.widgets.iter().filter_map(|w| w.upgrade()) {

@@ -28,11 +28,9 @@ fn focused(window: &Window, button: &Button) -> bool {
 
 /// <summary>以實際樣式標記確認來源作用域和發布版次。不要求不同視窗共用原生提供器。</summary>
 fn styled(button: &Button, publication: u64, scope: ScopeId) -> bool {
-    let tail = format!("-{publication}-{}", scope.raw());
-    button
-        .css_classes()
+    Sheet::style_markers(button)
         .iter()
-        .any(|class| class.starts_with("bricks-") && class.ends_with(&tail))
+        .any(|(id, source)| id.raw() == publication && *source == Some(scope))
 }
 
 /// <summary>順序重播兩層交接、來源強制卸載、重開後舊退場、來源回退和回呼內重入。</summary>
