@@ -1,6 +1,8 @@
-//! 模態對話框與抽屜。每次開啟預留一個清理位置，即使意圖未取走、原生退場未結束或攔截在途也不會被重用。
+//! 模態對話框、抽屜與錨定彈層。每次開啟預留一個清理位置，即使意圖未取走、原生退場未結束或攔截在途也不會被重用。
 //! 所有操作由視窗的單一寫入者推進。核心只保存識別和可複製的業務值，從不在內部呼叫應用程式。
 use super::*;
+mod policy;
+pub use policy::*;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT_STACK: AtomicU64 = AtomicU64::new(1);
@@ -58,11 +60,21 @@ pub enum DismissOutcome {
 }
 
 /// <summary>關閉時凍結的應用命令。消費後不會再被強制卸載或動畫回呼送出。</summary>
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct DialogIntent<T: Copy> {
     pub ticket: DialogTicket,
     pub reason: DismissReason,
     pub value: T,
+}
+
+impl<T: Copy> std::fmt::Debug for DialogIntent<T> {
+    /// <summary>診斷只顯示身分與關閉原因，不展開業務值。</summary>
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DialogIntent")
+            .field("ticket", &self.ticket)
+            .field("reason", &self.reason)
+            .finish_non_exhaustive()
+    }
 }
 
 /// <summary>只在目前接手範圍仍有效時交出一次。宿主須再驗證原生焦點和候選的可用性。</summary>
@@ -76,6 +88,7 @@ pub struct FocusHandoff {
 
 #[derive(Debug, Clone, Copy)]
 struct Slot<T: Copy> {
+    policy: Session,
     ticket: DialogTicket,
     record: OverlayRecord,
     phase: DialogPhase,
@@ -100,16 +113,37 @@ impl<T: Copy> Slot<T> {
 }
 
 /// <summary>每扇視窗持有一個固定容量的對話框集合。互動堆疊與仍需清理的世代分離。</summary>
-#[derive(Debug)]
 pub struct DialogStack<T: Copy, const N: usize> {
     owner: u64,
     arbiter: OverlayArbiter<N>,
     slots: [Option<Slot<T>>; N],
     focus: Option<FocusHandoff>,
     closing: bool,
+    authority: Option<Authority>,
+    last_outside: Option<InputId>,
+}
+
+impl<T: Copy, const N: usize> std::fmt::Debug for DialogStack<T, N> {
+    /// <summary>不展開按鍵、捲動位置、觸發和動作資料。宿主可按世代分別核對待清理項。</summary>
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DialogStack")
+            .field("occupied", &self.occupied())
+            .field("active", &self.depth())
+            .field("locks", &self.locks())
+            .field("closing", &self.closing)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<T: Copy, const N: usize> DialogStack<T, N> {
+    /// <summary>按容量掃描待清理世代。頁面重載或來源卸載後，原生端不必依賴已銷毀的控制項保留票據。</summary>
+    pub fn retiring(&self) -> impl Iterator<Item = DialogTicket> + '_ {
+        self.slots
+            .iter()
+            .flatten()
+            .filter(|s| s.phase == DialogPhase::Exiting)
+            .map(|s| s.ticket)
+    }
     /// <summary>只在建立時配發視窗識別。強制卸載與資源確認不依賴新識別。</summary>
     pub fn new() -> Result<Self, BricksError> {
         let owner = NEXT_STACK
@@ -121,6 +155,8 @@ impl<T: Copy, const N: usize> DialogStack<T, N> {
             slots: [None; N],
             focus: None,
             closing: false,
+            authority: None,
+            last_outside: None,
         })
     }
 
@@ -193,6 +229,25 @@ impl<T: Copy, const N: usize> DialogStack<T, N> {
         {
             return Err(BricksError::invalid("dialog.request"));
         }
+        self.reserve(req, Session::default())
+    }
+
+    /// <summary>全部呈現共用一次預留。清理中的舊世代仍持有原宿主，不能同時改由另一套焦點機制接手。</summary>
+    fn reserve(
+        &mut self,
+        req: OpenOverlayRequest,
+        policy: Session,
+    ) -> Result<DialogTicket, BricksError> {
+        if self.closing {
+            return Err(BricksError::stale("dialog.closed"));
+        }
+        if self
+            .authority
+            .is_some_and(|owner| owner != policy.authority())
+            && self.occupied() != 0
+        {
+            return Err(BricksError::invalid("overlay.authority"));
+        }
         if self.slots.iter().flatten().any(|s| {
             s.ticket.open.overlay_id == req.overlay_id
                 && !matches!(s.phase, DialogPhase::Exiting | DialogPhase::Closed(_))
@@ -205,11 +260,13 @@ impl<T: Copy, const N: usize> DialogStack<T, N> {
             .position(|s| s.is_none_or(|s| matches!(s.phase, DialogPhase::Closed(_))))
             .ok_or_else(|| BricksError::quota("dialog.full"))?;
         let record = self.arbiter.make_record(req)?;
+        self.authority = Some(policy.authority());
         let ticket = DialogTicket {
             owner: self.owner,
             open: record.ticket,
         };
         self.slots[index] = Some(Slot {
+            policy,
             ticket,
             record,
             phase: DialogPhase::Preparing,
@@ -236,11 +293,19 @@ impl<T: Copy, const N: usize> DialogStack<T, N> {
 
     /// <summary>宿主已準備好初始焦點才交出互動。任何尚未執行的舊復焦在此失效。</summary>
     pub fn activate(&mut self, key: DialogTicket) -> bool {
+        if !self.can_activate(key) {
+            return false;
+        }
         let Some(s) = self.slots.iter_mut().flatten().find(|s| s.ticket == key) else {
             return false;
         };
         if s.phase != DialogPhase::Entering {
             return false;
+        }
+        if let Some(previous) = self.arbiter.top().map(|r| r.ticket)
+            && let Some(active) = self.arbiter.find_mut(previous)
+        {
+            active.backdrop_down_serial = None;
         }
         self.arbiter.activate_record(s.record);
         s.opened = true;
@@ -260,6 +325,9 @@ impl<T: Copy, const N: usize> DialogStack<T, N> {
         {
             return Ok(DismissOutcome::Ignored);
         }
+        if !self.admits(key, input) {
+            return Ok(DismissOutcome::Ignored);
+        }
         let allowed = self.arbiter.prepare_dismiss(
             key.open,
             input.reason,
@@ -276,6 +344,19 @@ impl<T: Copy, const N: usize> DialogStack<T, N> {
             reason: input.reason,
             value,
         };
+        if (allowed
+            || self
+                .arbiter
+                .get(key.open.overlay_id)
+                .is_some_and(|r| r.close_pending))
+            && matches!(
+                input.reason,
+                DismissReason::OutsidePointer | DismissReason::BackdropClick
+            )
+            && input.input.is_some()
+        {
+            self.last_outside = input.input;
+        }
         if allowed {
             s.accepted = Some(intent);
             s.phase = DialogPhase::Dismissing;
@@ -303,7 +384,27 @@ impl<T: Copy, const N: usize> DialogStack<T, N> {
         ) {
             return false;
         }
-        self.arbiter.advance_geometry(key.open, next)
+        if !self.arbiter.advance_geometry(key.open, next) {
+            return false;
+        }
+        let Some(i) = self.index(key) else {
+            return false;
+        };
+        let Some(slot) = self.slots[i].as_mut() else {
+            return false;
+        };
+        slot.record.geometry_revision = next;
+        slot.policy.reflow = None;
+        if slot.phase == DialogPhase::ClosePending
+            && self
+                .arbiter
+                .get(key.open.overlay_id)
+                .is_some_and(|r| !r.close_pending)
+        {
+            slot.candidate = None;
+            slot.phase = DialogPhase::Open;
+        }
+        true
     }
 
     /// <summary>背景按下只屬於當前頂層。拖進內容區時傳入空值清除按下資格。</summary>
@@ -337,6 +438,9 @@ impl<T: Copy, const N: usize> DialogStack<T, N> {
         let Some(record) = self.arbiter.find_mut(check.ticket.open) else {
             return false;
         };
+        if !record.close_pending || record.dismiss_generation != check.generation {
+            return false;
+        }
         record.close_pending = false;
         if allow {
             s.accepted = s.candidate.take();
@@ -373,6 +477,8 @@ impl<T: Copy, const N: usize> DialogStack<T, N> {
 
     /// <summary>移除精確世代。只有失去頂層時才發起交接，非頂層退場不改變使用者焦點。</summary>
     fn detach(&mut self, index: usize) {
+        self.retire_children(index);
+        self.drop_lock(index);
         let Some(s) = self.slots[index].as_mut() else {
             return;
         };
@@ -380,7 +486,7 @@ impl<T: Copy, const N: usize> DialogStack<T, N> {
         if let Some(pos) = self.arbiter.find_index(s.ticket.open) {
             let was_top = pos + 1 == self.arbiter.len();
             self.arbiter.remove_at(pos);
-            if was_top && !self.closing {
+            if was_top && !self.closing && s.record.focus_scope != FocusScope::None {
                 self.focus = Some(FocusHandoff {
                     from: s.ticket,
                     generation: s.record.dismiss_generation,
@@ -466,7 +572,8 @@ impl<T: Copy, const N: usize> DialogStack<T, N> {
         let Some(s) = self.slots.iter_mut().flatten().find(|s| s.ticket == key) else {
             return false;
         };
-        if s.released
+        if !s.policy.clean()
+            || s.released
             || s.phase != DialogPhase::Exiting
             || s.forced != (route == ReleaseRoute::Forced)
         {
