@@ -1,0 +1,17 @@
+{
+  "productName": "Rust UI Bricks",
+  "identifier": "dev.rust-ui-bricks.workbench",
+  "version": "0.1.0",
+  "build": { "frontendDist": "frontend" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self'; frame-src 'none'; base-uri 'none'; form-action 'none'",
+      "capabilities": [
+        { "identifier": "local-workbench", "windows": ["main"], "permissions": ["allow-begin", "allow-send"] }
+      ]
+    }
+  },
+  "bundle": { "active": false, "icon": [] }
+}

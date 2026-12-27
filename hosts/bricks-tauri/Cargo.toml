@@ -1,0 +1,33 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "bricks-tauri"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+bricks-adapters = { path = "../../crates/bricks-adapters" }
+bricks-resolve = { path = "../../crates/bricks-resolve" }
+bricks-tokens = { path = "../../crates/bricks-tokens" }
+bricks-workbench = { path = "../workbench" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+getrandom = "0.4"
+tauri = { version = "=2.12.7", features = ["custom-protocol"] }
+
+[build-dependencies]
+tauri-build = "=2.7.6"
+
+[profile.dev]
+debug = 0
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"

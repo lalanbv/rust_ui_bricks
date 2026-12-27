@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鏽磚工作台</title>
+<link rel="stylesheet" href="ui.css">
+<script defer src="tooltip.js"></script>
+<script defer src="ui.js"></script>
+<main>
+  <header>
+    <h1></h1><small id="sync" role="status"></small>
+    <div class="commands"><button id="launcher" disabled>快速命令 <span></span></button><div id="settings-actions"></div></div>
+  </header>
+  <div class="content">
+  <div class="workspace">
+    <section id="editor">
+      <h2 id="workspace-title" hidden></h2>
+      <label for="field"></label><input id="field" disabled aria-describedby="status">
+      <div id="station-area" hidden>
+        <label for="station"></label><input id="station" disabled aria-describedby="station-help" autocomplete="off">
+        <small id="station-help">上下鍵移動，確認鍵選取，退出鍵取消搜尋。</small>
+        <div id="station-options"></div>
+      </div>
+      <output id="status" aria-live="polite"></output>
+    </section>
+    <section id="geometry" hidden></section>
+  </div>
+  <section id="summary" aria-label="選取摘要" hidden>
+    <div role="status" aria-atomic="true"><span id="count"></span><span id="page-count"></span></div>
+    <progress max="100" aria-describedby="page-count" hidden></progress>
+    <div id="page-size"></div>
+    <div id="no-data" hidden><h2></h2><span></span></div>
+  </section>
+  <div id="groups"></div>
+  </div>
+</main>
+<dialog id="confirmation" aria-labelledby="prompt" aria-describedby="prompt-body"><h2 id="prompt"></h2><p id="prompt-body"></p>
+  <button id="cancel" autofocus>取消</button><button id="confirm" class="primary"></button>
+</dialog>
+<dialog id="record-info" aria-labelledby="info-title">
+  <header><small>印件明細</small><button id="info-close" autofocus>關閉 <kbd>Esc</kbd></button></header>
+  <h2 id="info-title"></h2>
+  <dl></dl>
+  <button id="copy-code" class="primary">複製編號</button>
+  <div class="bricks-hint" id="copy-hint" hidden></div>
+  <output aria-live="polite"></output>
+</dialog>
+<dialog id="commands" aria-labelledby="command-title">
+  <header><h2 id="command-title">快速命令</h2><button id="command-close">關閉 <kbd>Esc</kbd></button></header>
+  <nav aria-label="命令分組"></nav>
+  <input type="text" role="combobox" aria-label="搜尋命令" aria-expanded="true" aria-controls="results" aria-autocomplete="list" autocomplete="off" placeholder="搜尋命令" autofocus>
+  <output aria-live="polite"></output>
+  <div id="results" role="listbox" aria-label="搜尋結果"></div>
+  <footer><button id="previous">上一頁</button><button id="next">下一頁</button><small>↑ ↓ 選擇　<kbd>Enter</kbd> 執行</small></footer>
+</dialog>
+</html>
