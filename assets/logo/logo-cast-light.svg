@@ -1,0 +1,279 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 476 92" width="476" height="92" role="img" aria-label="鑄磚 · Rust UI Bricks">
+  <style>
+    .cl-rotor { animation: cl-z-stroke 4.4s cubic-bezier(0.42, 0.0, 0.22, 1.0) infinite; will-change: transform; }
+    .cl-wing-l { animation: cl-rad-l 4.4s cubic-bezier(0.42, 0.0, 0.22, 1.0) infinite; will-change: transform; }
+    .cl-wing-r { animation: cl-rad-r 4.4s cubic-bezier(0.42, 0.0, 0.22, 1.0) infinite; will-change: transform; }
+    .cl-stud   { animation: cl-axial-pin 4.4s cubic-bezier(0.42, 0.0, 0.22, 1.0) infinite; will-change: transform; }
+    .cl-core-lo { animation: cl-energy 4.4s cubic-bezier(0.42, 0.0, 0.22, 1.0) infinite; transform-origin: 50.0px 59.58px; }
+    .cl-core-hi { animation: cl-energy 4.4s cubic-bezier(0.42, 0.0, 0.22, 1.0) infinite; transform-origin: 50.0px 45.45px; }
+    .cl-sheen   { animation: cl-sweep 6.0s ease-in-out infinite; }
+    @keyframes cl-z-stroke {
+      0%, 14%, 100% { transform: translateY(0px); }
+      52%, 62%      { transform: translateY(-1.62px); }
+    }
+    @keyframes cl-rad-l {
+      0%, 14%, 100% { transform: translate(0px, 0px); }
+      52%, 62%      { transform: translate(-0.86px, 0.49px); }
+    }
+    @keyframes cl-rad-r {
+      0%, 14%, 100% { transform: translate(0px, 0px); }
+      52%, 62%      { transform: translate(0.86px, 0.49px); }
+    }
+    @keyframes cl-axial-pin {
+      0%, 14%, 100% { transform: translateY(0px); }
+      52%, 62%      { transform: translateY(-2.52px); }
+    }
+    @keyframes cl-energy {
+      0%, 14%, 100% { opacity: 1.0;  transform: scale(1.08); }
+      52%, 62%      { opacity: 0.70; transform: scale(0.92); }
+    }
+    @keyframes cl-sweep {
+      0%, 64%, 100% { opacity: 0; transform: translateX(-46.8px); }
+      78%           { opacity: 0.44; }
+      92%           { opacity: 0; transform: translateX(46.8px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .cl-rotor, .cl-wing-l, .cl-wing-r, .cl-stud, .cl-core-lo, .cl-core-hi, .cl-sheen { animation: none !important; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="cl-accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF472E"/>
+      <stop offset="100%" stop-color="#FF9C3D"/>
+    </linearGradient>
+    <!-- PBR Optical Bloom, Shadow & Specular Filters -->
+    <filter id="cl-blur-core" x="-70%" y="-70%" width="240%" height="240%">
+      <feGaussianBlur stdDeviation="3.24"/>
+    </filter>
+    <filter id="cl-blur-soft" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="7.38"/>
+    </filter>
+    <filter id="cl-ao-drop" x="-25%" y="-25%" width="150%" height="165%">
+      <feDropShadow dx="0" dy="1.98" stdDeviation="1.8" flood-color="#FF5926" flood-opacity="0.24"/>
+    </filter>
+
+    <!-- Warm Studio Key-Light Coral / Solar Gold / Ruby-Crimson Gradients -->
+    <linearGradient id="cl-top-apex" x1="15%" y1="0%" x2="88%" y2="100%">
+      <stop offset="0%" stop-color="#FFA54C"/>
+      <stop offset="50%" stop-color="#FF5938"/>
+      <stop offset="100%" stop-color="#DF2152"/>
+    </linearGradient>
+    <linearGradient id="cl-top-left" x1="8%" y1="5%" x2="92%" y2="95%">
+      <stop offset="0%" stop-color="#FFE08C"/>
+      <stop offset="48%" stop-color="#FF863A"/>
+      <stop offset="100%" stop-color="#F2432D"/>
+    </linearGradient>
+    <linearGradient id="cl-top-right" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#FF8847"/>
+      <stop offset="50%" stop-color="#FF453D"/>
+      <stop offset="100%" stop-color="#D61C52"/>
+    </linearGradient>
+    <linearGradient id="cl-top-front" x1="18%" y1="0%" x2="82%" y2="100%">
+      <stop offset="0%" stop-color="#FFEC9E"/>
+      <stop offset="45%" stop-color="#FF8A3B"/>
+      <stop offset="100%" stop-color="#EB3838"/>
+    </linearGradient>
+    <linearGradient id="cl-cu-left" x1="0%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#FF883B"/>
+      <stop offset="50%" stop-color="#F0472C"/>
+      <stop offset="100%" stop-color="#C91D44"/>
+    </linearGradient>
+    <linearGradient id="cl-cu-right" x1="0%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#E4284E"/>
+      <stop offset="55%" stop-color="#B51548"/>
+      <stop offset="100%" stop-color="#700A35"/>
+    </linearGradient>
+    <linearGradient id="cl-tenon-l" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FF8B3E"/>
+      <stop offset="100%" stop-color="#E04628"/>
+    </linearGradient>
+    <linearGradient id="cl-tenon-r" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#D8254A"/>
+      <stop offset="100%" stop-color="#8C123B"/>
+    </linearGradient>
+
+    <!-- Center Axial Core Stud -->
+    <linearGradient id="cl-stud-top" x1="12%" y1="0%" x2="88%" y2="100%">
+      <stop offset="0%" stop-color="#FFF5C4"/>
+      <stop offset="48%" stop-color="#FF9C42"/>
+      <stop offset="100%" stop-color="#F24532"/>
+    </linearGradient>
+    <linearGradient id="cl-stud-l" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FF8238"/>
+      <stop offset="100%" stop-color="#CC1E40"/>
+    </linearGradient>
+    <linearGradient id="cl-stud-r" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#D41F4A"/>
+      <stop offset="100%" stop-color="#7C0B36"/>
+    </linearGradient>
+
+    <!-- Midnight Sapphire-Indigo / Glacial Ice 3-Jaw Stator -->
+    <linearGradient id="cl-st-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#C6DCFF"/>
+      <stop offset="100%" stop-color="#6D92E2"/>
+    </linearGradient>
+    <linearGradient id="cl-st-left" x1="0%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#3D589E"/>
+      <stop offset="100%" stop-color="#1A2954"/>
+    </linearGradient>
+    <linearGradient id="cl-st-right" x1="0%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#23366B"/>
+      <stop offset="100%" stop-color="#0D1530"/>
+    </linearGradient>
+
+    <!-- PBR Surface Bounce, Specular Hotspot & Faded Metal Bevels -->
+    <linearGradient id="cl-bounce-up" x1="0%" y1="100%" x2="0%" y2="18%">
+      <stop offset="0%" stop-color="#FFF5C2" stop-opacity="0.92"/>
+      <stop offset="42%" stop-color="#FF9C3D" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#FF5526" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="cl-top-glint" cx="32%" cy="26%" r="68%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.82"/>
+      <stop offset="52%" stop-color="#FFF0C2" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cl-rim-warm" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFF4D1" stop-opacity="0.20"/>
+      <stop offset="50%" stop-color="#FFFCEB" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#FFD1DC" stop-opacity="0.20"/>
+    </linearGradient>
+    <linearGradient id="cl-rim-cool" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#DCEBFF" stop-opacity="0.24"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.90"/>
+      <stop offset="100%" stop-color="#9BC0FF" stop-opacity="0.24"/>
+    </linearGradient>
+    <linearGradient id="cl-spine-glint" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.65"/>
+      <stop offset="65%" stop-color="#FFE6B3" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Dual Bioluminescent Core Blooms & Studio Ambient Halos -->
+    <radialGradient id="cl-core-rad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFF2" stop-opacity="1"/>
+      <stop offset="28%" stop-color="#FFD86B" stop-opacity="0.96"/>
+      <stop offset="62%" stop-color="#FF702E" stop-opacity="0.56"/>
+      <stop offset="100%" stop-color="#E62B4E" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cl-aura-warm" cx="50%" cy="40%" r="50%">
+      <stop offset="0%" stop-color="#FF6B35" stop-opacity="0.46"/>
+      <stop offset="55%" stop-color="#E02454" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#E02454" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cl-aura-cool" cx="50%" cy="64%" r="50%">
+      <stop offset="0%" stop-color="#4D80FF" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#1D3A8A" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cl-ground-sh" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#142048" stop-opacity="0.30"/>
+      <stop offset="58%" stop-color="#142048" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#142048" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cl-sheen-grad" x1="0%" y1="0%" x2="100%" y2="25%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#FFF9E0" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="cl-crown-clip">
+      <path d="M 48.77,21.81 Q 50.0,21.06 51.23,21.81 L 79.95,39.21 Q 81.18,39.96 80.18,40.99 L 51.0,71.15 Q 50.0,72.18 49.0,71.15 L 19.82,40.99 Q 18.82,39.96 20.05,39.21 Z"/>
+    </clipPath>
+  </defs>
+  <ellipse cx="50.0" cy="73.8" rx="30.6" ry="14.4" fill="url(#cl-ground-sh)"/>
+  <g class="rb-stator">
+    <path d="M 48.99,55.58 Q 50.0,54.99 51.01,55.58 L 65.2,63.76 Q 66.21,64.35 65.2,64.94 L 51.01,73.12 Q 50.0,73.71 48.99,73.12 L 34.8,64.94 Q 33.79,64.35 34.8,63.76 Z" fill="url(#cl-st-right)" stroke="#080F26" stroke-width="0.4" stroke-linejoin="round"/>
+    <path d="M 32.78,47.02 Q 33.79,46.44 34.8,47.03 L 40.26,50.17 Q 41.27,50.76 40.26,51.35 L 27.32,58.81 Q 26.31,59.4 25.3,58.82 L 19.83,55.66 Q 18.82,55.08 19.83,54.5 Z" fill="url(#cl-st-top)" stroke="#080F26" stroke-width="0.5" stroke-linejoin="round"/>
+    <path d="M 41.27,51.93 Q 41.27,50.76 40.26,51.35 L 27.32,58.81 Q 26.31,59.4 26.31,60.57 L 26.31,63.81 Q 26.31,64.98 27.32,64.39 L 40.26,56.93 Q 41.27,56.34 41.27,55.17 Z" fill="url(#cl-st-right)" stroke="#080F26" stroke-width="0.5" stroke-linejoin="round"/>
+    <path d="M 32.78,61.25 Q 33.79,60.66 34.8,61.25 L 40.26,64.39 Q 41.27,64.98 40.26,65.57 L 34.8,68.71 Q 33.79,69.3 32.78,68.71 L 27.32,65.57 Q 26.31,64.98 27.32,64.39 Z" fill="url(#cl-st-top)" stroke="#080F26" stroke-width="0.5" stroke-linejoin="round"/>
+    <path d="M 41.27,66.15 Q 41.27,64.98 40.26,65.57 L 34.8,68.71 Q 33.79,69.3 33.79,70.47 L 33.79,74.97 Q 33.79,76.14 34.8,75.55 L 40.26,72.41 Q 41.27,71.82 41.27,70.65 Z" fill="url(#cl-st-right)" stroke="#080F26" stroke-width="0.5" stroke-linejoin="round"/>
+    <path d="M 18.82,56.25 Q 18.82,55.08 19.83,55.66 L 25.3,58.82 Q 26.31,59.4 26.31,60.57 L 26.31,63.81 Q 26.31,64.98 27.32,65.57 L 32.78,68.71 Q 33.79,69.3 33.79,70.47 L 33.79,74.97 Q 33.79,76.14 32.78,75.56 L 19.83,68.08 Q 18.82,67.5 18.82,66.33 Z" fill="url(#cl-st-left)" stroke="#080F26" stroke-width="0.5" stroke-linejoin="round"/>
+    <path d="M 65.2,47.03 Q 66.21,46.44 67.22,47.02 L 80.17,54.5 Q 81.18,55.08 80.17,55.66 L 74.7,58.82 Q 73.69,59.4 72.68,58.81 L 59.74,51.35 Q 58.73,50.76 59.74,50.17 Z" fill="url(#cl-st-top)" stroke="#080F26" stroke-width="0.5" stroke-linejoin="round"/>
+    <path d="M 58.73,51.93 Q 58.73,50.76 59.74,51.35 L 72.68,58.81 Q 73.69,59.4 73.69,60.57 L 73.69,63.81 Q 73.69,64.98 72.68,64.39 L 59.74,56.93 Q 58.73,56.34 58.73,55.17 Z" fill="url(#cl-st-left)" stroke="#080F26" stroke-width="0.5" stroke-linejoin="round"/>
+    <path d="M 65.2,61.25 Q 66.21,60.66 67.22,61.25 L 72.68,64.39 Q 73.69,64.98 72.68,65.57 L 67.22,68.71 Q 66.21,69.3 65.2,68.71 L 59.74,65.57 Q 58.73,64.98 59.74,64.39 Z" fill="url(#cl-st-top)" stroke="#080F26" stroke-width="0.5" stroke-linejoin="round"/>
+    <path d="M 58.73,66.15 Q 58.73,64.98 59.74,65.57 L 65.2,68.71 Q 66.21,69.3 66.21,70.47 L 66.21,74.97 Q 66.21,76.14 65.2,75.55 L 59.74,72.41 Q 58.73,71.82 58.73,70.65 Z" fill="url(#cl-st-left)" stroke="#080F26" stroke-width="0.5" stroke-linejoin="round"/>
+    <path d="M 81.18,56.25 Q 81.18,55.08 80.17,55.66 L 74.7,58.82 Q 73.69,59.4 73.69,60.57 L 73.69,63.81 Q 73.69,64.98 72.68,65.57 L 67.22,68.71 Q 66.21,69.3 66.21,70.47 L 66.21,74.97 Q 66.21,76.14 67.22,75.56 L 80.17,68.08 Q 81.18,67.5 81.18,66.33 Z" fill="url(#cl-st-right)" stroke="#080F26" stroke-width="0.5" stroke-linejoin="round"/>
+    <path d="M 41.51,66.29 Q 42.52,65.7 43.53,66.29 L 48.99,69.43 Q 50.0,70.02 48.99,70.61 L 43.53,73.75 Q 42.52,74.34 41.51,73.75 L 36.05,70.61 Q 35.04,70.02 36.05,69.43 Z" fill="url(#cl-st-top)" stroke="#080F26" stroke-width="0.5" stroke-linejoin="round"/>
+    <path d="M 56.47,66.29 Q 57.48,65.7 58.49,66.29 L 63.95,69.43 Q 64.96,70.02 63.95,70.61 L 58.49,73.75 Q 57.48,74.34 56.47,73.75 L 51.01,70.61 Q 50.0,70.02 51.01,69.43 Z" fill="url(#cl-st-top)" stroke="#080F26" stroke-width="0.5" stroke-linejoin="round"/>
+    <path d="M 48.99,65.03 Q 50.0,64.44 51.01,65.03 L 56.47,68.17 Q 57.48,68.76 56.47,69.35 L 51.01,72.49 Q 50.0,73.08 48.99,72.49 L 43.53,69.35 Q 42.52,68.76 43.53,68.17 Z" fill="url(#cl-st-top)" stroke="#080F26" stroke-width="0.5" stroke-linejoin="round"/>
+    <path d="M 35.04,71.19 Q 35.04,70.02 36.05,70.61 L 41.51,73.75 Q 42.52,74.34 42.52,73.17 L 42.52,69.93 Q 42.52,68.76 43.53,69.35 L 48.99,72.49 Q 50.0,73.08 50.0,74.25 L 50.0,84.33 Q 50.0,85.5 48.99,84.91 L 36.05,77.45 Q 35.04,76.86 35.04,75.69 Z" fill="url(#cl-st-left)" stroke="#080F26" stroke-width="0.5" stroke-linejoin="round"/>
+    <path d="M 64.96,71.19 Q 64.96,70.02 63.95,70.61 L 58.49,73.75 Q 57.48,74.34 57.48,73.17 L 57.48,69.93 Q 57.48,68.76 56.47,69.35 L 51.01,72.49 Q 50.0,73.08 50.0,74.25 L 50.0,84.33 Q 50.0,85.5 51.01,84.91 L 63.95,77.45 Q 64.96,76.86 64.96,75.69 Z" fill="url(#cl-st-right)" stroke="#080F26" stroke-width="0.5" stroke-linejoin="round"/>
+    <path d="M 32.78,61.25 Q 33.79,60.66 34.8,61.25 L 40.26,64.39 Q 41.27,64.98 40.26,65.57 L 34.8,68.71 Q 33.79,69.3 32.78,68.71 L 27.32,65.57 Q 26.31,64.98 27.32,64.39 Z" fill="url(#cl-core-rad)" stroke="none" stroke-width="0" stroke-linejoin="round" fill-opacity="0.42"/>
+    <path d="M 65.2,61.25 Q 66.21,60.66 67.22,61.25 L 72.68,64.39 Q 73.69,64.98 72.68,65.57 L 67.22,68.71 Q 66.21,69.3 65.2,68.71 L 59.74,65.57 Q 58.73,64.98 59.74,64.39 Z" fill="url(#cl-core-rad)" stroke="none" stroke-width="0" stroke-linejoin="round" fill-opacity="0.42"/>
+    <path d="M 41.51,66.29 Q 42.52,65.7 43.53,66.29 L 48.99,69.43 Q 50.0,70.02 48.99,70.61 L 43.53,73.75 Q 42.52,74.34 41.51,73.75 L 36.05,70.61 Q 35.04,70.02 36.05,69.43 Z" fill="url(#cl-core-rad)" stroke="none" stroke-width="0" stroke-linejoin="round" fill-opacity="0.42"/>
+    <path d="M 56.47,66.29 Q 57.48,65.7 58.49,66.29 L 63.95,69.43 Q 64.96,70.02 63.95,70.61 L 58.49,73.75 Q 57.48,74.34 56.47,73.75 L 51.01,70.61 Q 50.0,70.02 51.01,69.43 Z" fill="url(#cl-core-rad)" stroke="none" stroke-width="0" stroke-linejoin="round" fill-opacity="0.42"/>
+    <path d="M 48.99,65.03 Q 50.0,64.44 51.01,65.03 L 56.47,68.17 Q 57.48,68.76 56.47,69.35 L 51.01,72.49 Q 50.0,73.08 48.99,72.49 L 43.53,69.35 Q 42.52,68.76 43.53,68.17 Z" fill="url(#cl-core-rad)" stroke="none" stroke-width="0" stroke-linejoin="round" fill-opacity="0.48"/>
+    <polyline points="33.79,46.44 18.82,55.08 26.31,59.4" fill="none" stroke="url(#cl-rim-cool)" stroke-width="0.67" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="66.21,46.44 81.18,55.08 73.69,59.4" fill="none" stroke="url(#cl-rim-cool)" stroke-width="0.67" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="42.52,68.76 50.0,73.08 57.48,68.76" fill="none" stroke="url(#cl-rim-cool)" stroke-width="0.67" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="50.0,73.08 50.0,85.5" fill="none" stroke="url(#cl-spine-glint)" stroke-width="0.57" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g class="cl-core-lo">
+    <ellipse cx="50.0" cy="59.13" rx="19.35" ry="12.24" fill="url(#cl-core-rad)" filter="url(#cl-blur-core)"/>
+    <ellipse cx="50.0" cy="58.59" rx="9.45" ry="5.22" fill="#FFFFEB" fill-opacity="0.94" filter="url(#cl-blur-core)"/>
+  </g>
+  <g class="cl-rotor" filter="url(#cl-ao-drop)">
+    <path d="M 50.0,30.33 Q 50.0,29.16 51.01,29.75 L 56.47,32.89 Q 57.48,33.48 57.48,34.65 L 57.48,40.23 Q 57.48,41.4 56.47,40.81 L 51.01,37.67 Q 50.0,37.08 50.0,35.91 Z" fill="url(#cl-cu-left)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+    <path d="M 50.0,30.33 Q 50.0,29.16 48.99,29.75 L 43.53,32.89 Q 42.52,33.48 42.52,34.65 L 42.52,40.23 Q 42.52,41.4 43.53,40.81 L 48.99,37.67 Q 50.0,37.08 50.0,35.91 Z" fill="url(#cl-cu-right)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+    <path d="M 35.04,30.33 Q 35.04,29.16 36.05,29.75 L 41.51,32.89 Q 42.52,33.48 42.52,34.65 L 42.52,40.23 Q 42.52,41.4 41.51,40.81 L 36.05,37.67 Q 35.04,37.08 35.04,35.91 Z" fill="url(#cl-cu-left)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+    <path d="M 64.96,30.33 Q 64.96,29.16 63.95,29.75 L 58.49,32.89 Q 57.48,33.48 57.48,34.65 L 57.48,40.23 Q 57.48,41.4 58.49,40.81 L 63.95,37.67 Q 64.96,37.08 64.96,35.91 Z" fill="url(#cl-cu-right)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+    <path d="M 48.99,21.11 Q 50.0,20.52 51.01,21.11 L 63.95,28.57 Q 64.96,29.16 63.95,29.75 L 58.49,32.89 Q 57.48,33.48 56.47,32.89 L 51.01,29.75 Q 50.0,29.16 48.99,29.75 L 43.53,32.89 Q 42.52,33.48 41.51,32.89 L 36.05,29.75 Q 35.04,29.16 36.05,28.57 Z" fill="url(#cl-top-apex)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+    <path d="M 48.99,21.11 Q 50.0,20.52 51.01,21.11 L 63.95,28.57 Q 64.96,29.16 63.95,29.75 L 58.49,32.89 Q 57.48,33.48 56.47,32.89 L 51.01,29.75 Q 50.0,29.16 48.99,29.75 L 43.53,32.89 Q 42.52,33.48 41.51,32.89 L 36.05,29.75 Q 35.04,29.16 36.05,28.57 Z" fill="url(#cl-top-glint)" stroke="none" stroke-width="0" stroke-linejoin="round" fill-opacity="0.28"/>
+    <polyline points="35.04,29.16 42.52,33.48 50.0,29.16 57.48,33.48 64.96,29.16" fill="none" stroke="url(#cl-rim-warm)" stroke-width="0.6030000000000001" stroke-linecap="round" stroke-linejoin="round"/>
+    <g class="cl-core-hi">
+      <ellipse cx="50.0" cy="44.64" rx="14.22" ry="9.18" fill="url(#cl-core-rad)" filter="url(#cl-blur-core)"/>
+      <ellipse cx="50.0" cy="44.64" rx="7.38" ry="4.32" fill="#FFFFF2" fill-opacity="0.98" filter="url(#cl-blur-core)"/>
+    </g>
+    <path d="M 26.31,53.77 Q 26.31,52.74 27.2,53.25 L 41.63,61.59 Q 42.52,62.1 42.52,63.13 L 42.52,68.81 Q 42.52,69.84 41.63,69.33 L 27.2,60.99 Q 26.31,60.48 26.31,59.45 Z" fill="url(#cl-tenon-l)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+    <path d="M 50.0,58.81 Q 50.0,57.78 49.11,58.29 L 43.41,61.59 Q 42.52,62.1 42.52,63.13 L 42.52,68.81 Q 42.52,69.84 43.41,69.33 L 49.11,66.03 Q 50.0,65.52 50.0,64.49 Z" fill="url(#cl-tenon-r)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+    <path d="M 32.9,48.93 Q 33.79,48.42 34.68,48.93 L 49.11,57.27 Q 50.0,57.78 49.11,58.29 L 43.41,61.59 Q 42.52,62.1 41.63,61.59 L 27.2,53.25 Q 26.31,52.74 27.2,52.23 Z" fill="url(#cl-top-left)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+    <path d="M 26.31,53.77 Q 26.31,52.74 27.2,53.25 L 41.63,61.59 Q 42.52,62.1 42.52,63.13 L 42.52,68.81 Q 42.52,69.84 41.63,69.33 L 27.2,60.99 Q 26.31,60.48 26.31,59.45 Z" fill="url(#cl-bounce-up)" stroke="none" stroke-width="0" stroke-linejoin="round" fill-opacity="0.56"/>
+    <polyline points="26.31,52.74 42.52,62.1" fill="none" stroke="url(#cl-rim-warm)" stroke-width="0.57" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 50.0,58.81 Q 50.0,57.78 50.89,58.29 L 56.59,61.59 Q 57.48,62.1 57.48,63.13 L 57.48,68.81 Q 57.48,69.84 56.59,69.33 L 50.89,66.03 Q 50.0,65.52 50.0,64.49 Z" fill="url(#cl-tenon-l)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+    <path d="M 73.69,53.77 Q 73.69,52.74 72.8,53.25 L 58.37,61.59 Q 57.48,62.1 57.48,63.13 L 57.48,68.81 Q 57.48,69.84 58.37,69.33 L 72.8,60.99 Q 73.69,60.48 73.69,59.45 Z" fill="url(#cl-tenon-r)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+    <path d="M 65.32,48.93 Q 66.21,48.42 67.1,48.93 L 72.8,52.23 Q 73.69,52.74 72.8,53.25 L 58.37,61.59 Q 57.48,62.1 56.59,61.59 L 50.89,58.29 Q 50.0,57.78 50.89,57.27 Z" fill="url(#cl-top-right)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+    <path d="M 73.69,53.77 Q 73.69,52.74 72.8,53.25 L 58.37,61.59 Q 57.48,62.1 57.48,63.13 L 57.48,68.81 Q 57.48,69.84 58.37,69.33 L 72.8,60.99 Q 73.69,60.48 73.69,59.45 Z" fill="url(#cl-bounce-up)" stroke="none" stroke-width="0" stroke-linejoin="round" fill-opacity="0.46"/>
+    <polyline points="73.69,52.74 57.48,62.1" fill="none" stroke="url(#cl-rim-warm)" stroke-width="0.57" stroke-linecap="round" stroke-linejoin="round"/>
+    <g class="cl-wing-l">
+      <path d="M 41.27,36.27 Q 41.27,35.1 40.26,35.69 L 34.8,38.83 Q 33.79,39.42 33.79,40.59 L 33.79,45.81 Q 33.79,46.98 34.8,46.39 L 40.26,43.25 Q 41.27,42.66 41.27,41.49 Z" fill="url(#cl-cu-right)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+      <path d="M 41.27,44.91 Q 41.27,43.74 40.26,44.33 L 34.8,47.47 Q 33.79,48.06 33.79,49.23 L 33.79,54.45 Q 33.79,55.62 34.8,55.03 L 40.26,51.89 Q 41.27,51.3 41.27,50.13 Z" fill="url(#cl-cu-right)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+      <path d="M 33.79,48.15 Q 33.79,46.98 32.78,47.57 L 27.32,50.71 Q 26.31,51.3 26.31,52.47 L 26.31,53.73 Q 26.31,54.9 27.32,54.31 L 32.78,51.17 Q 33.79,50.58 33.79,49.41 Z" fill="url(#cl-cu-right)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+      <path d="M 18.82,40.59 Q 18.82,39.42 19.83,40.0 L 32.78,47.48 Q 33.79,48.06 33.79,49.23 L 33.79,54.45 Q 33.79,55.62 32.78,55.03 L 27.32,51.89 Q 26.31,51.3 26.31,52.47 L 26.31,53.73 Q 26.31,54.9 25.3,54.32 L 19.83,51.16 Q 18.82,50.58 18.82,49.41 Z" fill="url(#cl-cu-left)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+      <path d="M 32.78,31.36 Q 33.79,30.78 34.8,31.37 L 40.26,34.51 Q 41.27,35.1 40.26,35.69 L 34.8,38.83 Q 33.79,39.42 34.8,40.01 L 40.26,43.15 Q 41.27,43.74 40.26,44.33 L 34.8,47.47 Q 33.79,48.06 32.78,47.48 L 19.83,40.0 Q 18.82,39.42 19.83,38.84 Z" fill="url(#cl-top-left)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+      <path d="M 18.82,40.59 Q 18.82,39.42 19.83,40.0 L 32.78,47.48 Q 33.79,48.06 33.79,49.23 L 33.79,54.45 Q 33.79,55.62 32.78,55.03 L 27.32,51.89 Q 26.31,51.3 26.31,52.47 L 26.31,53.73 Q 26.31,54.9 25.3,54.32 L 19.83,51.16 Q 18.82,50.58 18.82,49.41 Z" fill="url(#cl-bounce-up)" stroke="none" stroke-width="0" stroke-linejoin="round" fill-opacity="0.34"/>
+      <path d="M 32.78,31.36 Q 33.79,30.78 34.8,31.37 L 40.26,34.51 Q 41.27,35.1 40.26,35.69 L 34.8,38.83 Q 33.79,39.42 34.8,40.01 L 40.26,43.15 Q 41.27,43.74 40.26,44.33 L 34.8,47.47 Q 33.79,48.06 32.78,47.48 L 19.83,40.0 Q 18.82,39.42 19.83,38.84 Z" fill="url(#cl-top-glint)" stroke="none" stroke-width="0" stroke-linejoin="round" fill-opacity="0.32"/>
+      <polyline points="33.79,30.78 18.82,39.42 33.79,48.06" fill="none" stroke="url(#cl-rim-warm)" stroke-width="0.67" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g class="cl-wing-r">
+      <path d="M 58.73,36.27 Q 58.73,35.1 59.74,35.69 L 65.2,38.83 Q 66.21,39.42 66.21,40.59 L 66.21,45.81 Q 66.21,46.98 65.2,46.39 L 59.74,43.25 Q 58.73,42.66 58.73,41.49 Z" fill="url(#cl-cu-left)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+      <path d="M 58.73,44.91 Q 58.73,43.74 59.74,44.33 L 65.2,47.47 Q 66.21,48.06 66.21,49.23 L 66.21,54.45 Q 66.21,55.62 65.2,55.03 L 59.74,51.89 Q 58.73,51.3 58.73,50.13 Z" fill="url(#cl-cu-left)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+      <path d="M 66.21,48.15 Q 66.21,46.98 67.22,47.57 L 72.68,50.71 Q 73.69,51.3 73.69,52.47 L 73.69,53.73 Q 73.69,54.9 72.68,54.31 L 67.22,51.17 Q 66.21,50.58 66.21,49.41 Z" fill="url(#cl-cu-left)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+      <path d="M 81.18,40.59 Q 81.18,39.42 80.17,40.0 L 67.22,47.48 Q 66.21,48.06 66.21,49.23 L 66.21,54.45 Q 66.21,55.62 67.22,55.03 L 72.68,51.89 Q 73.69,51.3 73.69,52.47 L 73.69,53.73 Q 73.69,54.9 74.7,54.32 L 80.17,51.16 Q 81.18,50.58 81.18,49.41 Z" fill="url(#cl-cu-right)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+      <path d="M 65.2,31.37 Q 66.21,30.78 67.22,31.36 L 80.17,38.84 Q 81.18,39.42 80.17,40.0 L 67.22,47.48 Q 66.21,48.06 65.2,47.47 L 59.74,44.33 Q 58.73,43.74 59.74,43.15 L 65.2,40.01 Q 66.21,39.42 65.2,38.83 L 59.74,35.69 Q 58.73,35.1 59.74,34.51 Z" fill="url(#cl-top-right)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+      <path d="M 81.18,40.59 Q 81.18,39.42 80.17,40.0 L 67.22,47.48 Q 66.21,48.06 66.21,49.23 L 66.21,54.45 Q 66.21,55.62 67.22,55.03 L 72.68,51.89 Q 73.69,51.3 73.69,52.47 L 73.69,53.73 Q 73.69,54.9 74.7,54.32 L 80.17,51.16 Q 81.18,50.58 81.18,49.41 Z" fill="url(#cl-bounce-up)" stroke="none" stroke-width="0" stroke-linejoin="round" fill-opacity="0.28"/>
+      <path d="M 65.2,31.37 Q 66.21,30.78 67.22,31.36 L 80.17,38.84 Q 81.18,39.42 80.17,40.0 L 67.22,47.48 Q 66.21,48.06 65.2,47.47 L 59.74,44.33 Q 58.73,43.74 59.74,43.15 L 65.2,40.01 Q 66.21,39.42 65.2,38.83 L 59.74,35.69 Q 58.73,35.1 59.74,34.51 Z" fill="url(#cl-top-glint)" stroke="none" stroke-width="0" stroke-linejoin="round" fill-opacity="0.30"/>
+      <polyline points="66.21,30.78 81.18,39.42 66.21,48.06" fill="none" stroke="url(#cl-rim-warm)" stroke-width="0.67" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g class="cl-stud">
+      <path d="M 41.58,38.31 Q 41.58,37.26 42.49,37.79 L 49.09,41.59 Q 50.0,42.12 50.0,43.17 L 50.0,47.37 Q 50.0,48.42 49.09,47.89 L 42.49,44.09 Q 41.58,43.56 41.58,42.51 Z" fill="url(#cl-stud-l)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+      <path d="M 58.42,38.31 Q 58.42,37.26 57.51,37.79 L 50.91,41.59 Q 50.0,42.12 50.0,43.17 L 50.0,47.37 Q 50.0,48.42 50.91,47.89 L 57.51,44.09 Q 58.42,43.56 58.42,42.51 Z" fill="url(#cl-stud-r)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+      <path d="M 49.09,32.93 Q 50.0,32.4 50.91,32.93 L 57.51,36.73 Q 58.42,37.26 57.51,37.79 L 50.91,41.59 Q 50.0,42.12 49.09,41.59 L 42.49,37.79 Q 41.58,37.26 42.49,36.73 Z" fill="url(#cl-stud-top)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+      <path d="M 41.58,38.31 Q 41.58,37.26 42.49,37.79 L 49.09,41.59 Q 50.0,42.12 50.0,43.17 L 50.0,47.37 Q 50.0,48.42 49.09,47.89 L 42.49,44.09 Q 41.58,43.56 41.58,42.51 Z" fill="url(#cl-bounce-up)" stroke="none" stroke-width="0" stroke-linejoin="round" fill-opacity="0.52"/>
+      <path d="M 49.09,32.93 Q 50.0,32.4 50.91,32.93 L 57.51,36.73 Q 58.42,37.26 57.51,37.79 L 50.91,41.59 Q 50.0,42.12 49.09,41.59 L 42.49,37.79 Q 41.58,37.26 42.49,36.73 Z" fill="url(#cl-top-glint)" stroke="none" stroke-width="0" stroke-linejoin="round" fill-opacity="0.40"/>
+      <polyline points="41.58,37.26 50.0,42.12 58.42,37.26" fill="none" stroke="url(#cl-rim-warm)" stroke-width="0.7035000000000001" stroke-linecap="round" stroke-linejoin="round"/>
+      <polyline points="50.0,42.12 50.0,48.42" fill="none" stroke="url(#cl-spine-glint)" stroke-width="0.536" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <path d="M 35.04,50.67 Q 35.04,49.5 36.05,50.09 L 48.99,57.55 Q 50.0,58.14 50.0,59.31 L 50.0,67.41 Q 50.0,68.58 48.99,67.99 L 43.53,64.85 Q 42.52,64.26 42.52,63.09 L 42.52,61.83 Q 42.52,60.66 41.51,60.07 L 36.05,56.93 Q 35.04,56.34 35.04,55.17 Z" fill="url(#cl-cu-left)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+    <path d="M 64.96,50.67 Q 64.96,49.5 63.95,50.09 L 51.01,57.55 Q 50.0,58.14 50.0,59.31 L 50.0,67.41 Q 50.0,68.58 51.01,67.99 L 56.47,64.85 Q 57.48,64.26 57.48,63.09 L 57.48,61.83 Q 57.48,60.66 58.49,60.07 L 63.95,56.93 Q 64.96,56.34 64.96,55.17 Z" fill="url(#cl-cu-right)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+    <path d="M 41.51,45.77 Q 42.52,45.18 43.53,45.77 L 48.99,48.91 Q 50.0,49.5 51.01,48.91 L 56.47,45.77 Q 57.48,45.18 58.49,45.77 L 63.95,48.91 Q 64.96,49.5 63.95,50.09 L 51.01,57.55 Q 50.0,58.14 48.99,57.55 L 36.05,50.09 Q 35.04,49.5 36.05,48.91 Z" fill="url(#cl-top-front)" stroke="#540822" stroke-width="0.45" stroke-linejoin="round"/>
+    <path d="M 35.04,50.67 Q 35.04,49.5 36.05,50.09 L 48.99,57.55 Q 50.0,58.14 50.0,59.31 L 50.0,67.41 Q 50.0,68.58 48.99,67.99 L 43.53,64.85 Q 42.52,64.26 42.52,63.09 L 42.52,61.83 Q 42.52,60.66 41.51,60.07 L 36.05,56.93 Q 35.04,56.34 35.04,55.17 Z" fill="url(#cl-bounce-up)" stroke="none" stroke-width="0" stroke-linejoin="round" fill-opacity="0.58"/>
+    <path d="M 64.96,50.67 Q 64.96,49.5 63.95,50.09 L 51.01,57.55 Q 50.0,58.14 50.0,59.31 L 50.0,67.41 Q 50.0,68.58 51.01,67.99 L 56.47,64.85 Q 57.48,64.26 57.48,63.09 L 57.48,61.83 Q 57.48,60.66 58.49,60.07 L 63.95,56.93 Q 64.96,56.34 64.96,55.17 Z" fill="url(#cl-bounce-up)" stroke="none" stroke-width="0" stroke-linejoin="round" fill-opacity="0.42"/>
+    <path d="M 41.51,45.77 Q 42.52,45.18 43.53,45.77 L 48.99,48.91 Q 50.0,49.5 51.01,48.91 L 56.47,45.77 Q 57.48,45.18 58.49,45.77 L 63.95,48.91 Q 64.96,49.5 63.95,50.09 L 51.01,57.55 Q 50.0,58.14 48.99,57.55 L 36.05,50.09 Q 35.04,49.5 36.05,48.91 Z" fill="url(#cl-top-glint)" stroke="none" stroke-width="0" stroke-linejoin="round" fill-opacity="0.38"/>
+    <polyline points="35.04,49.5 50.0,58.14 64.96,49.5" fill="none" stroke="url(#cl-rim-warm)" stroke-width="0.7705" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="50.0,58.14 50.0,68.58" fill="none" stroke="url(#cl-spine-glint)" stroke-width="0.6164000000000001" stroke-linecap="round" stroke-linejoin="round"/>
+    <g clip-path="url(#cl-crown-clip)">
+      <rect class="cl-sheen" x="40.1" y="9.0" width="16.7" height="73.8" transform="rotate(24 50.0 49.5)" fill="url(#cl-sheen-grad)"/>
+    </g>
+  </g>
+  <text x="102" y="57" font-family="'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', 'Inter', system-ui, sans-serif" font-size="31" font-weight="800" fill="#0D1426">
+    鑄磚 <tspan fill="url(#cl-accent)">·</tspan> <tspan font-family="'Inter', 'SF Pro Display', system-ui, sans-serif" letter-spacing="-0.025em">Rust UI Bricks</tspan>
+  </text>
+</svg>

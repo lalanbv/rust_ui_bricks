@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鑄磚 · Rust UI Bricks V6 仿生機械運動學向量 Logo 展廳</title>
+<style>
+  :root {
+    --bg: #0b0f1a;
+    --card: #121829;
+    --border: rgba(148, 163, 184, 0.16);
+    --text: #f8fafc;
+    --sub: #94a3b8;
+    --pill: rgba(255, 107, 53, 0.14);
+    --pill-text: #ffb55a;
+  }
+  [data-theme="light"] {
+    --bg: #f6f8fc;
+    --card: #ffffff;
+    --border: rgba(15, 23, 42, 0.10);
+    --text: #0d1426;
+    --sub: #475569;
+    --pill: rgba(255, 71, 46, 0.10);
+    --pill-text: #d93529;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    font-family: "Inter", "PingFang TC", "Noto Sans TC", system-ui, -apple-system, sans-serif;
+    background: var(--bg); color: var(--text);
+    transition: background-color 220ms ease, color 220ms ease;
+    padding: 36px 24px 64px;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 24px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 12px; border-radius: 999px;
+    background: var(--pill); color: var(--pill-text);
+    font-size: 12px; font-weight: 700; letter-spacing: 0.06em;
+  }
+  h1 { margin: 8px 0 4px; font-size: 28px; letter-spacing: -0.02em; }
+  p { margin: 0; color: var(--sub); font-size: 14px; line-height: 1.6; }
+  button {
+    cursor: pointer; border: 1px solid var(--border); background: var(--card); color: var(--text);
+    padding: 9px 16px; border-radius: 10px; font-size: 13px; font-weight: 600;
+    transition: transform 140ms ease, border-color 140ms ease;
+  }
+  button:hover { border-color: #ff7838; transform: translateY(-1px); }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 20px;
+    padding: 28px; display: flex; flex-direction: column; gap: 18px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+  }
+  .card-dark  { background: #0c101d; color: #f8fafc; border-color: rgba(148, 163, 184, 0.16); }
+  .card-light { background: #f8faff; color: #0d1426; border-color: rgba(15, 23, 42, 0.10); }
+  .stage { min-height: 160px; display: flex; align-items: center; justify-content: center; padding: 16px; border-radius: 14px; }
+  .stage object { max-width: 100%; height: auto; display: block; }
+  .scales { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 28px; padding: 14px 0; }
+  .scale-item { display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 12px; color: var(--sub); }
+  .label { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.72; }
+  .hover-demo { cursor: pointer; transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1), filter 300ms ease; }
+  .hover-demo:hover { transform: translateY(-4px) scale(1.04); filter: drop-shadow(0 16px 32px rgba(255, 92, 53, 0.44)); }
+  .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+  .rule {
+    padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border);
+    background: rgba(148, 163, 184, 0.05); font-size: 13px; line-height: 1.55;
+  }
+  .rule strong { display: block; margin-bottom: 4px; color: var(--text); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <span class="badge">V6 BIO-MECHANICAL · 4×4 L-CHEVRON CLUTCH · 3-DOF KINEMATICS</span>
+      <h1>鑄磚 · Rust UI Bricks 仿生機械運動學向量標誌展廳（V6）</h1>
+      <p>融合工學、機械學、生物學與運動學：4 塊 90° 對稱 L 型拱翼磚＋左右兩塊一體化通長矩形橋榫＋3 組獨立分體藍鈦夾爪底座＋雙腔生物發光核心，實現 5 面等行程 ΔZ=0.50 跨縫鎖止咬合。</p>
+    </div>
+    <button type="button" id="toggle-theme">切換明暗背景</button>
+  </header>
+
+  <div class="grid-2">
+    <section class="card card-light">
+      <span class="label">Light Mode · logo-light.svg</span>
+      <div class="stage"><object data="logo-light.svg" type="image/svg+xml" width="380" height="95"></object></div>
+      <div class="stage" style="min-height:96px"><object data="logo-cast-light.svg" type="image/svg+xml" width="410" height="80"></object></div>
+    </section>
+
+    <section class="card card-dark">
+      <span class="label">Dark Mode · logo-dark.svg</span>
+      <div class="stage"><object data="logo-dark.svg" type="image/svg+xml" width="380" height="95"></object></div>
+      <div class="stage" style="min-height:96px"><object data="logo-cast-dark.svg" type="image/svg+xml" width="410" height="80"></object></div>
+    </section>
+  </div>
+
+  <div class="grid-2">
+    <section class="card card-dark">
+      <span class="label">Flagship App Icon · mark-app.svg（懸停互動光暈）</span>
+      <div class="stage" style="min-height:220px"><object class="hover-demo" data="mark-app.svg" type="image/svg+xml" width="188" height="188"></object></div>
+    </section>
+
+    <section class="card">
+      <span class="label">全尺寸無損縮放檢視（16px → 128px）</span>
+      <div class="scales">
+        <div class="scale-item"><object data="mark-dark.svg" type="image/svg+xml" width="128" height="128"></object><span>128px</span></div>
+        <div class="scale-item"><object data="mark-dark.svg" type="image/svg+xml" width="64" height="64"></object><span>64px</span></div>
+        <div class="scale-item"><object data="mark-dark.svg" type="image/svg+xml" width="32" height="32"></object><span>32px</span></div>
+        <div class="scale-item"><object data="mark-dark.svg" type="image/svg+xml" width="16" height="16"></object><span>16px</span></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card">
+    <span class="label">四學科融合設計邏輯（工學 × 機械學 × 生物學 × 運動學）</span>
+    <div class="rules">
+      <div class="rule"><strong>工學（Engineering & Ergonomics）</strong>嚴格 4×4 等軸模數、統一 0.16 精密間隙與 CNC 溫潤導角，100% 鏡像對稱，從 16px 到 1024px 結構皆清晰平衡。</div>
+      <div class="rule"><strong>機械學（Mechanics — 1:1 互補離合榫卯）</strong>上層 4 塊 L 型拱翼磚＋2 顆內藏拱下齒榫銷，與下層 3 組獨立分體藍鈦夾爪基座精準一對一咬合，軸向載荷三向分流、零穿模。</div>
+      <div class="rule"><strong>生物學（Biomimetics — 甲殼分節＋雙腔發光）</strong>仿甲蟲鞘翅分節外骨骼護住上下雙腔生物發光核心（上心承托軸芯、下心照亮藍鈦榫槽），兼顧防禦張力與生命感。</div>
+      <div class="rule"><strong>運動學（Kinematics — 3-DOF 耦合行程）</strong>上冠沿 Z 軸彈簧阻尼咬合，雙翼同步沿 30° 等軸導軌微張開合、中軸鎖芯同頻升降，咬合鎖止時雙腔能量同步飆升。</div>
+    </div>
+  </section>
+</div>
+<script>
+  document.getElementById("toggle-theme").addEventListener("click", () => {
+    const root = document.documentElement;
+    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+  });
+</script>
+</body>
+</html>
