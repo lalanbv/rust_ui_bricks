@@ -1,6 +1,6 @@
 # Rust UI Bricks（鏽磚）桌面工作區
 
-執行 `hosts/run.zsh` 開啟單一應用。工作台、設定、紀錄、圖鑑、工坊與範本都在同一視窗切換。分框架的設定和紀錄視窗僅供開發診斷。新專案從 [rust-ui-bricks（鏽磚元件庫）](原生元件入門.md) 開始。
+執行 `hosts/run.zsh` 開啟元件圖鑑。主導覽包含元件圖鑑、元件展廳、範例工作台和設定中心。分框架的設定和紀錄視窗僅供開發診斷。新專案從 [rust-ui-bricks（鏽磚元件庫）](原生元件入門.md) 開始。
 
 執行 `hosts/run.zsh pairs` 逐一開啟五種驗收宿主，核對 89 種元件的明暗事件與畫布。參見[驗收記錄](驗收記錄.md)及[原始配對結果](evidence/bricks-pairs.tsv)。
 
@@ -12,9 +12,9 @@
 
 [元件庫指南](rust-ui-bricks/README.md)包含一個直接相依的完整接入步驟。先執行 `hosts/run.zsh quick-start` 看最小表單，接著可用 `hosts/run.zsh bento-start` 試用[三欄旅程範本](rust-ui-bricks/examples/bento_start.rs)，再用 `hosts/run.zsh dashboard` 查看[獨立預約範例](consumers/dashboard/src/main.rs)。要比對視覺原型，執行 `hosts/run.zsh bento`，開啟[鏽磚展廳](evidence/egui/bricks-home-1180.png)。`hosts/run.zsh settings` 開啟[設定中心](evidence/egui/bricks-settings-1180.png)。以上入口均使用 Rust 原生視窗，設定頁也可由展廳頂部開啟。
 
-執行 `hosts/run.zsh catalog --new bricks.range_slider target/my-fare` 建立[房價與星等卡片](rust-ui-bricks/examples/catalog_ui/samples/fare.rs)，再用 `cargo run --manifest-path target/my-fare/Cargo.toml` 啟動。區間滑桿與半星評分和旅程偏好頁共用元件。已有介面框架可直接參閱[按需引用](按需引用.md#雙端滑桿與星級評分)。
+執行 `hosts/run.zsh catalog --new bricks.combo.fare target/my-fare` 建立[房價與星等卡片](rust-ui-bricks/examples/catalog_ui/samples/fare.rs)，再用 `cargo run --manifest-path target/my-fare/Cargo.toml` 啟動。區間滑桿與半星評分和旅程偏好頁共用元件。已有介面框架可直接參閱[按需引用](按需引用.md#雙端滑桿與星級評分)。
 
-執行 `hosts/run.zsh catalog --new bricks.segmented_control target/my-flight` 建立[航程卡片](rust-ui-bricks/examples/catalog_ui/samples/flight.rs)，再用 `cargo run --manifest-path target/my-flight/Cargo.toml` 啟動。分段選擇、開關、整數步進器和即時票價共用一個直接相依。
+執行 `hosts/run.zsh catalog --new bricks.combo.flight target/my-flight` 建立[航程卡片](rust-ui-bricks/examples/catalog_ui/samples/flight.rs)，再用 `cargo run --manifest-path target/my-flight/Cargo.toml` 啟動。分段選擇、開關、整數步進器和即時票價共用一個直接相依。
 
 用 `hosts/run.zsh preferences` 試用[旅程偏好](evidence/egui/preferences-1120.png)。[範本](rust-ui-bricks/examples/preferences.rs)使用與設定中心和展廳相同的原生套件，包含搜尋式單選、時間、雙端滑桿、星級評分、標籤和多行文字。
 
@@ -37,11 +37,11 @@ hosts/run.zsh catalog --new preferences target/my-app
 cargo run --manifest-path target/my-app/Cargo.toml
 ```
 
-從展廳的「元件圖鑑」或 `hosts/run.zsh catalog` 開啟[原生圖鑑](evidence/egui/bricks-catalog-1180.png)。可以按元件名稱、分類或方法搜尋，試用後按「複製程式碼」就能取得完整的 `src/main.rs`。89 個項目全部連到 [63 份程式](rust-ui-bricks/examples/catalog_ui/samples/)。可在「應用」與「遊戲」間篩選，用 `hosts/run.zsh catalog --open bricks.tree` 直接試用三態樹狀清單。全部範例只需 `rust-ui-bricks` 一個直接相依。需要一次取出全部範例時，執行 `hosts/run.zsh catalog --export target/catalog-src`，請使用尚未建立的輸出目錄。
+從展廳的「元件圖鑑」或 `hosts/run.zsh catalog` 開啟[原生圖鑑](evidence/egui/bricks-catalog-1180.png)。可以按元件名稱、分類或方法搜尋，試用後按「複製程式碼」就能取得完整的 `src/main.rs`。95 個單件與 23 組搭配各有一份可執行程式，共 [118 份程式](rust-ui-bricks/examples/catalog_ui/samples/)。可同時按元件層級與功能分類篩選，用 `hosts/run.zsh catalog --open bricks.tree` 直接試用三態樹狀清單。全部範例只需 `rust-ui-bricks` 一個直接相依。需要一次取出全部範例時，執行 `hosts/run.zsh catalog --export target/catalog-src`，請使用尚未建立的輸出目錄。
 
 `hosts/run.zsh dashboard --check` 依次重播排版、座位與預約。`hosts/run.zsh bento --capture target/gallery.png` 可在有圖形桌面的機器擷取完整長頁。目標必須是未使用的 PNG（點陣圖）檔名。一般模式沒有自動擷取。
 
-執行 `hosts/run.zsh records`，或從展廳點「紀錄瀏覽器」，可以試用[列表](evidence/egui/bricks-records-1180.png)和[深色卡片](evidence/egui/cards-760.png)。[工作區](rust-ui-bricks/examples/workspace.rs)用 `.with_records()?` 掛載同一頁。主頁、設定和紀錄共用儲存後的外觀，返回時保留搜尋和勾選。要顯示自己的資料，可直接用 [ListRow（資料列）](rust-ui-bricks/README.md#使用自己的資料列)，無須開啟示範頁。
+圖鑑可直接取用資料表、清單和分頁。`hosts/run.zsh records` 會定位[資料表](evidence/egui/bricks-records-1180.png)。使用 `hosts/run.zsh egui records` 仍可單獨試用列表和[深色卡片](evidence/egui/cards-760.png)。[工作區](rust-ui-bricks/examples/workspace.rs)可按需用 `.with_records()?` 掛載同一頁。主頁、設定和紀錄共用儲存後的外觀，返回時保留搜尋和勾選。要顯示自己的資料，可直接用 [ListRow（資料列）](rust-ui-bricks/README.md#使用自己的資料列)，無須開啟示範頁。
 
 執行 `hosts/run.zsh workspace` 開啟[含設定頁的工作區](rust-ui-bricks/examples/workspace.rs)，試改外觀後儲存並返回。重開視窗會套用已存設定。用 `hosts/run.zsh surfaces` 比較[十二種材質](evidence/egui/surfaces-1120.png)。兩個範本都能直接作為獨立專案的入口。
 

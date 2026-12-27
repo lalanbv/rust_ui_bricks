@@ -4,9 +4,9 @@
 
 ## 房價、星級評分、分段選擇與整數步進器
 
-用 `cargo run --locked --example catalog -- --new bricks.range_slider target/my-fare` 建立[房價和星等範本](examples/catalog_ui/samples/fare.rs)，接著執行 `cargo run --manifest-path target/my-fare/Cargo.toml`。從 `prelude` 匯入 `RangeState` 與 `RatingState`，每個欄位各配置一個掛載識別。在畫面中呼叫 `View::range_field` 或 `View::rating_field`，用 `range()` 和 `value_tenths()` 讀取結果。外部資料改版時以 `reset` 回填，舊版拖曳不會覆蓋新值。既有 `range_slider` 和 `rate` 介面仍可使用。
+用 `cargo run --locked --example catalog -- --new bricks.combo.fare target/my-fare` 建立[房價和星等範本](examples/catalog_ui/samples/fare.rs)，接著執行 `cargo run --manifest-path target/my-fare/Cargo.toml`。從 `prelude` 匯入 `RangeState` 與 `RatingState`，每個欄位各配置一個掛載識別。在畫面中呼叫 `View::range_field` 或 `View::rating_field`，用 `range()` 和 `value_tenths()` 讀取結果。外部資料改版時以 `reset` 回填，舊版拖曳不會覆蓋新值。既有 `range_slider` 和 `rate` 介面仍可使用。
 
-在套件目錄執行 `cargo run --locked --example preferences` 查看[旅程偏好](examples/preferences.rs)。用 `cargo run --locked --example catalog -- --new bricks.number_stepper target/my-flight` 建立[航程卡片](examples/catalog_ui/samples/flight.rs)，再執行 `cargo run --manifest-path target/my-flight/Cargo.toml`。圖鑑的 `bricks.segmented_control` 也會產生這份範例。
+在套件目錄執行 `cargo run --locked --example preferences` 查看[旅程偏好](examples/preferences.rs)。用 `cargo run --locked --example catalog -- --new bricks.combo.flight target/my-flight` 建立[航程卡片](examples/catalog_ui/samples/flight.rs)，再執行 `cargo run --manifest-path target/my-flight/Cargo.toml`。若只需要一個控制項，可將鍵改成 `bricks.segmented_control`、`bricks.switch` 或 `bricks.number_stepper`。
 
 建立一次 `SegmentState::from_labels` 和 `NumberState::from_range`，繪製時分別交給 `View::segmented_control` 和 `View::number_stepper`。改變主題或縮窄視窗不會重設已選航程和人數。
 
@@ -56,7 +56,7 @@ fn main() -> AppResult {
 
 ### 執行時載入
 
-在元件庫目錄執行 `cargo run --locked --example runtime_svg -- examples/orbit.svg`。替換檔案後按「重新載入」。[完整範例](examples/runtime_svg.rs)只依賴 `rust-ui-bricks`，建置時可以沒有圖檔。整合展廳也可在自定義工坊拖入一份 SVG（向量圖形）或以 `--svg 圖片.svg` 開啟。
+在元件庫目錄執行 `cargo run --locked --example runtime_svg -- examples/orbit.svg`。替換檔案後按「重新載入」。[完整範例](examples/runtime_svg.rs)只依賴 `rust-ui-bricks`，建置時可以沒有圖檔。整合展廳也可在元件圖鑑的「向量圖片與標誌動畫」拖入一份 SVG（向量圖形）或以 `--svg 圖片.svg` 開啟。
 
 1. 從本地檔案使用 `svg::Document::open(path, 256)`，從記憶體使用 `svg::Document::from_bytes(bytes, 256)`。兩者都在呼叫時檢查內容及繪製圖層。請在載入或變更時呼叫一次，解析本身有配置和繪製成本。
 2. 在視窗中以 `document.upload(ui.ctx())` 建立 `svg::Image`。保留它並逐幀呼叫 `image.show(ui, size, "圖片說明")`，或用 `paint` 提供自訂時間。不同紋理管理器需要分別上傳。
@@ -95,22 +95,46 @@ fn main() -> AppResult {
 | 圖形 | 可用 `viewBox`（視野框）或固定寬高，支援路徑、基本形狀、群組、漸層、模糊與陰影。字型請預先轉輪廓 |
 | CSS（樣式動畫） | 單一類別使用無限循環的百分比關鍵幀，支援透明度、平移、等比縮放、角度旋轉和固定變換中心。各屬性獨立插值，可用線性或三次貝茲曲線 |
 | SVG（向量圖）宣告動畫 | `animate` 的透明度和 `animateTransform` 的平移、固定中心旋轉或等比縮放，採線性無限循環。可給起迄值或多個值與時間點。複合動效分到父子群組，同一檔案選一種動畫語法 |
-| 資源限制 | 每份原檔最多 256 KiB、4,096 個節點、16 個動效類別、每個屬性 64 個關鍵幀、32 個繪製層。嵌入與工坊取樣長邊為 256 像素。執行時可選 1 到 2048 像素，單一圖集邊長上限為 2048 像素，每份文件最多 8,388,608 個像素。水平裁剪掃光取樣 49 個位置，其他旋轉、縮放、位移及透明度按當前時間計算 |
-| 播放 | `show` 等比置中，傳入名稱供輔助技術使用，裝飾圖留空。`paint` 接受由宿主指定的時間，`sample` 可在無視窗狀態取樣。`svg::set_paused` 與 `svg::seek` 控制目前視窗。工坊依圖片最長軌道分段，保留所在段的絕對時間，靜態圖隱藏播放控制 |
+| 資源限制 | 每份原檔最多 256 KiB、4,096 個節點、16 個動效類別、每個屬性 64 個關鍵幀、32 個繪製層。嵌入與圖鑑預覽的取樣長邊為 256 像素。執行時可選 1 到 2048 像素，單一圖集邊長上限為 2048 像素，每份文件最多 8,388,608 個像素。水平裁剪掃光取樣 49 個位置，其他旋轉、縮放、位移及透明度按當前時間計算 |
+| 播放 | `show` 等比置中，傳入名稱供輔助技術使用，裝飾圖留空。`paint` 接受由宿主指定的時間，`sample` 可在無視窗狀態取樣。`svg::set_paused` 與 `svg::seek` 控制目前視窗。向量預覽依圖片最長軌道分段，保留所在段的絕對時間，靜態圖隱藏播放控制 |
 | 系統 | macOS 在前景跟隨系統減少動作設定。無法取得偏好時預設暫停，使用者可以手動播放。手動定位仍可檢查單幀。視窗失焦、縮小、裁剪到畫面外時不為該圖排程重繪 |
 
 `cargo test --locked --test svg -- --nocapture` 核對畫布變化、同圖紋理重用、連續換圖 1,000 次與最後卸載、長幀恢復、暫停及兩種來源各十萬幀時間取樣的配置計數。首次解碼、紋理上傳和框架繪製另有成本。
 
 
+## 在整個程式或單一元件套用配色
+
+在「設定中心」選擇品牌、明暗、材質、圓角與間距。點「程式與元件配色」中的色票可複製色碼，「複製配色程式碼」可取用當前草稿。儲存後，整合應用中「元件圖鑑」複製的完整程式會帶上這些選項，無須讀取工作區檔案。
+
+```rust
+use rust_ui_bricks::prelude::*;
+
+/// <summary>主視窗和卡片共用設定中心提供的外觀選項。</summary>
+fn main() -> AppResult {
+    let palette = Palette::brand(BrandPreset::Plum, ThemeMode::Dark)
+        .with_surface(SurfaceStyle::Glass, RadiusScale::Rounded, Density::Normal);
+    run_styled("旅程", palette, |page| {
+        page.card("fare", |ui| {
+            ui.metric("¥1,924");
+            ui.palette_strip();
+        });
+    })
+}
+```
+
+已有設定中心可直接傳入 `center.palette()`。局部預覽使用 `page.styled(palette, |ui| { ui.palette_strip(); })`。透過 `page.palette().semantic()` 可取得文字、背景、選取、焦點及狀態色。應用內嵌圖鑑時可呼叫 `catalog::program_styled("bricks.switch", palette)` 取得含完整外觀的程式。
+
 ## 從元件圖鑑取得可以執行的程式
 
-在開發包根目錄執行 `cargo run --locked --example catalog`。也可以在鏽磚展廳選「元件圖鑑」。試著搜尋「輪播」、`slider` 或「日期」，選取項目後操作右側的實際控制項。窄窗的預覽位於清單下方。切換配色會保留操作狀態，「重設範例」會還原當前資料。展廳的「自定義工坊」也使用相同的色票、開關與滑桿，提供行程外觀和預算的即時調整。
+在開發包根目錄執行 `cargo run --locked --example catalog`。也可以在鏽磚展廳選「元件圖鑑」。試著搜尋「輪播」、`slider` 或「日期」，選取項目後操作右側的實際控制項。窄窗的預覽位於清單下方。切換配色會保留操作狀態，「重設範例」會還原當前資料。在展廳可調整直飛、預算或票價動畫。範例工作台將行程編排、空間預約、旅程偏好、選擇日期和卡片材質放在同一列切換。
 
-1. 從「全部」、「應用」、「遊戲」篩選，選取項目後按「複製程式碼」。將完整內容放進上面新專案的 `src/main.rs` 並執行 `cargo run`。每份程式只有一個直接相依，關閉 `settings` 也能建置。
+1. 從「全部」、「基礎件」、「互動件」、「組合件」、「場景件」篩選，再選操作、表單、資料或遊戲等功能分類，選取項目後按「複製程式碼」。將完整內容放進上面新專案的 `src/main.rs` 並執行 `cargo run`。每份程式只有一個直接相依，關閉 `settings` 也能建置。
 2. 想加到自己的頁面，可取出 `demo()`。在視窗建立時呼叫一次，保留回傳的閉包，在頁面或卡片中逐幀呼叫。每次建立新閉包都會重設示範資料。
 3. 要一次取得全部程式，可在解壓目錄執行 `cargo run --locked --example catalog -- --export ../catalog-src`。父目錄必須存在。工具只建立新目錄，重複執行時會保留已編輯的檔案。
 
-[登記清單](examples/catalog_ui/samples/mod.rs)把 89 項元件對應到 63 份程式。例如 [flight.rs](examples/catalog_ui/samples/flight.rs) 同時展示分段控制、開關與人數步進。展廳預覽和複製使用相同來源，程式內的票價、行程、通知及附件都作本機示範。
+[登記清單](examples/catalog_ui/samples/mod.rs)涵蓋 89 個原有登錄元件、6 個新增小元件和 23 組搭配，共 118 份程式。例如 [flight.rs](examples/catalog_ui/samples/flight.rs) 同時展示分段控制、開關與人數步進。展廳預覽和複製使用相同來源，程式內的票價、行程、通知及附件都作本機示範。
+
+選擇「航班偏好與報價」後，可從「拆開使用」直接取出分段控制器、開關或數字步進器。由單件按「查看組合」可返回整個範例。搜尋「海岸設計室」可取得工作區入口。舊的 `studio`、`templates` 和 `records` 啟動參數分別定位向量預覽、範例工作台和資料表。
 
 新增自己的文件或設定面板時，可用 `toolbar` 排放按鈕、`accordion` 收合一組內容、`scroll_area` 控制捲動範圍、`divider` 畫分隔線。`empty_state` 會回傳使用者是否啟動建議動作。`source_code` 和 `copy_button` 將原文交給宿主，複製結果不受畫面裁切影響。已有事件迴圈可用 `show_styled` 套用工作區色盤，用 `Option<Theme>` 保留暫時配色，設為 `None` 還原。
 
@@ -144,7 +168,7 @@ cargo run --manifest-path ../my-app/Cargo.toml
 
 | 替換 `preferences` 的值 | 初始畫面 | 設定功能 |
 |---|---|---|
-| `bento` | 完整展廳，含設定、紀錄、圖鑑、行程工作台和十三項互動測試 | 開啟，另啟用 `catalog` |
+| `bento` | 完整應用，含圖鑑、展廳、範例工作台、設定和十四項互動測試 | 開啟，另啟用 `catalog` |
 | `catalog` | 內嵌圖鑑、獨立輪播預覽和原始碼 | 關閉，另啟用 `catalog` |
 | `quick-start`、`bento-start`、`preferences`、`dates` | 最小表單、三欄旅程、旅程偏好、單日與區間月曆 | 關閉 |
 | `board` | 可儲存版面的雙欄工作台與設定中心 | 開啟 |
@@ -199,7 +223,7 @@ cargo run --manifest-path ../my-gallery/Cargo.toml
 | 頁面區塊 | 使用方式 | 可以調整的部分 |
 |---|---|---|
 | 固定導覽 | `page.top_bar(NavBar::new(brand, &tabs, current))` | 在頁面開頭呼叫。`NavItem::new(Icon::Calendar, label)` 設定項目。寬度不足時自動收進選單，`NavAction::Section(i)` 仍回傳原始索引 |
-| 標題與主題列 | `page.intro(eyebrow, title, description)` | 首行和說明可留空。長文字會換行。只想切換主題時單獨用 `page.themes()` |
+| 頁面標題 | `page.intro(eyebrow, title, description)` | 首行和說明可留空。長文字會換行。在獨立程式需要切換預設主題時可明確呼叫 `page.themes()` |
 | 三欄區塊 | `page.bento("trip", content)` | 預設頁面寬 1180 點時，欄寬依序為 270、411、427 點，間距 16 點。每欄可放多張卡片 |
 | 自訂比例 | `page.weighted_grid("tools", &[665, 459], 320, content)` | 數列代表各欄權重，320 為最小欄寬。剩餘項目會換行，單欄可縮到容器寬度，尾列會填滿 |
 | 平均分欄 | `page.grid(3, 300., content)` | 依欄數和最小寬度折行，適合尺寸相同的卡片 |
@@ -208,7 +232,7 @@ cargo run --manifest-path ../my-gallery/Cargo.toml
 
 ## 拖動卡片組成自己的工作台
 
-用 `cargo run --locked --example catalog -- --new bricks.block_widget ../my-board` 建立可獨立執行的[雙欄工作台](examples/catalog_ui/samples/blocks.rs)。應用只引用本套件，可關閉預設功能。也可執行完整展廳並點「工作台」，查看[七張卡片](examples/bento/board.rs)如何沿用首頁資料。執行 `cargo run --locked --example egui_bento -- --capture-board board.png` 可以擷取初始版面。
+用 `cargo run --locked --example catalog -- --new bricks.block_widget ../my-board` 建立可獨立執行的[雙欄工作台](examples/catalog_ui/samples/blocks.rs)。應用只引用本套件，可關閉預設功能。也可執行完整展廳並點「範例工作台」，查看[七張卡片](examples/bento/board.rs)如何沿用首頁資料。執行 `cargo run --locked --example egui_bento -- --capture-board board.png` 可以擷取初始版面。
 
 - 在繪製回呼外呼叫 `Board::new(["規劃中", "已確認"], [(0, "旅費", 0), (1, "天氣", 1)])`。每張卡提供唯一業務鍵、標題及從零開始的初始欄號。相同標題可對應不同的鍵。
 - 在畫面內呼叫 `page.board("trip", &mut board, |key, card| { ... })`，使用 `key` 查詢資料並用 `card` 組合控制項。拖動標題或點擊把手拿起，方向鍵定位，空白鍵放下，退出鍵取消。置頂後須先解除才可搬移。窄窗自動折行，拖近視窗邊緣可捲動。
@@ -235,11 +259,17 @@ cargo run --manifest-path ../my-saved-board/Cargo.toml
 
 將[工作區範例](examples/workspace.rs)複製到 `src/main.rs`。`Workspace::new(SettingsCenter::open()?).run("鏽磚", draw)` 負責視窗、字型、頁首、設定、返回和還原。`draw` 只繪製主頁內容，不需要再畫 `top_bar`。自有事件迴圈可以在建立視窗時呼叫 `skin::fonts(ctx)`，之後每幀使用 `workspace.show(ctx, title, draw)`。同一個工作區物件與應用資料須保留到下次更新。
 
-初次啟動採用冰川展廳。設定一經儲存，主頁與展廳啟動時會套用名稱、明暗、品牌、材質、圓角及密度。從設定返回會清除暫時套用的內建主題，保留尚未儲存的草稿。多個視窗同時編輯時，後存者如遇版本衝突會保留草稿，重新開啟可載入先前寫入的內容。應用如需獨立資料目錄，可改用 `SettingsCenter::at(directory)?`。
+首次開啟圖鑑採用冰川淺色、圓角卡片及柔和圓角。設定頁即時預覽草稿，其他頁只讀最後成功儲存的外觀。多個視窗同時編輯時，後存者如遇版本衝突會保留草稿，重新開啟可載入先前寫入的內容。應用如需獨立資料目錄，可改用 `SettingsCenter::at(directory)?`。
+
+## 受控站點快選
+
+在圖鑑搜尋「站點快選」，或按 ⌘K 輸入相同名稱。輸入「北」後按兩次向下，會略過暫停服務的山城區。按確認鍵後，港區只成為草稿。按「套用站點」才會更新結果。「清空草稿」保留上一次套用的結果。
+
+[單件範例](examples/catalog_ui/samples/combo.rs)使用 `View::combobox_editor`（受控搜尋欄），與紀錄瀏覽器的站點篩選共用外觀和鍵盤操作。控制項借用目錄和目前狀態，回傳當次編輯、焦點回應與組字狀態。應用可自行審核提議。多視窗或非同步操作應為每次掛載分配不同識別，先確認組字完畢再交付。
 
 ## 整合紀錄瀏覽器
 
-[工作區範例](examples/workspace.rs)已在 `Workspace::new(center)` 後加上 `.with_records()?`。移除這一行即可只保留自己的主頁和設定中心。展廳的「紀錄瀏覽器」與快速命令都能進入紀錄頁，搜尋「航班比較」可以直接捲到展廳的航班表格。
+[工作區範例](examples/workspace.rs)預設只包含主頁及設定中心。若需要獨立紀錄應用，可在 `Workspace::new(center)` 後加上 `.with_records()?`。整合應用中請從圖鑑取用資料表、清單與分頁，或搜尋「航班比較」跳到展廳表格。
 
 - 想單獨開窗可以直接用 [`run_records()`](examples/records.rs)。內建資料為 14 筆本機印件，列表、卡片、表格共用搜尋、排序、選取與翻頁狀態。取消的印件可查看明細。只有確認匯出才會在資料目錄建立檔案。
 - 自有視窗安裝字型後，建立並保留 `RecordBrowser::from_settings(&center)?`。再次切入前以 `browser.sync_settings(&center)?` 同步同一目錄的正式設定。每幀呼叫 `browser.show(ctx)`，回傳 `true` 時下幀再畫自己的主頁。獨立載入也可以使用 `RecordBrowser::at(directory)?`。
@@ -312,7 +342,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 - 按 ⌘K 或 Ctrl+K（控制鍵加 K）開啟命令。搜尋站名或地區後，方向鍵移動，確認鍵選取。暫停服務的站點不能提交。
 - 按「儲存設定」或 ⌘S 後才會寫入。預設位置為 `~/.rust-ui-bricks/settings.json`。設定 `BRICKS_DATA_DIR` 可更換目錄。既有版本的名稱、站點、模式、品牌、材質、圓角和間距沿用原格式。無法讀取時會回報錯誤。
 - 嵌入現有原生應用時，建立視窗後呼叫一次 `rust_ui_bricks::skin::fonts(ctx)`。保留 `SettingsCenter::at(directory)?` 的回傳值，進入此頁的每一幀呼叫 `center.show(ctx)`。它會佔用當前主面板，按左上角返回時回傳 `true`。下一幀再繪製原頁，避免同一幀建立兩個主面板。
-- `center.draft()` 供即時預覽，`center.saved()` 是最後成功儲存的內容。`page.styled(center.palette(), content)` 可將已存的配色、材質與版面套到其他區域。展廳返回後沿用已存色盤和名稱，保留未儲存的草稿至當次視窗關閉。點選四種內建外觀可切回展廳配色。
+- `center.draft()` 供即時預覽，`center.saved()` 是最後成功儲存的內容。`page.styled(center.palette(), content)` 可將已存的配色、材質與版面套到其他區域。展廳返回後沿用已存色盤和名稱，保留未儲存的草稿至當次視窗關閉。
 - 只要組裝自己的設定畫面，可直接使用 `section`、`input_response`、`toolbar_button` 和 `option_grid`。用 `OptionTile::new(key, label, selected)` 指定穩定的業務鍵，再加上 `.swatch(color)` 或 `.disabled(true)`。選項會依文字寬度換行，點擊後回傳原始索引。無須設定頁與檔案操作時，可在套件相依指定 `default-features = false`。這些組裝元件仍可使用。
 
 ## 重用旅程資訊卡
@@ -337,7 +367,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | [最小表單](examples/quick_start.rs) | `cargo run --locked --example quick_start` | `hosts/run.zsh quick-start` |
 | [可儲存的雙欄工作台](examples/board.rs) | `cargo run --locked --example board` | `hosts/run.zsh board` |
 | [工作區與設定](examples/workspace.rs) | `cargo run --locked --example workspace` | `hosts/run.zsh workspace` |
-| [原生紀錄瀏覽器](examples/records.rs) | `cargo run --locked --example records` | `hosts/run.zsh records` |
+| [原生紀錄瀏覽器](examples/records.rs) | `cargo run --locked --example records` | `hosts/run.zsh egui records` |
 | [元件圖鑑](examples/catalog.rs) | `cargo run --locked --example catalog` | `hosts/run.zsh catalog` |
 | 圖鑑搜尋、複製與寬度檢查 | `cargo run --locked --example catalog -- --check` | `hosts/run.zsh catalog --check` |
 | [材質圖鑑](examples/surfaces.rs) | `cargo run --locked --example surfaces` | `hosts/run.zsh surfaces` |
@@ -427,6 +457,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 - `input`、`segments`、`switch`、`stepper`、`slider` 接收應用的可變資料。`button` 在觸發時回傳真值。`slider` 的上下界差值必須整除步距。
 - `carousel` 接收封面、標題、副標題和選取索引。`Cover::Snow` 等六種風景由 Rust 繪製。自訂封面請用 `Cover::Texture(handle.id())`，應用保留同一視窗的紋理控制代碼。可把輪播和分段選擇綁定同一個索引。
 - `calendar`、`code`、`seats` 分別使用 `CalendarEngine`、`OtpEngine`、`SeatMapEngine`。日期可用單日或區間模式。座位名稱由應用提供。`trend` 接收整數序列，按下時傳回資料索引。
+- `table_rows` 提供可排序表格，資料超過一頁才顯示分頁。只需要換頁時可用 `pagination`。
 - `table` 內建搜尋、欄位顯隱、排序、分頁和橫向捲動。按住 Shift（多選鍵）可建立多欄優先順序。小型資料表用 `Table::new(4)` 每頁四筆。大資料可直接使用 `rust_ui_bricks::list` 的列表與視窗計算。
 - `Notices::default()` 建立三則堆疊通知，`push` 加入文字，`pending` 與 `finish` 用相同識別更新等待結果。每幀最後呼叫 `page.notices`。指向堆疊時展開並暫停倒數。
 - 已有原生視窗時，建立上下文後呼叫一次 `skin::fonts`，每幀呼叫 `show` 或在現有面板使用 `View::new`。`native` 提供目前的原生區域。需要與設計稿對齊時可使用 `skin::Sheet`。此入口與自動排版元件共用繪製和操作邏輯。

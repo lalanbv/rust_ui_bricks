@@ -8,13 +8,13 @@
 
 # Rust UI Bricks（鏽磚）
 
-執行 `hosts/run.zsh` 即可啟動[整合應用](hosts/evidence/egui/bricks-home-1180.png)。工作台、紀錄、設定、元件圖鑑、工坊和範本都在同一個視窗切換，窄窗使用品牌旁的選單。淺色、深色和應用圖示取自[既有標誌目錄](assets/logo/README.md)。應用和公開套件共用 `rust-ui-bricks` 識別，沿用原設定目錄以讀取既有資料。
+執行 `hosts/run.zsh` 即可開啟元件圖鑑。主導覽包含元件圖鑑、元件展廳、範例工作台和設定中心，窄窗使用品牌旁的選單。淺色、深色和應用圖示取自[既有標誌目錄](assets/logo/README.md)。應用和公開套件共用 `rust-ui-bricks` 識別，沿用原設定目錄以讀取既有資料。
 
-新專案只要引用 [rust-ui-bricks（鏽磚元件庫）](hosts/原生元件入門.md)。想直接試用可執行 `hosts/run.zsh catalog --open bricks.carousel`，或以 `hosts/run.zsh catalog --new bento target/my-gallery` 產生完整應用。圖鑑內 89 種元件可預覽或複製，合計 63 份可編譯程式。
+新專案只要引用 [rust-ui-bricks（鏽磚元件庫）](hosts/原生元件入門.md)。想直接試用可執行 `hosts/run.zsh catalog --open bricks.carousel`，或以 `hosts/run.zsh catalog --new bento target/my-gallery` 產生完整應用。圖鑑提供 95 個單件與 23 組搭配，共 118 份可複製程式。
 
 需要多視窗編輯與延後儲存時，可用[表單快照與回覆範例](hosts/rust-ui-bricks/README.md#表單凍結與跨視窗回覆)。執行 `hosts/run.zsh lifecycle` 可重播 23 項[文字、表單、持久化和關窗測試](hosts/驗收記錄.md#儲存重掛與容量)。
 
-在「自定義工坊」拖入本機 SVG（向量圖形），切換主題、暫停或拖曳時間。也可直接執行 `hosts/run.zsh app --svg hosts/rust-ui-bricks/examples/orbit.svg`。開發者可用 [原生 SVG（向量圖）範例](hosts/rust-ui-bricks/README.md#原生向量動畫)載入自己的循環動效。
+在圖鑑的「向量圖片與標誌動畫」拖入本機 SVG（向量圖形）後可暫停或拖曳時間，設定中心統一管理程式外觀。也可直接執行 `hosts/run.zsh app --svg hosts/rust-ui-bricks/examples/orbit.svg`。開發者可用 [原生 SVG（向量圖）範例](hosts/rust-ui-bricks/README.md#原生向量動畫)載入自己的循環動效。
 
 **本機開發預覽**已在 Apple 晶片的 macOS 驗證。五種框架各有獨立診斷入口，正式使用者只需一個鏽磚應用。各框架皆以相同的原生元件繪製和輸入判定進行配對驗收。跨系統、讀屏、真實輸入法及長時間穩定性仍需另驗。
 
@@ -26,9 +26,9 @@
 
 ## 用展廳樣式建立房價、航程與日期範本
 
-執行 `hosts/run.zsh catalog --new bricks.range_slider target/my-fare` 建立[房價與星等卡片](hosts/rust-ui-bricks/examples/catalog_ui/samples/fare.rs)，再用 `cargo run --manifest-path target/my-fare/Cargo.toml` 啟動。區間滑桿與半星評分和旅程偏好頁共用元件。已有介面框架可直接參閱[按需引用](hosts/按需引用.md#雙端滑桿與星級評分)。
+執行 `hosts/run.zsh catalog --new bricks.combo.fare target/my-fare` 建立[房價與星等卡片](hosts/rust-ui-bricks/examples/catalog_ui/samples/fare.rs)，再用 `cargo run --manifest-path target/my-fare/Cargo.toml` 啟動。區間滑桿與半星評分和旅程偏好頁共用元件。已有介面框架可直接參閱[按需引用](hosts/按需引用.md#雙端滑桿與星級評分)。
 
-執行 `hosts/run.zsh catalog --new bricks.segmented_control target/my-flight` 建立[航程卡片](hosts/rust-ui-bricks/examples/catalog_ui/samples/flight.rs)，再用 `cargo run --manifest-path target/my-flight/Cargo.toml` 啟動。分段選擇、開關、整數步進器和即時票價共用一個直接相依。用 `hosts/run.zsh preferences` 可查看[完整旅程偏好](hosts/evidence/egui/preferences-1120.png)。
+執行 `hosts/run.zsh catalog --new bricks.combo.flight target/my-flight` 建立[航程卡片](hosts/rust-ui-bricks/examples/catalog_ui/samples/flight.rs)，再用 `cargo run --manifest-path target/my-flight/Cargo.toml` 啟動。分段選擇、開關、整數步進器和即時票價共用一個直接相依。用 `hosts/run.zsh preferences` 可查看[完整旅程偏好](hosts/evidence/egui/preferences-1120.png)。
 
 在工作區根目錄執行 `hosts/run.zsh dates` 預覽[日期範本](hosts/evidence/egui/dates-696.png)。執行 `hosts/run.zsh catalog --new dates target/my-dates` 建立只相依於 `rust-ui-bricks` 的專案。[範例程式](hosts/rust-ui-bricks/examples/dates.rs)示範如何設定公休日、往返天數與主題。
 
@@ -49,7 +49,7 @@ bricks-components = { path = "../rust_ui_bricks/crates/bricks-components", defau
 
 新應用可直接複製[工作區範本](hosts/rust-ui-bricks/examples/workspace.rs)，以 `hosts/run.zsh workspace` 試用。它已接好主頁、固定導覽、設定和重開還原。`hosts/run.zsh surfaces` 開啟[卡片材質圖鑑](hosts/evidence/egui/surfaces-1120.png)。設定頁的預覽、主頁和展廳都用相同的卡片繪製函式。
 
-執行 `hosts/run.zsh records`，或從展廳點「紀錄瀏覽器」，可以試用[列表](hosts/evidence/egui/bricks-records-1180.png)和[深色卡片](hosts/evidence/egui/cards-760.png)。[工作區](hosts/rust-ui-bricks/examples/workspace.rs)用 `.with_records()?` 掛載同一頁。主頁、設定和紀錄共用儲存後的外觀，返回時保留搜尋和勾選。要顯示自己的資料，可直接用 [ListRow（資料列）](hosts/rust-ui-bricks/README.md#使用自己的資料列)，無須開啟示範頁。
+圖鑑可直接取用資料表、清單和分頁。`hosts/run.zsh records` 會定位資料表。使用 `hosts/run.zsh egui records` 仍可單獨試用[列表](hosts/evidence/egui/bricks-records-1180.png)和[深色卡片](hosts/evidence/egui/cards-760.png)。[工作區](hosts/rust-ui-bricks/examples/workspace.rs)可按需用 `.with_records()?` 掛載同一頁。主頁、設定和紀錄共用儲存後的外觀，返回時保留搜尋和勾選。要顯示自己的資料，可直接用 [ListRow（資料列）](hosts/rust-ui-bricks/README.md#使用自己的資料列)，無須開啟示範頁。
 
 用 `hosts/run.zsh preferences` 試用[旅程偏好](hosts/evidence/egui/preferences-1120.png)。[範本](hosts/rust-ui-bricks/examples/preferences.rs)使用與設定中心和展廳相同的原生套件，包含搜尋式單選、時間、雙端滑桿、星級評分、標籤和多行文字。
 
@@ -72,7 +72,7 @@ hosts/run.zsh catalog --new preferences target/my-app
 cargo run --manifest-path target/my-app/Cargo.toml
 ```
 
-從展廳的「元件圖鑑」或 `hosts/run.zsh catalog` 開啟[原生圖鑑](hosts/evidence/egui/bricks-catalog-1180.png)。可以按元件名稱、分類或方法搜尋，試用後按「複製程式碼」就能取得完整的 `src/main.rs`。89 個項目全部連到 [63 份程式](hosts/rust-ui-bricks/examples/catalog_ui/samples/)。可在「應用」與「遊戲」間篩選，用 `hosts/run.zsh catalog --open bricks.tree` 直接試用三態樹狀清單。全部範例只需 `rust-ui-bricks` 一個直接相依。需要一次取出全部範例時，執行 `hosts/run.zsh catalog --export target/catalog-src`，請使用尚未建立的輸出目錄。
+從展廳的「元件圖鑑」或 `hosts/run.zsh catalog` 開啟[原生圖鑑](hosts/evidence/egui/bricks-catalog-1180.png)。可以按元件名稱、分類或方法搜尋，試用後按「複製程式碼」就能取得完整的 `src/main.rs`。95 個單件與 23 組搭配各有一份可執行程式，共 [118 份程式](hosts/rust-ui-bricks/examples/catalog_ui/samples/)。可同時按元件層級與功能分類篩選，用 `hosts/run.zsh catalog --open bricks.tree` 直接試用三態樹狀清單。全部範例只需 `rust-ui-bricks` 一個直接相依。需要一次取出全部範例時，執行 `hosts/run.zsh catalog --export target/catalog-src`，請使用尚未建立的輸出目錄。
 
 想套用[三欄卡片樣式](hosts/evidence/egui/bento-start-1120.png)，先執行 `hosts/run.zsh bento-start`。把[旅程範本](hosts/rust-ui-bricks/examples/bento_start.rs)複製到應用的 `src/main.rs` 即可開始替換內容。`top_bar` 提供固定導覽，`intro` 排入標題與主題按鈕，`bento` 依視窗寬度把三欄折成兩欄或一欄。頁籤和輪播共用同一個選項。天氣、匯率、操作選單和票價趨勢都能在其他頁面單獨使用。選取折線日期或調整人數後，總價、明細和示範換算會同步更新。
 
@@ -186,7 +186,7 @@ cargo test --release --package bricks-testkit --test zero_gc_proof -- --nocaptur
 - [元件圖鑑與樣式工坊](research/interface-design/prototype/components.html)：13 組一鍵風格預設、18 品牌 × 12 材質 × 8 紋理即時切換、16 區 74 規格企業／行動／遊戲 HUD／二次元／漫畫與 V6 十庫精粹元件。
 - [工作台總覽](research/interface-design/prototype/overview.html)、[紀錄瀏覽器](research/interface-design/prototype/records.html)、[設定中心](research/interface-design/prototype/settings.html)：保留既有完整營運流程、雙視圖跨頁選取與可搜尋組合框契約。
 
-[V6 Bento · 冰川清透](research/interface-design/previews/bento-frost.png) · [V6 Bento · 北歐原木](research/interface-design/previews/bento-nordic.png) · [V6 Bento · 深空冰川](research/interface-design/previews/bento-dark.png) · [自定義工坊 · 賽博霓虹](research/interface-design/previews/studio-cyberpunk.png) · [自定義工坊 · 漫畫×二次元分鏡](research/interface-design/previews/studio-manga-anime.png) · [本輪檔案摘要](research/interface-design/交付檔案.sha256)
+[V6 Bento · 冰川清透](research/interface-design/previews/bento-frost.png) · [V6 Bento · 北歐原木](research/interface-design/previews/bento-nordic.png) · [V6 Bento · 深空冰川](research/interface-design/previews/bento-dark.png) · [元件圖鑑的「向量圖片與標誌動畫」 · 賽博霓虹](research/interface-design/previews/studio-cyberpunk.png) · [元件圖鑑的「向量圖片與標誌動畫」 · 漫畫×二次元分鏡](research/interface-design/previews/studio-manga-anime.png) · [本輪檔案摘要](research/interface-design/交付檔案.sha256)
 
 ## 首版設計規格
 
