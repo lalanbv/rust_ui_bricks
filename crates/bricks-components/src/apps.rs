@@ -138,7 +138,6 @@ struct PendingSave {
     ticket: SaveTicket,
     review: bricks_behavior::form::SubmissionReview<4>,
     value: WorkspaceSettings,
-    delivered: bool,
     station_generation: u64,
     appearance_edited: bool,
 }
@@ -333,7 +332,6 @@ impl SettingsPresenter {
             ticket,
             review,
             value: self.draft.clone(),
-            delivered: false,
             station_generation,
             appearance_edited: false,
         });
@@ -349,24 +347,33 @@ impl SettingsPresenter {
         let pending = self
             .pending_snapshot
             .as_mut()
-            .filter(|p| p.ticket == ticket && !p.delivered)
+            .filter(|p| p.ticket == ticket && !p.review.dispatched())
             .ok_or_else(|| BricksError::stale("settings.stale_candidate"))?;
-        if let Err(error) = self.form.check_review(&pending.review) {
-            self.cancel_save(ticket.request);
-            return Err(error);
-        }
         if pending.appearance_edited
             || pending.value != self.draft
             || !self.combobox.can_submit()
             || Some(pending.station_generation) != self.combobox.submission_generation()
         {
+            let error = self
+                .form
+                .check_review(&pending.review)
+                .err()
+                .unwrap_or_else(|| BricksError::stale("settings.draft_changed"));
             self.cancel_save(ticket.request);
-            return Err(BricksError::stale("settings.draft_changed"));
+            return Err(error);
         }
-        if !confirm_warnings && self.form.warnings().next().is_some() {
-            return Err(BricksError::invalid("settings.confirm_warnings"));
+        // 使用同一份凍結記錄核對警告，不再另外保存一份可能分歧的交付狀態。
+        if let Err(error) = self.form.dispatch_review(
+            &mut pending.review,
+            bricks_behavior::form::WarningPolicy::RequireConfirmation,
+            confirm_warnings.then_some(ticket.key),
+        ) {
+            if error.code == "form.confirm_warnings" {
+                return Err(BricksError::invalid("settings.confirm_warnings"));
+            }
+            self.cancel_save(ticket.request);
+            return Err(error);
         }
-        pending.delivered = true;
         Ok(pending.value.clone())
     }
 
@@ -388,7 +395,9 @@ impl SettingsPresenter {
             .pending_snapshot
             .as_ref()
             .filter(|p| {
-                p.delivered && p.ticket.request == request && p.ticket.mount == self.form.form_mount
+                p.review.dispatched()
+                    && p.ticket.request == request
+                    && p.ticket.mount == self.form.form_mount
             })
             .ok_or_else(|| BricksError::stale("settings.stale_result"))?;
         let still_clean = self.form.complete_review(pending.ticket.key)?;
@@ -445,11 +454,28 @@ impl SettingsPresenter {
 
     /// <summary>同步或分階段發布基準外觀後，才還原欄位與撤銷舊票。</summary>
     pub fn restore_fields_after_publication(&mut self) -> Result<(), BricksError> {
+        // 先核對兩欄，避免還原到一半才發現編輯器已卸載。
+        for key in [FIELD_WORKSPACE_NAME, FIELD_STATION] {
+            if self.form.field(key).is_none() {
+                return Err(BricksError::stale("form.field_not_found"));
+            }
+        }
         self.retire_interactions();
+        for (key, changed) in [
+            (FIELD_WORKSPACE_NAME, self.draft.name != self.baseline.name),
+            (
+                FIELD_STATION,
+                self.draft.station_id != self.baseline.station_id,
+            ),
+        ] {
+            if changed {
+                self.form.record_edit(key)?;
+            } else {
+                self.form.clear_feedback(key)?;
+            }
+        }
         self.draft = self.baseline.clone();
         self.combobox = ComboboxEngine::new(self.baseline.station_id);
-        self.form.clear_feedback(FIELD_WORKSPACE_NAME)?;
-        self.form.clear_feedback(FIELD_STATION)?;
         Ok(())
     }
 
@@ -466,7 +492,11 @@ impl SettingsPresenter {
         ) {
             return Err(BricksError::invalid("settings.station_composing"));
         }
-        self.form.record_edit(FIELD_STATION)?;
+        if self.draft.station_id != id {
+            self.form.record_edit(FIELD_STATION)?;
+        } else if self.form.field(FIELD_STATION).is_none() {
+            return Err(BricksError::stale("form.field_not_found"));
+        }
         self.draft.station_id = id;
         self.combobox = candidate;
         Ok(())
