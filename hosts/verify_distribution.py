@@ -30,7 +30,7 @@ def verify_portable(delivered=False):
     print(f"按需開發包與工程相符，共 {len(files)} 個檔案")
 
 
-def executables(path, expected):
+def executables(path, expected, *, pair_table=None):
     """<summary>以包內執行檔名稱比對，不依賴解壓工具的中文目錄編碼。</summary>"""
     files = {}
     with ZipFile(path) as archive:
@@ -41,7 +41,11 @@ def executables(path, expected):
             name = Path(item.filename).name
             if name in files or not item.file_size:
                 raise ValueError(f"{path.name} 存在重複或空白執行檔 {name}")
-            files[name] = sha256(archive.read(item)).digest()
+            data = archive.read(item)
+            # 圖鑑用 include_str! 直接內嵌驗收表。即使畫面相同，先建置後換表的舊執行檔也不可交付。
+            if pair_table is not None and (not pair_table or pair_table not in data):
+                raise ValueError(f"{path.name} 內嵌配對表與本次驗收不符")
+            files[name] = sha256(data).digest()
     if files.keys() != expected:
         raise ValueError(f"{path.name} 應用清單不符 {sorted(files)}")
     return files
@@ -50,7 +54,8 @@ def executables(path, expected):
 def verify_mac():
     """<summary>只允許一個應用及一個主執行檔，拒絕誤送舊版多應用包。</summary>"""
     name = kit.NAME.removesuffix("-kit") + "-macos-arm64.zip"
-    executables(kit.OUTPUT / name, {"rust-ui-bricks"})
+    table = (kit.HOSTS / "evidence/bricks-pairs.tsv").read_bytes()
+    executables(kit.OUTPUT / name, {"rust-ui-bricks"}, pair_table=table)
     print("單一鏽磚應用核對通過")
 
 

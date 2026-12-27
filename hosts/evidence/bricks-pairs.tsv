@@ -19,11 +19,11 @@ bricks.link	Gtk4	3	550c398a5869d503	b2409670a9d14d94	18421e3671bb00ff	84c8994c2a
 bricks.link	Iced	3	550c398a5869d503	b2409670a9d14d94	18421e3671bb00ff	84c8994c2a810cb5	查看快捷鍵	收起快捷鍵
 bricks.link	Gpui	3	550c398a5869d503	b2409670a9d14d94	18421e3671bb00ff	84c8994c2a810cb5	查看快捷鍵	收起快捷鍵
 bricks.link	Tauri	3	550c398a5869d503	b2409670a9d14d94	18421e3671bb00ff	84c8994c2a810cb5	查看快捷鍵	收起快捷鍵
-bricks.segmented_control	Egui	3	f82d7ede5e61dd1f	2943b63887c73897	600bb9bd018b3037	72461c44aad98bc6	單程	¥2500
-bricks.segmented_control	Gtk4	3	f82d7ede5e61dd1f	2943b63887c73897	600bb9bd018b3037	72461c44aad98bc6	單程	¥2500
-bricks.segmented_control	Iced	3	f82d7ede5e61dd1f	2943b63887c73897	600bb9bd018b3037	72461c44aad98bc6	單程	¥2500
-bricks.segmented_control	Gpui	3	f82d7ede5e61dd1f	2943b63887c73897	600bb9bd018b3037	72461c44aad98bc6	單程	¥2500
-bricks.segmented_control	Tauri	3	f82d7ede5e61dd1f	2943b63887c73897	600bb9bd018b3037	72461c44aad98bc6	單程	¥2500
+bricks.segmented_control	Egui	3	7eb2a7c985591198	b5e5e7a06a765ee9	6053acc7565fbfd5	d1752abb9f83ce3e	單程	¥2500
+bricks.segmented_control	Gtk4	3	7eb2a7c985591198	b5e5e7a06a765ee9	6053acc7565fbfd5	d1752abb9f83ce3e	單程	¥2500
+bricks.segmented_control	Iced	3	7eb2a7c985591198	b5e5e7a06a765ee9	6053acc7565fbfd5	d1752abb9f83ce3e	單程	¥2500
+bricks.segmented_control	Gpui	3	7eb2a7c985591198	b5e5e7a06a765ee9	6053acc7565fbfd5	d1752abb9f83ce3e	單程	¥2500
+bricks.segmented_control	Tauri	3	7eb2a7c985591198	b5e5e7a06a765ee9	6053acc7565fbfd5	d1752abb9f83ce3e	單程	¥2500
 bricks.filter_chip	Egui	3	180dd95f712f50f3	9923dcab8f3c7860	9349ef35a5db8e36	a87fd41cd89e792c	白天出發	符合條件 · 2 班
 bricks.filter_chip	Gtk4	3	180dd95f712f50f3	9923dcab8f3c7860	9349ef35a5db8e36	a87fd41cd89e792c	白天出發	符合條件 · 2 班
 bricks.filter_chip	Iced	3	180dd95f712f50f3	9923dcab8f3c7860	9349ef35a5db8e36	a87fd41cd89e792c	白天出發	符合條件 · 2 班
@@ -49,21 +49,21 @@ bricks.password	Gtk4	7	d721f054dc7552ac	2a3719c4a68c2f35	dfa4960f72f0be8f	59a3d8
 bricks.password	Iced	7	d721f054dc7552ac	2a3719c4a68c2f35	dfa4960f72f0be8f	59a3d8bd3a08c0e4	練習用通行碼|=test42|顯示密碼	test42
 bricks.password	Gpui	7	d721f054dc7552ac	2a3719c4a68c2f35	dfa4960f72f0be8f	59a3d8bd3a08c0e4	練習用通行碼|=test42|顯示密碼	test42
 bricks.password	Tauri	7	d721f054dc7552ac	2a3719c4a68c2f35	dfa4960f72f0be8f	59a3d8bd3a08c0e4	練習用通行碼|=test42|顯示密碼	test42
-bricks.number_stepper	Egui	3	e6e18a584723ab6d	46428cad10e2d79a	d9ecea6e8a5e86cf	38d65e4f83ac906e	@506,195	¥6372
-bricks.number_stepper	Gtk4	3	e6e18a584723ab6d	46428cad10e2d79a	d9ecea6e8a5e86cf	38d65e4f83ac906e	@506,195	¥6372
-bricks.number_stepper	Iced	3	e6e18a584723ab6d	46428cad10e2d79a	d9ecea6e8a5e86cf	38d65e4f83ac906e	@506,195	¥6372
-bricks.number_stepper	Gpui	3	e6e18a584723ab6d	46428cad10e2d79a	d9ecea6e8a5e86cf	38d65e4f83ac906e	@506,195	¥6372
-bricks.number_stepper	Tauri	3	e6e18a584723ab6d	46428cad10e2d79a	d9ecea6e8a5e86cf	38d65e4f83ac906e	@506,195	¥6372
+bricks.number_stepper	Egui	3	a4b89d8ca470bd22	0f6cbc422385bfd5	fb4255734cc5032d	188225d3f10a59c0	@506,195	¥6372
+bricks.number_stepper	Gtk4	3	a4b89d8ca470bd22	0f6cbc422385bfd5	fb4255734cc5032d	188225d3f10a59c0	@506,195	¥6372
+bricks.number_stepper	Iced	3	a4b89d8ca470bd22	0f6cbc422385bfd5	fb4255734cc5032d	188225d3f10a59c0	@506,195	¥6372
+bricks.number_stepper	Gpui	3	a4b89d8ca470bd22	0f6cbc422385bfd5	fb4255734cc5032d	188225d3f10a59c0	@506,195	¥6372
+bricks.number_stepper	Tauri	3	a4b89d8ca470bd22	0f6cbc422385bfd5	fb4255734cc5032d	188225d3f10a59c0	@506,195	¥6372
 bricks.otp_input	Egui	4	c68e84852484a84a	035ccdb7283fd21c	b3e6352c0ad79982	b64db0f788760c61	@182,104|=12345	已輸入五位數
 bricks.otp_input	Gtk4	4	c68e84852484a84a	035ccdb7283fd21c	b3e6352c0ad79982	b64db0f788760c61	@182,104|=12345	已輸入五位數
 bricks.otp_input	Iced	4	c68e84852484a84a	035ccdb7283fd21c	b3e6352c0ad79982	b64db0f788760c61	@182,104|=12345	已輸入五位數
 bricks.otp_input	Gpui	4	c68e84852484a84a	035ccdb7283fd21c	b3e6352c0ad79982	b64db0f788760c61	@182,104|=12345	已輸入五位數
 bricks.otp_input	Tauri	4	c68e84852484a84a	035ccdb7283fd21c	b3e6352c0ad79982	b64db0f788760c61	@182,104|=12345	已輸入五位數
-bricks.switch	Egui	3	0b1765bc4d41f2ab	e844490519f827a0	14132673b7c6b1cb	560ead150f95a2c9	只看直飛	¥3848
-bricks.switch	Gtk4	3	0b1765bc4d41f2ab	e844490519f827a0	14132673b7c6b1cb	560ead150f95a2c9	只看直飛	¥3848
-bricks.switch	Iced	3	0b1765bc4d41f2ab	e844490519f827a0	14132673b7c6b1cb	560ead150f95a2c9	只看直飛	¥3848
-bricks.switch	Gpui	3	0b1765bc4d41f2ab	e844490519f827a0	14132673b7c6b1cb	560ead150f95a2c9	只看直飛	¥3848
-bricks.switch	Tauri	3	0b1765bc4d41f2ab	e844490519f827a0	14132673b7c6b1cb	560ead150f95a2c9	只看直飛	¥3848
+bricks.switch	Egui	3	d1ae6ecbac204ddc	599cafbe7ad5c37f	b2b8ff49ed228129	4c9d3b55812c8937	只看直飛	¥3848
+bricks.switch	Gtk4	3	d1ae6ecbac204ddc	599cafbe7ad5c37f	b2b8ff49ed228129	4c9d3b55812c8937	只看直飛	¥3848
+bricks.switch	Iced	3	d1ae6ecbac204ddc	599cafbe7ad5c37f	b2b8ff49ed228129	4c9d3b55812c8937	只看直飛	¥3848
+bricks.switch	Gpui	3	d1ae6ecbac204ddc	599cafbe7ad5c37f	b2b8ff49ed228129	4c9d3b55812c8937	只看直飛	¥3848
+bricks.switch	Tauri	3	d1ae6ecbac204ddc	599cafbe7ad5c37f	b2b8ff49ed228129	4c9d3b55812c8937	只看直飛	¥3848
 bricks.checkbox	Egui	3	b50d2ded33006811	cb542f484e7de33d	b65af7974a06fafe	454feff6515a5641	全部通知	已開啟 2 項通知
 bricks.checkbox	Gtk4	3	b50d2ded33006811	cb542f484e7de33d	b65af7974a06fafe	454feff6515a5641	全部通知	已開啟 2 項通知
 bricks.checkbox	Iced	3	b50d2ded33006811	cb542f484e7de33d	b65af7974a06fafe	454feff6515a5641	全部通知	已開啟 2 項通知

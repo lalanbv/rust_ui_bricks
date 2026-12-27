@@ -31,6 +31,7 @@ class IntegratedEvidenceTest(unittest.TestCase):
                 ("consumer", "118 份圖鑑", "63 份圖鑑"),
                 ("consumer", "展廳通過 vector_preview_and_motion", "展廳通過 studio_uses_shared_controls"),
                 ("catalog", "check::controlled_station_in_catalog", "check::embedded_routes"),
+                ("catalog", "clipped_grid_reflows_once_without_replaying_children", "unexpected_grid"),
                 ("catalog", "0 failed", "1 failed")):
             old = read(key)
             damaged = old.replace(fragment, replacement, 1)
@@ -180,7 +181,7 @@ class CoreEvidenceTest(unittest.TestCase):
         report = (EVIDENCE / "core-macos-arm64.txt").read_text(encoding="utf-8")
         appendix = (BASE / "驗收記錄.md").read_text(encoding="utf-8")
         count = verify_core(report, appendix)
-        for name in ("textarea_commit_check", "password_blur", "combobox_reply", "otp_delivery", "calendar_delivery", "segment_delivery", "stepper_hold", "range_drag", "half_star"):
+        for name in ("rejected_turn", "textarea_commit_check", "password_blur", "combobox_reply", "otp_delivery", "calendar_delivery", "segment_delivery", "stepper_hold", "range_drag", "half_star"):
             with self.subTest(name=name):
                 lines = [line for line in report.splitlines() if not line.startswith(f"[0GC PROOF] {name} ")]
                 rows = [line for line in appendix.splitlines() if not line.startswith(f"| `{name}` |")]
@@ -254,6 +255,16 @@ class DistributionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "重複"):
             executables(path, {"demo"})
 
+    def test_stale_embedded_pairs(self):
+        """<summary>同一份單一執行檔即使名稱和結構正確，也必須和這輪配對表逐位元組一致。</summary>"""
+        path = self.root / "app.zip"
+        with ZipFile(path, "w") as archive:
+            archive.writestr("鏽磚.app/Contents/MacOS/demo", b"prefix\0A\t123\nB\t456\n\0tail")
+        executables(path, {"demo"}, pair_table=b"A\t123\nB\t456\n")
+        for invalid in (b"", b"A\t123\nB\t457\n", b"A\t123\nB\t456\nC"):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "內嵌配對表"):
+                executables(path, {"demo"}, pair_table=invalid)
+
     def prepare_delivery(self):
         """<summary>組合五個最小壓縮包，只替換各種包的檔案來源和目標目錄。</summary>"""
         build = self.root / "build"
@@ -268,7 +279,8 @@ class DistributionTest(unittest.TestCase):
         self.write(package.NAME, {"lib.rs": source.read_bytes()})
         name = kit.NAME.removesuffix("-kit")
         with ZipFile(self.root / (name + "-macos-arm64.zip"), "w") as archive:
-            archive.writestr("鏽磚.app/Contents/MacOS/rust-ui-bricks", b"single")
+            archive.writestr("鏽磚.app/Contents/MacOS/rust-ui-bricks",
+                             b"single" + (kit.HOSTS / "evidence/bricks-pairs.tsv").read_bytes())
         for module, directory, files in ((kit, self.root, self.files), (package, self.root, {"lib.rs": source}),
                                          (portable_kit, build, {"lib.rs": b"new"})):
             for replacement in (patch.object(module, "OUTPUT", directory),
