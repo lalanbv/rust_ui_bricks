@@ -167,6 +167,13 @@ impl IdAllocator {
         }
     }
 
+    /// <summary>接續其他寫入者已使用的編號，不回退也不改變原上限。到達保留值時仍由 next_raw 回報耗盡。</summary>
+    pub fn advance_past<T: BricksId>(&mut self, last: T) {
+        if last.is_valid_id() {
+            self.next = self.next.max(last.raw_id().saturating_add(1));
+        }
+    }
+
     /// 取得下一個嚴格遞增的非零識別整數；到達上限後永遠回傳 `QuotaExhausted`。
     pub fn next_raw(&mut self) -> Result<u64, BricksError> {
         if self.next == 0 || self.next > self.limit || self.next == u64::MAX {

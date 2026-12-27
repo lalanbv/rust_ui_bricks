@@ -137,6 +137,8 @@ pub struct WindowSession {
     state: WindowLifecycle,
     health: HealthState,
     mounts: Vec<Option<MountSlot>>,
+    // 直接掛載可使用外部配置器。即使目前掛載已全數卸載，也不能讓複製的配置器重放舊編號。
+    last_mount: MountId,
     live_mount_count: usize,
     pending_intents: VecDeque<ComponentIntent>,
     intent_limit: usize,
@@ -175,6 +177,7 @@ impl WindowSession {
             state: WindowLifecycle::Active,
             health: HealthState::Healthy,
             mounts,
+            last_mount: MountId::INVALID,
             live_mount_count: 0,
             pending_intents,
             intent_limit: budget.max_intents_per_window,
@@ -222,6 +225,10 @@ impl WindowSession {
             .ok_or_else(|| BricksError::quota("mount.table_full"))?;
         let mount_id = MountId::from_raw(mount_alloc.next_raw()?)
             .ok_or_else(|| BricksError::quota("mount.id_exhausted"))?;
+        if mount_id <= self.last_mount {
+            return Err(BricksError::stale("mount.replayed_id"));
+        }
+        self.last_mount = mount_id;
         self.mounts[slot_idx] = Some(MountSlot {
             id: mount_id,
             scope,
@@ -379,6 +386,7 @@ impl WindowSession {
     /// 以新 `WindowId` 零配置重用已 `Closed` 的視窗槽位（不重用舊 `WindowId`，不觸發堆積配置）。
     fn reset_for_reuse(&mut self, new_id: WindowId) {
         self.id = new_id;
+        self.last_mount = MountId::INVALID;
         self.state = WindowLifecycle::Active;
         self.health = HealthState::Healthy;
         self.mounts.fill(None);
@@ -528,7 +536,39 @@ impl Runtime {
             .iter_mut()
             .find(|w| w.id == window)
             .ok_or_else(|| BricksError::stale("window.not_found"))?;
-        win.mount(&mut self.mount_alloc, scope)
+        // 呼叫端也可能曾用 WindowSession::mount 指定自己的配置器，切回根執行期時跳過該前綴。
+        let mut mounts = self.mount_alloc;
+        mounts.advance_past(win.last_mount);
+        let mount = win.mount(&mut mounts, scope)?;
+        self.mount_alloc = mounts;
+        Ok(mount)
+    }
+
+    /// <summary>以局部副本預演編號與動作槽，只有意圖真正入列才一起提交。失效和滿載不消耗最後一個請求號。</summary>
+    pub(crate) fn activate_button(
+        &mut self,
+        window: WindowId,
+        slot: &mut crate::ActionSlot,
+    ) -> Result<RequestId, BricksError> {
+        if self.state != RuntimeState::Running {
+            return Err(BricksError::stale("runtime.not_running"));
+        }
+        let mut requests = self.request_alloc;
+        let request = requests.next_id::<RequestId>()?;
+        let mut next = *slot;
+        next.activate(false, request)?;
+        let session = self
+            .window_mut(window)
+            .ok_or_else(|| BricksError::stale("window.not_found"))?;
+        session.enqueue_intent(ComponentIntent::ButtonActivated {
+            window,
+            mount: next.mount,
+            action: next.action,
+            request,
+        })?;
+        self.request_alloc = requests;
+        *slot = next;
+        Ok(request)
     }
 
     /// 配置新的非同步請求識別（永不回繞）。

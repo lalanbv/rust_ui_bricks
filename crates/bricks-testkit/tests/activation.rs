@@ -111,3 +111,141 @@ fn cancelled_press_or_full_queue_never_leaves_a_busy_slot() -> Result<(), Bricks
     assert_eq!(sink.intents.len(), 4);
     Ok(())
 }
+
+/// <summary>LC-02、INV-04。只剩一個請求號時，舊掛載、滿列和關閉中的輸入都必須把最後一次機會留給有效的按鈕。</summary>
+#[test]
+fn rejected_input_preserves_the_last_request() -> Result<(), BricksError> {
+    use bricks_tokens::{IdAllocator, RequestId};
+    for rejection in ["卸載", "滿載", "關閉"] {
+        let mut rt = Runtime::with_allocators(
+            RuntimeBudget {
+                max_windows: 2,
+                max_mounts_per_window: 1,
+                max_intents_per_window: 1,
+                max_diagnostics: 0,
+            },
+            IdAllocator::new(),
+            IdAllocator::new(),
+            IdAllocator::new(),
+            IdAllocator::starting_at(u64::MAX - 1, u64::MAX),
+        )?;
+        let window = rt.create_window()?;
+        let action = ActionId::try_from(1)?;
+        let mut old = ButtonBinding::mount(&mut rt, window, action)?;
+        let ticket = old.capture(InputId::try_from(1)?, false)?;
+        let event = ComponentIntent::ShortcutTriggered { window, action };
+        let session = rt.window_mut(window).unwrap();
+        match rejection {
+            "卸載" => {
+                assert!(session.unmount(old.mount_id()));
+            }
+            "滿載" => {
+                session.enqueue_intent(event)?;
+            }
+            _ => {
+                session.begin_close();
+            }
+        }
+        assert!(old.activate(&mut rt, ticket, false).is_err());
+        assert!(!old.is_busy());
+        let session = rt.window_mut(window).unwrap();
+        if rejection == "滿載" {
+            assert_eq!(session.take_intent(), Some(event));
+            assert!(session.unmount(old.mount_id()));
+        }
+        assert_eq!(session.take_intent(), None);
+        let next = if rejection == "關閉" {
+            rt.create_window()?
+        } else {
+            window
+        };
+        let mut live = ButtonBinding::mount(&mut rt, next, action)?;
+        assert_ne!(old.mount_id(), live.mount_id());
+        let current = live.capture(InputId::try_from(1)?, false)?;
+        let last = RequestId::try_from(u64::MAX - 1)?;
+        assert_eq!(
+            live.activate(&mut rt, current, false),
+            Ok(last),
+            "{rejection}"
+        );
+        assert_eq!(
+            rt.next_request_id(),
+            Err(BricksError::quota("id.exhausted"))
+        );
+        assert!(live.settle(last));
+        let mut sink = RecordingSink::with_capacity(1);
+        rt.finish_shutdown(Some(&mut sink));
+        assert_eq!(
+            sink.intents,
+            [ComponentIntent::ButtonActivated {
+                window: next,
+                mount: live.mount_id(),
+                action,
+                request: last
+            }]
+        );
+    }
+    Ok(())
+}
+
+/// <summary>LC-03、API-01。逐一交換最先啟動的來源，檢查忙碌及立即停用兩條分支的實際交付與動作槽。</summary>
+#[test]
+fn pointer_keyboard_and_assistive_share_one_delivery() -> Result<(), BricksError> {
+    use bricks_adapters::iced::{ActivationSource::*, IcedAdapter};
+    use bricks_behavior::ActionSlot;
+    let sources = [PointerReleaseInside, KeyboardEnterOrSpace, AssistivePress];
+    for first in 0..3 {
+        for disabled in [false, true] {
+            let mut rt = Runtime::new(RuntimeBudget::default())?;
+            let window = rt.create_window()?;
+            let mount = rt.mount(window, None)?;
+            let action = ActionId::try_from(7)?;
+            let mut adapter = IcedAdapter::try_new(window)?;
+            let mut slot = ActionSlot::new(mount, action);
+            let request = rt.next_request_id()?;
+            let initial = ComponentIntent::ButtonActivated {
+                window,
+                mount,
+                action,
+                request,
+            };
+            for i in 0..6 {
+                let id = if i == 0 {
+                    request
+                } else {
+                    rt.next_request_id()?
+                };
+                let event = adapter.arbitrate_button_activation(
+                    &mut slot,
+                    window,
+                    id,
+                    sources[(first + i) % 3],
+                    disabled && i != 0,
+                    false,
+                )?;
+                assert_eq!(event.is_some(), i == 0);
+                if let Some(event) = event {
+                    rt.window_mut(window).unwrap().enqueue_intent(
+                        ComponentIntent::ButtonActivated {
+                            window: event.window,
+                            mount: event.mount,
+                            action: event.action,
+                            request: event.request,
+                        },
+                    )?;
+                } else {
+                    assert!(!slot.complete(id));
+                }
+                assert!(slot.is_busy());
+            }
+            let mut sink = RecordingSink::with_capacity(1);
+            assert_eq!(rt.dispatch_guarded(window, &mut sink, 8)?, 1);
+            assert_eq!(sink.intents, [initial]);
+            assert!(slot.complete(request));
+            assert!(!slot.complete(request));
+            rt.finish_shutdown(Some(&mut sink));
+            assert_eq!(rt.close_progress().delivered, 1);
+        }
+    }
+    Ok(())
+}

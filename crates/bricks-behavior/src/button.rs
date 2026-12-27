@@ -3,7 +3,7 @@
 //! 整合 Ant Design / Arco / Naive UI / shadcn 共同規約：
 //! `Disabled > Busy > Pressed > Hover > Idle`，忙碌時保留焦點與尺寸並阻擋重複啟動。
 
-use crate::{ComponentIntent, Runtime};
+use crate::Runtime;
 use bricks_tokens::{ActionId, BricksError, InputId, MountId, RequestId, WindowId};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -255,20 +255,7 @@ impl ButtonBinding {
         if disabled {
             return Err(BricksError::invalid("button.disabled"));
         }
-        let request = runtime.next_request_id()?;
-        let mut next = self.slot;
-        next.activate(false, request)?;
-        let session = runtime
-            .window_mut(self.window)
-            .ok_or_else(|| BricksError::stale("window.not_found"))?;
-        session.enqueue_intent(ComponentIntent::ButtonActivated {
-            window: self.window,
-            mount: next.mount,
-            action: next.action,
-            request,
-        })?;
-        self.slot = next;
-        Ok(request)
+        runtime.activate_button(self.window, &mut self.slot)
     }
 
     /// <summary>只有當前請求能完成或取消，舊的完成通知不會解鎖新動作。</summary>

@@ -171,3 +171,53 @@ fn failed_reuse_preserves_old_window_until_shutdown() -> Result<(), BricksError>
     assert_eq!(rt.diagnostics()[0].subject_id, w.raw());
     Ok(())
 }
+
+/// <summary>LC-02。直接傳入複製或倒退的配置器時，舊掛載號既不能和存活者衝突，也不能復活已卸載的來源。</summary>
+#[test]
+fn rewound_allocator_cannot_resurrect_a_mount() -> Result<(), BricksError> {
+    let mut rt = Runtime::new(RuntimeBudget::default())?;
+    let w = rt.create_window()?;
+    let first = rt.mount(w, None)?;
+    let session = rt.window_mut(w).unwrap();
+    for live in [true, false] {
+        if !live {
+            assert!(session.unmount(first));
+        }
+        let mut replay = IdAllocator::new();
+        assert!(session.mount(&mut replay, None).is_err());
+        assert_eq!(session.live_mount_count(), usize::from(live));
+        assert_eq!(session.is_mount_live(first), live);
+    }
+    let current = rt.mount(w, None)?;
+    assert!(current > first);
+    let session = rt.window_mut(w).unwrap();
+    assert!(
+        session
+            .enqueue_intent(ComponentIntent::ValueProposed {
+                window: w,
+                mount: first,
+                value_raw: 5
+            })
+            .is_err()
+    );
+    assert_eq!(session.pending_intent_count(), 0);
+    assert!(session.is_mount_live(current));
+    Ok(())
+}
+
+/// <summary>直接掛載之後切回根配置器只跳過已用前綴。滿表或外部識別碰頂不能耗盡其他視窗的額度。</summary>
+#[test]
+fn switching_mount_allocators_preserves_the_root_quota() -> Result<(), BricksError> {
+    let mut rt = Runtime::new(RuntimeBudget::default())?;
+    let a = rt.create_window()?;
+    let b = rt.create_window()?;
+    let mut external = IdAllocator::starting_at(99, u64::MAX);
+    let foreign = rt.window_mut(a).unwrap().mount(&mut external, None)?;
+    let next = rt.mount(a, None)?;
+    assert_eq!(next.raw(), foreign.raw() + 1);
+    let mut limit = IdAllocator::starting_at(u64::MAX - 1, u64::MAX);
+    rt.window_mut(a).unwrap().mount(&mut limit, None)?;
+    assert_eq!(rt.mount(a, None), Err(BricksError::quota("id.exhausted")));
+    assert_eq!(rt.mount(b, None)?.raw(), next.raw() + 1);
+    Ok(())
+}
