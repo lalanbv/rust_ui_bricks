@@ -153,6 +153,15 @@ async function inspect(browser, width, scheme) {
     await page.locator('summary').first().press('Enter');
     assert.match(await page.textContent('details[open]'),/theme_format_and_fuzz.rs/);
     await checkWidth(page);
+    await page.click('#reset');
+    await page.selectOption('#category','搜尋單選');
+    assert.match(await page.textContent('#count'), /共 24 筆/);
+    for(const [id, source] of [['CMB-06', /combobox_delivery\.rs/], ['CMB-15', /combobox-contract-lab\/src\/lib\.rs/]]){
+        await page.fill('#query',id);
+        await page.locator('summary').first().press('Enter');
+        assert.match(await page.textContent('details[open]'),source);
+        await checkWidth(page);
+    }
     await page.click('#cases');
     assert.equal(await page.inputValue('#category'),'效能');
     await page.screenshot({path:path.join(dir,'cases-'+width+'.png')});

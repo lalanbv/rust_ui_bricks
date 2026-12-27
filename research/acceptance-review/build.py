@@ -154,6 +154,13 @@ def requirements(tasks):
             for line, text in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
                 for key in set(reference.findall(text)):
                     tests.setdefault(key, []).append(str(path.relative_to(ROOT)) + "#" + str(line))
+    # 單元測試也可能內嵌在套件入口。僅索引緊鄰測試標記的文件註解，避免計入一般產品說明。
+    for path in sorted((ROOT / "research").glob("*-contract-lab/src/lib.rs")):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        for line, (text, attribute) in enumerate(zip(lines, lines[1:]), 1):
+            if attribute.strip() == "#[test]" and text.lstrip().startswith("///"):
+                for key in set(reference.findall(text)):
+                    tests.setdefault(key, []).append(str(path.relative_to(ROOT)) + "#" + str(line))
     for task in tasks:
         for key in reference.findall(task[8]):
             if key not in expected:
