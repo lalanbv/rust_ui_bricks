@@ -447,3 +447,32 @@ page.table(&["會議室", "每小時"], &rows, &mut table);
 已使用支援 2024 版次的 Rust 1.100.1，在 Apple 晶片的 macOS 上開窗。預設從系統載入中文字型，亦可透過 `BRICKS_FONT` 指定本機字型路徑。其他系統的字型、輸入法與讀屏仍需實測。套件沒有附帶系統字型，並未發布到套件登錄站。
 
 展廳中的航班資料、票價、驗證碼、預約和通知都在本機示範。拖入憑證只檢查類型、檔頭和大小，不上傳、解析文件內容或掃描病毒。展廳保留航班資料、行程圖示與導覽動作。調序、附件、命令搜尋、數字過渡和提示定位由元件庫提供。核心的配置量測僅涵蓋指定路徑，文字、繪圖和表格等呈現層仍會配置記憶體。
+
+## 表單凍結與跨視窗回覆
+
+在需要延後確認或交給其他執行緒儲存時，每個視窗建立一個 `SnapshotPool`（快照池）。預設可同時等候四份表單，每份最多 32 個欄位，每欄上限 256 位元組。可按實際用量縮小。欄位依鍵取用，導覽排序可以改變。超長、重複鍵和漏欄位會整份拒絕，原有草稿保持完整。
+
+```rust
+use rust_ui_bricks::behavior::{FieldOwnership, FormEngine, SnapshotPool};
+use rust_ui_bricks::tokens::{BricksError, FieldKey, IdAllocator};
+
+/// <summary>同一個開發套件即可凍結、確認、交付和結案。本例只核對資料移交，未執行檔案寫入。</summary>
+fn main() -> Result<(), BricksError> {
+    let mut ids = IdAllocator::new();
+    let mut form = FormEngine::<1>::new(ids.next_id()?);
+    let name: FieldKey = ids.next_id()?;
+    form.register_field(name, ids.next_id()?, FieldOwnership::Local, true)?;
+    let pool = SnapshotPool::<1, 1>::default();
+    let values = [(name, "南站")];
+    let review = pool.freeze(&mut form, ids.next_id()?, ids.next_id()?, &values)?;
+    let owned = review.deliver(false)?;
+    assert_eq!(owned.get(name), Some("南站"));
+    assert_eq!(pool.occupied(), 0);
+    assert!(form.complete_review(owned.key())?);
+    Ok(())
+}
+```
+
+等待確認時可透過 `review.form_mut()` 編輯表單、檢視警告或排序。未確認就放棄候選會自動歸還位置。若政策要求確認警告，收到使用者確認後才呼叫 `deliver(true)`。關窗先呼叫 `pool.begin_close()` 撤銷未交付候選的資格，再歸還租約。已交付的值由應用持有，執行緒只需攜帶這份資料與原票。池的上限只涵蓋交付前的候選，交付後另以 `CompletionPool`（完成位置池）限制在途數量。
+
+回覆保留完整的 `SubmissionKey`（提交識別）。使用 `complete_review` 結案，回傳布林值表示草稿版次是否仍一致。應用須依實際寫入結果判定保存成功。舊版只接收請求號的結案方法限於同一掛載內同步使用。驗證票請透過 `begin_field_validation` 取得，來源由表單內部簽發，不支援手動組裝。

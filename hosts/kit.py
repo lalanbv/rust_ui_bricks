@@ -142,6 +142,11 @@ def verify(root):
     (project / "Cargo.lock").write_bytes((root / "Cargo.lock").read_bytes())
     cargo(project, "build", "-q")
     print("新專案已依照開發指南建置最小表單")
+    # 同一個外部專案直接重播文件的凍結、交付及結案，核對單一相依可見的公開型別。
+    freeze = guide.split("## 表單凍結與跨視窗回覆", 1)[1].split(fence + "rust\n", 1)[1].split(fence, 1)[0]
+    (project / "src/main.rs").write_text(freeze)
+    cargo(project, "run", "--locked", "-q")
+    print("新專案已用單一相依完成表單凍結、交付和結案")
     # 在外部應用使用自己的向量資產，錯誤的編譯時來源根目錄會令重建失敗。
     (project / "examples").mkdir()
     (project / "examples/orbit.svg").write_bytes((root / "examples/orbit.svg").read_bytes())

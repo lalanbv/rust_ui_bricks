@@ -74,6 +74,10 @@ pub mod runtime;
 pub mod seatmap;
 #[cfg(feature = "full")]
 pub mod shortcut;
+#[cfg(feature = "full")]
+pub mod snapshot;
+#[cfg(feature = "full")]
+pub use snapshot::{FrozenValues, SnapshotLease, SnapshotPool};
 #[cfg(feature = "sonner")]
 pub mod sonner;
 #[cfg(feature = "sortable")]
@@ -122,8 +126,8 @@ pub use dropzone::{
 pub use focus::{FocusManager, FocusModality, FocusNode};
 #[cfg(feature = "full")]
 pub use form::{
-    FieldMeta, FieldOwnership, FieldValidationState, FormEngine, SubmissionSnapshot,
-    ValidationTicket,
+    FieldMeta, FieldOwnership, FieldValidationState, FormEngine, SubmissionKey, SubmissionReview,
+    SubmissionSnapshot, ValidationTicket,
 };
 #[cfg(any(
     feature = "pull_refresh",
