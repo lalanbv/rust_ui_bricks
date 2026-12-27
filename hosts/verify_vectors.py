@@ -1,0 +1,83 @@
+"""<summary>從封裝後的兩份交付物重新開窗。完成驗證前不更新基準、不修改使用者設定。</summary>"""
+from contextlib import redirect_stdout
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
+
+import kit
+import mac_preview
+import verify_integrated
+
+LOGOS = kit.HOSTS.parent / "assets/logo"
+
+
+def replay(program, *args, static=False):
+    """<summary>限定視窗存活時間。靜態檔案只接受明確的無動畫回覆，崩潰或逾時一律失敗。</summary>"""
+    result = subprocess.run([program, *args], text=True, capture_output=True, timeout=30)
+    if static:
+        if result.returncode != 1 or "此檔案沒有可播放的動畫" not in result.stderr:
+            raise ValueError(f"未正確拒絕靜態檔案 {result.returncode} {result.stderr}")
+        return "靜態圖拒絕動畫驗收"
+    if result.returncode:
+        raise ValueError(f"視窗無法完成檢查 {result.returncode} {result.stderr}")
+    return result.stdout.strip()
+
+
+def compare(program, work):
+    """<summary>兩份應用各自比對同一套已審查畫面，避免兩者同時改變仍誤判通過。</summary>"""
+    for width, pages in ((1180, "home board catalog dashboard records settings studio"),
+                         (450, "catalog records settings")):
+        for page in pages.split():
+            name = f"bricks-{page}-{width}.png"
+            target = work / name
+            action = "--capture-narrow" if width == 450 else "--capture-page"
+            args = ["--capture"] if page == "home" else [action, page]
+            replay(program, *args, target)
+            if target.read_bytes() != (kit.HOSTS / "evidence/egui" / name).read_bytes():
+                raise ValueError(f"交付畫面與基準不符 {name}")
+            print(f"比對通過 {name}", file=sys.stderr)
+
+
+def verify(work):
+    """<summary>先鎖版重建，再產生原始碼裡沒有的不同週期、半徑和配色，防止預設圖誤判成功。</summary>"""
+    with redirect_stdout(sys.stderr):
+        kit.verify_pair(kit.OUTPUT)
+    archive = kit.OUTPUT / (mac_preview.NAME + ".zip")
+    mac_preview.command("/usr/bin/ditto", "-x", "-k", archive, work)
+    app = work / mac_preview.NAME / (mac_preview.TITLE + ".app")
+    mac_preview.command("/usr/bin/codesign", "--verify", "--strict", "--deep", app)
+    with ZipFile(kit.OUTPUT / (kit.STARTER + ".zip")) as bundle:
+        bundle.extractall(work)
+    consumer = work / kit.STARTER / "鏽磚展廳"
+    binary = kit.generated_binary(consumer, locked=True)
+    original = (work / kit.STARTER / kit.NAME / "examples/orbit.svg").read_text()
+    source = original.replace("#ff6729", "#058a55").replace("#285eea", "#6a1eb1")
+    source = source.replace('dur="2s"', 'dur="1.6s"').replace('r="3.5"', 'r="4.5"')
+    if source == original:
+        raise ValueError("未產生獨立動畫圖檔")
+    fresh = work / "外部動畫.svg"
+    fresh.write_text(source)
+    # 擷取測試程序的完整配置紀錄，測量範圍由測試程式界定。
+    result = kit.cargo(work / kit.STARTER / kit.NAME, "test", "--locked", "-q", "--test", "svg",
+                       "--", "--nocapture", "--test-threads=1")
+    lines = [row for row in result.splitlines() if row.startswith(("匯入圖形", "十萬幀"))]
+    for origin, program in (("mac", app / "Contents/MacOS" / mac_preview.BINARY), ("starter", binary)):
+        lines.append(f"測試來源 {origin}")
+        lines.append(replay(program, "--check-animation"))
+        for path in (fresh, LOGOS / "mark.svg", LOGOS / "mark-dark.svg"):
+            lines.append(f"測試檔案 {path.name}")
+            lines.append(replay(program, "--check-svg", path))
+        lines.append(replay(program, "--check-svg", LOGOS / "mark-mono.svg", static=True))
+        folder = work / origin
+        folder.mkdir()
+        compare(program, folder)
+    report = "\n".join(lines)
+    verify_integrated.vectors(report)
+    print(report)
+
+
+if __name__ == "__main__":
+    with TemporaryDirectory(prefix="bricks-verify-") as tmp:
+        verify(Path(tmp).resolve())

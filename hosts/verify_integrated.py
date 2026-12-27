@@ -44,11 +44,37 @@ def allocations(data):
         "向量取樣次數或配置數異常")
 
 
+def vectors(text):
+    """<summary>逐項驗證執行時與內嵌圖，兩份交付物都必須實際播放、暫停並拒絕靜態圖。</summary>"""
+    rows = text.splitlines()
+    check(len(rows) == 29, "換圖、播放或暫停紀錄缺漏")
+    stats = (r"[0-9]+(?:\.[0-9]+)?(?:µs|ms|s) Stats \{ allocations: 0, deallocations: 0, "
+             r"reallocations: 0, bytes_allocated: 0, bytes_deallocated: 0, bytes_reallocated: 0 \}")
+    check(re.fullmatch("匯入圖形十萬幀取樣 " + stats, rows[0]), "匯入圖片取樣異常")
+    check(rows[1] == "匯入圖形連續替換 1000 次，逐次核對紋理識別與最後一次卸載", "歸還次數不符")
+    check(re.fullmatch("十萬幀時間軸及全圖層取樣 " + stats, rows[2]), "內嵌圖片取樣異常")
+    position = 3
+    for origin in ("mac", "starter"):
+        check(rows[position] == f"測試來源 {origin}", "應用來源重複或缺漏")
+        position += 1
+        for name in (None, "外部動畫.svg", "mark.svg", "mark-dark.svg"):
+            if name:
+                check(rows[position] == f"測試檔案 {name}", "測試圖片重複或缺漏")
+                position += 1
+            prefix, region = ("匯入動畫", "預覽") if name else ("原生動畫", "標誌")
+            match = re.fullmatch(prefix + r" (\d+) 毫秒，" + region + r"區域 (\d+) 個像素改變", rows[position])
+            check(match and int(match[1]) >= 2340 and int(match[2]) >= 12, "動畫像素未變或取樣未完成")
+            check(rows[position + 1] == "暫停後圖示逐像素一致", "暫停狀態未驗證")
+            position += 2
+        check(rows[position] == "靜態圖拒絕動畫驗收", "靜態圖未正確拒絕")
+        position += 1
+
+
 def desktop(text):
     """<summary>依程式獨立拆分，防止同一個正常結案掩蓋另一個視窗未釋放。</summary>"""
     results = [line for line in text.splitlines() if line.startswith("test result:")]
     tests = [re.match(r"test result: ok\. (\d+) passed; 0 failed; 0 ignored;", row) for row in results]
-    check(all(tests) and sum(int(test[1]) for test in tests) == 200, "桌面測試數或結果不符")
+    check(all(tests) and sum(int(test[1]) for test in tests) == 202, "桌面測試數或結果不符")
     expected = {f"{host}_{view}" for host in HOSTS for view in ("settings", "records")}
     parts = re.split(r"^檢查 (\w+)$", text, flags=re.M)
     check(len(parts) == 27 and set(parts[1::2]) == expected | {
@@ -81,13 +107,16 @@ def verify():
     """<summary>從逐筆事件重新計算報告，再核對視窗世代、動態圖示、外部程式與擷取結果。</summary>"""
     desktop(read("desktop"))
     allocations(read("allocations"))
+    vectors(read("import"))
+    check(read("allocations").splitlines()[-1] == read("import").splitlines()[2],
+          "內嵌動畫取樣不是同一輪")
     comparison()
     report = StringIO()
     with redirect_stdout(report):
         verify_latency.verify(RUN)
     check(report.getvalue() == read("latency"), "延遲報告與實測原始檔不符")
     verify_windows.verify(RUN / "windows.csv")
-    print("鏽磚本輪驗收紀錄一致，含 200 項測試、13 個視窗、79 條核心路徑、動態取樣及 10 張反向比對")
+    print("鏽磚本輪驗收紀錄一致，含 202 項測試、13 個視窗、79 條核心路徑、動態取樣、換圖 1,000 次及 10 張反向比對")
 
 
 if __name__ == "__main__":

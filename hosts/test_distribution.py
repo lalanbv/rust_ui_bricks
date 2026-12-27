@@ -43,6 +43,17 @@ class IntegratedEvidenceTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify_integrated.allocations(sample)
 
+    def test_vector_sources(self):
+        """<summary>兩個來源、三種匯入、靜態對照及配置量測缺一不可。</summary>"""
+        data = verify_integrated.read("import")
+        verify_integrated.vectors(data)
+        for before, after in (("allocations: 0", "allocations: 1"), ("1000 次", "999 次"),
+                              ("測試來源 starter", "測試來源 mac"), ("mark-dark.svg", "mark.svg"),
+                              ("預覽區域 ", "標誌區域 "), ("暫停後圖示逐像素一致", "未驗證"),
+                              ("靜態圖拒絕動畫驗收", "")):
+            with self.subTest(before=before), self.assertRaises(ValueError):
+                verify_integrated.vectors(data.replace(before, after, 1))
+
     def test_unclosed_window(self):
         """<summary>每個情境都要在自己的範圍內結案且只能結案一次。</summary>"""
         data = verify_integrated.read("desktop")

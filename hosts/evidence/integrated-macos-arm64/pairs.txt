@@ -1,17 +1,17 @@
-2026-12-27 16:08:43.917 pair_egui[97221:28722408] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+2026-12-27 17:15:51.811 pair_egui[52699:29267739] error messaging the mach port for IMKCFRunLoopWakeUpReliable
 Egui light 通過 89 項
 Gtk4 light 通過 89 項
-2026-12-27 16:09:02.983 pair_iced[97391:28725855] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+2026-12-27 17:16:08.349 pair_iced[52769:29268778] error messaging the mach port for IMKCFRunLoopWakeUpReliable
 Iced light 通過 89 項
+2026-12-27 17:16:51.529 pair_gpui[52813:29269314] error messaging the mach port for IMKCFRunLoopWakeUpReliable
 Gpui light 通過 89 項
 Tauri light 通過 89 項
-2026-12-27 16:09:36.696 pair_egui[97546:28728638] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+2026-12-27 17:17:06.238 pair_egui[53059:29272554] error messaging the mach port for IMKCFRunLoopWakeUpReliable
 Egui dark 通過 89 項
+2026-12-27 17:17:18.964 pair_gtk[53139:29273261] error messaging the mach port for IMKCFRunLoopWakeUpReliable
 Gtk4 dark 通過 89 項
-2026-12-27 16:09:55.868 pair_iced[98692:28747684] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+2026-12-27 17:17:32.245 pair_iced[53181:29273742] error messaging the mach port for IMKCFRunLoopWakeUpReliable
 Iced dark 通過 89 項
 Gpui dark 通過 89 項
 Tauri dark 通過 89 項
 通過 445 組，明暗合計 890 次。指紋取自交給宿主的共用 Rust 畫布。
-hosts/evidence/bricks-pairs.tsv: OK
-hosts/evidence/component-coverage.tsv: OK

@@ -147,6 +147,9 @@ case ${1:-} in
     kit)
         python3 -B hosts/kit.py
         ;;
+    verify-svg)
+        python3 -B hosts/verify_vectors.py
+        ;;
     mac-kit|mac-preview)
         cargo build --manifest-path hosts/Cargo.toml --locked -p rust-ui-bricks --features catalog --example egui_bento -q
         python3 -B hosts/mac_preview.py "$CARGO_TARGET_DIR/debug/examples"
@@ -184,7 +187,7 @@ case ${1:-} in
         cargo run --locked --manifest-path "$manifest" -p "bricks-$1" --example "${1}_${2}"
         ;;
     *)
-        print -u2 '用法  hosts/run.zsh {egui|gtk4|iced|gpui|tauri} {settings|records} 或 hosts/run.zsh {app|pairs|quick-start|bento-start|bento|settings|records|workspace|board|surfaces|preferences|dates|catalog|dashboard|kit|relm4|core|portable|portable-kit|test|check|windows|latency|package|mac-kit|mac-preview}'
+        print -u2 '用法  hosts/run.zsh {egui|gtk4|iced|gpui|tauri} {settings|records} 或 hosts/run.zsh {app|pairs|quick-start|bento-start|bento|settings|records|workspace|board|surfaces|preferences|dates|catalog|dashboard|kit|relm4|core|portable|portable-kit|test|check|windows|latency|package|mac-kit|mac-preview|verify-svg}'
         exit 2
         ;;
 esac
