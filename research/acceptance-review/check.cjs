@@ -167,6 +167,22 @@ async function inspect(browser, width, scheme) {
         await checkWidth(page);
     }
     await page.click('#reset');
+    // 跨視窗和同一欄亂序回覆都有 FORM-08。展開後必須能找到新測試的原始檔及行號。
+    for(const [group,ids] of [
+        ['表單驗證',['FORM-01','FORM-02','FORM-04','FORM-06','FORM-08','FORM-12','FORM-13','FORM-14',
+            'FORM-15','FORM-16','FORM-17','FORM-19','FORM-20','FORM-22']],
+        ['生命週期',['LC-31','LC-32','LC-33','LC-34','LC-36']],
+        ['公開介面',['API-02','API-22']],['不變條件',['INV-28','INV-29','INV-30']]]) {
+        await page.selectOption('#category',group);
+        for (const id of ids) {
+            await page.fill('#query',id);
+            const row = page.locator('summary').filter({hasText:id}).first();
+            await row.press('Enter');
+            assert.match(await page.textContent('details[open]'),/hosts\/workbench\/tests\/form_lifecycle[.]rs#\d+/);
+            await checkWidth(page);
+        }
+        await page.click('#reset');
+    }
     await page.selectOption('#category','搜尋單選');
     assert.match(await page.textContent('#count'), /共 24 筆/);
     for(const [id, source] of [['CMB-06', /combobox_delivery\.rs/], ['CMB-15', /combobox-contract-lab\/src\/lib\.rs/],
