@@ -105,6 +105,9 @@ def verify(target, binaries, runner):
             raise ValueError(f"測試缺漏或意外略過 {name} {excluded}")
         total += passed
         print(name, "通過", passed, "另行隔離", ignored)
+        if name == "combobox_delivery" and not {"bounded_page_checks_identity_before_touching_scratch",
+                "bounded_page_rejects_a_whole_bad_reply_and_retries_once"}.issubset(cases):
+            raise ValueError("搜尋整頁交付測試缺漏")
         if name == "window_cleanup":
             if not RECOVERABLE.union(DEATHS).issubset(cases):
                 raise ValueError("回呼故障案例缺漏")
@@ -133,7 +136,7 @@ def verify(target, binaries, runner):
         if name == "zero_gc_proof":
             counters(log)
     probes = len(DEATHS) if target == WASI else 0
-    if total + probes < 201:
+    if total + probes < 203:
         raise ValueError("核心測試缺漏")
     print(target, "測試檔", len(binaries), "一般通過", total, "獨立預期中止", probes)
 

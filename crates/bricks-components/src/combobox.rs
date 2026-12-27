@@ -17,12 +17,76 @@ pub enum ComboboxAction<T> {
     Blur,
 }
 
+/// <summary>外部單頁搜尋的狀態。只有成功頁面能參與導覽，損壞的頁面不會取代上一份資料。</summary>
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ComboboxPage {
+    #[default]
+    Idle,
+    Loading,
+    Ready,
+    Empty,
+    AllDisabled,
+    Failed,
+    OverCapacity,
+    DuplicateKey,
+    /// <summary>舊版任意容器入口。清單和鍵的有效性由呼叫端自行核對。</summary>
+    CallerValidated,
+}
+
+impl ComboboxPage {
+    /// <summary>這三種終態都保留使用者草稿。再次展開會簽發新請求，不能重用舊票。</summary>
+    pub const fn retryable(self) -> bool {
+        matches!(self, Self::Failed | Self::OverCapacity | Self::DuplicateKey)
+    }
+
+    /// <summary>欄位已展開但沒有可選目標時，方向鍵和確認鍵只由搜尋框消費。</summary>
+    pub const fn blocks_selection(self) -> bool {
+        self.retryable() || matches!(self, Self::Loading | Self::Empty | Self::AllDisabled)
+    }
+
+    /// <summary>共用搜尋狀態文字。全部停用時保留各列副標，不以空清單代替。</summary>
+    pub const fn message(self) -> &'static str {
+        match self {
+            Self::Loading => "查詢中…",
+            Self::Failed => "查詢失敗",
+            Self::OverCapacity => "結果超過容量，請縮小搜尋範圍",
+            Self::DuplicateKey => "結果含重複識別，無法顯示",
+            Self::AllDisabled => "目前沒有可選的項目",
+            _ => "沒有符合的選項",
+        }
+    }
+
+    /// <summary>先檢查容量，再以呼叫端提供的暫存空間排序鍵。原始順序、標籤和副標題保持不變。</summary>
+    fn inspect(rows: &[ComboboxOption<'_>], scratch: &mut [u64]) -> Self {
+        if rows.is_empty() {
+            return Self::Empty;
+        }
+        let Some(keys) = scratch.get_mut(..rows.len()) else {
+            return Self::OverCapacity;
+        };
+        let mut enabled = false;
+        for (key, row) in keys.iter_mut().zip(rows) {
+            *key = row.id;
+            enabled |= row.enabled;
+        }
+        // 不穩定排序只處理暫存鍵，不配置堆積空間。跨停用列的重鍵也必須拒絕整頁。
+        keys.sort_unstable();
+        if keys.windows(2).any(|pair| pair[0] == pair[1]) {
+            Self::DuplicateKey
+        } else if enabled {
+            Self::Ready
+        } else {
+            Self::AllDisabled
+        }
+    }
+}
+
 /// <summary>每個掛載持有一份。傳入借用字串時不需要配置器，原生介面可使用 String。</summary>
 pub struct ComboboxState<T> {
     model: Control<ComboboxEngine>,
     draft: T,
     remote: bool,
-    pending: bool,
+    page: ComboboxPage,
 }
 
 impl<T> fmt::Debug for ComboboxState<T> {
@@ -30,7 +94,7 @@ impl<T> fmt::Debug for ComboboxState<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ComboboxState")
             .field("model", &self.model)
-            .field("pending", &self.pending)
+            .field("page", &self.page)
             .finish_non_exhaustive()
     }
 }
@@ -58,7 +122,7 @@ impl<T: Default + AsRef<str>> ComboboxState<T> {
             model: Control::new(mount, ComboboxEngine::new(confirmed))?,
             draft: T::default(),
             remote: false,
-            pending: false,
+            page: ComboboxPage::Idle,
         })
     }
 
@@ -97,7 +161,9 @@ impl<T: Default + AsRef<str>> ComboboxState<T> {
 
     /// <summary>提交時由應用另行比對完整資料的有效性，外部查詢結果可能只有部分清單。</summary>
     pub const fn can_submit(&self) -> bool {
-        self.enabled() && self.model.value().can_submit() && !self.pending
+        self.enabled()
+            && self.model.value().can_submit()
+            && !matches!(self.page, ComboboxPage::Loading)
     }
 
     /// <summary>停用時也要移除候選操作並阻擋提交。</summary>
@@ -111,7 +177,7 @@ impl<T: Default + AsRef<str>> ComboboxState<T> {
             let mut next = *self.model.value();
             next.blur();
             self.model.replace_enabled(next, enabled)?;
-            self.pending = false;
+            self.page = ComboboxPage::Idle;
         }
         Ok(())
     }
@@ -120,7 +186,7 @@ impl<T: Default + AsRef<str>> ComboboxState<T> {
     pub fn reset(&mut self, confirmed: u64) -> Result<(), EditError> {
         self.model.replace(ComboboxEngine::new(confirmed))?;
         self.draft = T::default();
-        self.pending = false;
+        self.page = ComboboxPage::Idle;
         Ok(())
     }
 
@@ -138,24 +204,63 @@ impl<T: Default + AsRef<str>> ComboboxState<T> {
 
     /// <summary>只對新的版次啟動一次外部查詢。重繪不會推進版次。</summary>
     pub fn request(&self) -> Option<(EditStamp, &str)> {
-        self.pending.then(|| (self.stamp(), self.query()))
+        matches!(self.page, ComboboxPage::Loading).then(|| (self.stamp(), self.query()))
     }
 
-    /// <summary>先核對掛載和版次，成功才原地替換應用的結果。遲到、重複或跨欄回覆不會清空現有清單。</summary>
-    pub fn resolve<R>(&mut self, reply: Proposal<R>, current: &mut R) -> Result<(), EditError> {
+    /// <summary>讀取外部查詢的本輪狀態。重繪、錯票與重複回覆不會推進狀態。</summary>
+    pub const fn page(&self) -> ComboboxPage {
+        self.page
+    }
+
+    /// <summary>所有外部完成路徑都先驗證來源與等待狀態。過期回覆甚至不能寫入暫存鍵。</summary>
+    fn checked_reply<R>(&self, reply: Proposal<R>) -> Result<R, EditError> {
         let rows = self.model.check(reply)?;
-        if !self.pending {
+        if self.page != ComboboxPage::Loading {
             return Err(EditError::Invalid);
         }
+        Ok(rows)
+    }
+
+    /// <summary>整頁接收外部候選。空頁用 Some 表示，供應者失敗傳 None。暫存鍵數量就是本次容量。</summary>
+    /// <remarks>回傳 Ok 表示已消耗請求票，仍須按頁面狀態顯示提示。僅成功時替換 current。
+    /// 外部資料必須在這次發布後保持不變，換頁請重新查詢。應用持有的容器可能有自己的析構成本。</remarks>
+    pub fn resolve_page<'a, R: AsRef<[ComboboxOption<'a>]>>(
+        &mut self,
+        reply: Proposal<Option<R>>,
+        current: &mut R,
+        scratch: &mut [u64],
+    ) -> Result<ComboboxPage, EditError> {
+        let rows = self.checked_reply(reply)?;
+        let page = match &rows {
+            Some(rows) => ComboboxPage::inspect(rows.as_ref(), scratch),
+            None => ComboboxPage::Failed,
+        };
+        // 先確保版次能前進，才消耗請求。錯頁不替換舊資料，且原有候選不能重新參與輸入。
         self.model.invalidate()?;
-        self.pending = false;
+        self.page = page;
+        if let Some(rows) = rows.filter(|_| !page.retryable()) {
+            *current = rows;
+        }
+        Ok(page)
+    }
+
+    /// <remarks>此入口供應用已驗證的任意容器使用。外部候選建議改用 resolve_page 核對整頁。</remarks>
+    /// <summary>先核對掛載和版次，成功才原地替換應用的結果。遲到、重複或跨欄回覆不會清空現有清單。</summary>
+    pub fn resolve<R>(&mut self, reply: Proposal<R>, current: &mut R) -> Result<(), EditError> {
+        let rows = self.checked_reply(reply)?;
+        self.model.invalidate()?;
+        self.page = ComboboxPage::CallerValidated;
         *current = rows;
         Ok(())
     }
 
     /// <summary>清單、鍵盤與點擊共用相同篩選條件。外部模式信任本輪查詢的結果次序與比對規則。</summary>
     pub fn visible(&self, item: &ComboboxOption<'_>) -> bool {
-        if !self.expanded() || self.pending {
+        if !self.expanded()
+            || self.page == ComboboxPage::Loading
+            || self.page.retryable()
+            || self.page == ComboboxPage::Empty
+        {
             return false;
         }
         let text = self.query().trim().as_bytes();
@@ -177,21 +282,27 @@ impl<T: Default + AsRef<str>> ComboboxState<T> {
         use ComboboxAction as Action;
         let action = self.model.check(proposal)?;
         let mut next = *self.model.value();
-        let mut pending = self.pending;
+        let mut page = self.page;
         let mut draft = None;
         let decision = match action {
-            Action::Open if !self.expanded() => {
-                pending = self.remote;
+            Action::Open if !self.expanded() || self.page.retryable() => {
+                if self.remote {
+                    page = ComboboxPage::Loading;
+                }
                 next.open()
             }
             Action::Input(text) => {
-                pending = self.remote;
+                if self.remote {
+                    page = ComboboxPage::Loading;
+                }
                 draft = Some(text);
                 next.on_edit()
             }
             Action::Cancel => next.escape(),
             Action::Blur => next.blur(),
-            _ if !self.expanded() || self.pending => return Err(EditError::Invalid),
+            _ if !self.expanded() || self.page.blocks_selection() => {
+                return Err(EditError::Invalid);
+            }
             Action::Next | Action::Previous => {
                 next.move_visible(rows, matches!(action, Action::Next), |row| {
                     self.visible(row)
@@ -223,7 +334,11 @@ impl<T: Default + AsRef<str>> ComboboxState<T> {
             return Err(EditError::Invalid);
         }
         self.model.replace(next)?;
-        self.pending = pending && self.expanded();
+        self.page = if self.expanded() {
+            page
+        } else {
+            ComboboxPage::Idle
+        };
         if !next.is_unresolved() {
             self.draft = T::default();
         } else if let Some(text) = draft {

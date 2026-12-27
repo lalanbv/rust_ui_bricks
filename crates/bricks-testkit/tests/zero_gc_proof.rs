@@ -421,7 +421,7 @@ fn measure_form_controls() {
     // 量測借用字串與固定結果緩衝區。包括舊查詢晚到、收到正式結果及鍵盤確認，不包括宿主繪製。
     measure_zero_gc("combobox_reply", 10_000, || {
         use bricks_behavior::ComboboxOption;
-        use bricks_components::{ComboboxAction as Action, ComboboxState, EditError};
+        use bricks_components::{ComboboxAction as Action, ComboboxPage, ComboboxState, EditError};
         let mut field = ComboboxState::remote(black_box(mount), 1).unwrap();
         let mut rows = [ComboboxOption {
             id: 1,
@@ -442,9 +442,35 @@ fn measure_form_controls() {
             secondary: "港區",
             ..rows[0]
         }];
+        // CMB-06。量測錯頁拒絕與重試。重複鍵放在最後，確實走完固定容量的排序檢查。
+        let mut scratch = [0; 64];
+        let mut invalid = core::array::from_fn::<_, 64, _>(|i| ComboboxOption {
+            id: (64 - i) as u64,
+            ..rows[0]
+        });
+        invalid[63].id = invalid[0].id;
+        let mut previous = &rows[..];
+        assert_eq!(
+            field.resolve_page(
+                current.propose(Some(black_box(&invalid[..]))),
+                &mut previous,
+                &mut scratch
+            ),
+            Ok(ComboboxPage::DuplicateKey)
+        );
+        assert_eq!(previous[0].id, 1);
         field
-            .resolve(current.propose(black_box(next)), &mut rows)
+            .update(field.stamp().propose(Action::Open), &rows)
             .unwrap();
+        let retry = field.request().unwrap().0;
+        assert_eq!(
+            field.resolve_page(
+                retry.propose(Some(black_box(next))),
+                &mut rows,
+                &mut scratch
+            ),
+            Ok(ComboboxPage::Ready)
+        );
         assert_eq!(
             field.resolve(black_box(late), &mut rows),
             Err(EditError::Stale)

@@ -1,6 +1,6 @@
 //! 同名候選、重排和外部回覆都以當時的資料鍵和版次為準。
 use bricks_components::{
-    ComboboxAction as Action, ComboboxState, EditError,
+    ComboboxAction as Action, ComboboxPage as Page, ComboboxState, EditError,
     behavior::{ComboboxDecision, ComboboxEngine, ComboboxOption},
     tokens::{BricksError, IdAllocator},
 };
@@ -177,5 +177,161 @@ fn blur_disable_and_reset() -> Result<(), BricksError> {
     }
     assert!(field.can_submit());
     assert_eq!(rows, STOPS);
+    Ok(())
+}
+
+/// <summary>CMB-05、CMB-06。供應者失敗、容量不足、同鍵重複、零列和全停用應有獨立狀態。</summary>
+#[test]
+fn bounded_page_rejects_a_whole_bad_reply_and_retries_once() -> Result<(), BricksError> {
+    let mut field = ComboboxState::remote(IdAllocator::new().next_id()?, 10)?;
+    let mut rows = &STOPS[..];
+    let duplicate = [
+        STOPS[0],
+        STOPS[2],
+        ComboboxOption {
+            enabled: false,
+            ..STOPS[0]
+        },
+    ];
+    let mut scratch = [0; 3];
+    field
+        .update(field.stamp().propose(Action::Input("北")), rows)
+        .unwrap();
+    for (reply, limit, expected) in [
+        (None, 3, Page::Failed),
+        (Some(&STOPS[..]), 2, Page::OverCapacity),
+        (Some(&duplicate[..]), 3, Page::DuplicateKey),
+    ] {
+        let ticket = field.request().unwrap().0;
+        assert_eq!(field.page(), Page::Loading);
+        assert_eq!(
+            field.resolve_page(ticket.propose(reply), &mut rows, &mut scratch[..limit]),
+            Ok(expected)
+        );
+        assert_eq!(rows, &STOPS);
+        assert!(!field.can_submit());
+        assert!(field.request().is_none());
+        assert!(rows.iter().all(|row| !field.visible(row)));
+        let retry = field.stamp().propose(Action::Open);
+        for input in [
+            Action::Choose(21),
+            Action::Next,
+            Action::Previous,
+            Action::Confirm,
+        ] {
+            assert_eq!(
+                field.update(field.stamp().propose(input), rows),
+                Err(EditError::Invalid)
+            );
+        }
+        assert_eq!(field.active_key(), None);
+        assert_eq!((field.confirmed(), field.query()), (10, "北"));
+        assert_eq!(
+            field.resolve_page(ticket.propose(Some(&STOPS[2..])), &mut rows, &mut scratch),
+            Err(EditError::Stale)
+        );
+        assert_eq!(field.page(), expected);
+        field.update(retry.clone(), rows).unwrap();
+        assert_eq!(field.update(retry, rows), Err(EditError::Stale));
+        assert_ne!(field.request().unwrap().0, ticket);
+    }
+    let stamp = field.stamp();
+    assert_eq!(
+        field.resolve_page(stamp.propose(Some(&STOPS[..0])), &mut rows, &mut []),
+        Ok(Page::Empty)
+    );
+    assert!(rows.is_empty());
+    assert!(!field.page().retryable());
+    assert_eq!(
+        field.update(field.stamp().propose(Action::Confirm), rows),
+        Err(EditError::Invalid)
+    );
+    field
+        .update(field.stamp().propose(Action::Input("北")), rows)
+        .unwrap();
+    assert_eq!(
+        field.resolve_page(
+            field.stamp().propose(Some(&STOPS[1..2])),
+            &mut rows,
+            &mut scratch[..1]
+        ),
+        Ok(Page::AllDisabled)
+    );
+    assert!(field.visible(&rows[0]));
+    assert_eq!(
+        field.update(field.stamp().propose(Action::Choose(11)), rows),
+        Err(EditError::Invalid)
+    );
+    assert_eq!(field.confirmed(), 10);
+    assert!(!field.can_submit());
+    field
+        .update(field.stamp().propose(Action::Cancel), rows)
+        .unwrap();
+    assert_eq!(field.page(), Page::Idle);
+    assert!(field.can_submit());
+    Ok(())
+}
+
+/// <summary>CMB-03、CMB-05、CMB-07。先核對票才碰暫存，原順序與同名副標均保留。</summary>
+#[test]
+fn bounded_page_checks_identity_before_touching_scratch() -> Result<(), BricksError> {
+    let mut ids = IdAllocator::new();
+    let mut field = ComboboxState::remote(ids.next_id()?, 10)?;
+    let mut other = ComboboxState::remote(ids.next_id()?, 10)?;
+    let mut rows = [STOPS[1]; 3];
+    let mut scratch = [99; 4];
+    for target in [&mut field, &mut other] {
+        target
+            .update(target.stamp().propose(Action::Input("北")), &rows)
+            .unwrap();
+    }
+    let old = field.stamp();
+    field
+        .update(old.propose(Action::Input("北")), &rows)
+        .unwrap();
+    for (stamp, error) in [
+        (old, EditError::Stale),
+        (other.stamp(), EditError::ForeignMount),
+    ] {
+        assert_eq!(
+            field.resolve_page(stamp.propose(Some(STOPS)), &mut rows, &mut scratch),
+            Err(error)
+        );
+        assert_eq!(scratch, [99; 4]);
+        assert_eq!(field.page(), Page::Loading);
+    }
+    let unordered = [STOPS[2], STOPS[1], STOPS[0]];
+    let current = field.stamp();
+    assert_eq!(
+        field.resolve_page(current.propose(Some(unordered)), &mut rows, &mut scratch),
+        Ok(Page::Ready)
+    );
+    assert_eq!(rows, unordered);
+    assert_eq!(scratch[3], 99);
+    assert_eq!(
+        field.resolve_page(current.propose(None), &mut rows, &mut scratch),
+        Err(EditError::Stale)
+    );
+    for key in [21, 10] {
+        field
+            .update(field.stamp().propose(Action::Next), &rows)
+            .unwrap();
+        assert_eq!(field.active_key(), Some(key));
+    }
+    assert_eq!(
+        field.update(field.stamp().propose(Action::Next), &rows),
+        Err(EditError::Invalid)
+    );
+    assert_eq!(field.active_key(), Some(10));
+    field
+        .update(field.stamp().propose(Action::Previous), &rows)
+        .unwrap();
+    field
+        .update(field.stamp().propose(Action::Confirm), &rows)
+        .unwrap();
+    assert_eq!(
+        (field.page(), field.confirmed(), field.query()),
+        (Page::Idle, 21, "")
+    );
     Ok(())
 }
