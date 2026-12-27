@@ -2,7 +2,7 @@
 use super::{
     Styles,
     bricks::{
-        ComboboxAction as Action, ComboboxState, EditError,
+        ComboboxAction as Action, ComboboxPage, ComboboxState, EditError,
         behavior::ComboboxOption,
         tokens::{BricksError, IdAllocator},
     },
@@ -41,16 +41,48 @@ pub(super) fn check(_styles: Styles<'_>, ids: &mut IdAllocator) -> Result<(), Br
         .update(state.stamp().propose(Action::Input("港".into())), &rows)
         .unwrap();
     let current = state.request().unwrap().0;
-    state.resolve(current.propose(ROWS), &mut rows).unwrap();
+    // CMB-05、CMB-06。有效頁、拒絕和重試共用同一套版次，錯頁不會留下可點的舊候選。
+    let mut scratch = [0; 3];
+    assert_eq!(
+        state.resolve_page(current.propose(Some(ROWS)), &mut rows, &mut scratch),
+        Ok(ComboboxPage::Ready)
+    );
     assert_eq!(
         state.resolve(old.propose([ROWS[0]; 3]), &mut rows),
         Err(EditError::Stale)
     );
     assert_eq!(rows, ROWS);
+    state
+        .update(state.stamp().propose(Action::Input("港".into())), &rows)
+        .unwrap();
+    let bad = state.request().unwrap().0;
+    assert_eq!(
+        state.resolve_page(bad.propose(Some([ROWS[0]; 3])), &mut rows, &mut scratch),
+        Ok(ComboboxPage::DuplicateKey)
+    );
+    assert_eq!(rows, ROWS);
+    assert!(!state.visible(&rows[0]));
+    state
+        .update(state.stamp().propose(Action::Open), &rows)
+        .unwrap();
+    let retry = state.request().unwrap().0;
+    assert_ne!(retry, bad);
+    assert_eq!(
+        state.resolve_page(retry.propose(None), &mut rows, &mut scratch),
+        Ok(ComboboxPage::Failed)
+    );
     #[cfg(feature = "egui")]
-    immediate(_styles, ComboboxState::new(ids.next_id()?, 3)?);
+    immediate(
+        _styles,
+        ComboboxState::new(ids.next_id()?, 3)?,
+        ComboboxState::remote(ids.next_id()?, 3)?,
+    );
     #[cfg(feature = "iced")]
-    messages(_styles, ComboboxState::new(ids.next_id()?, 3)?);
+    messages(
+        _styles,
+        ComboboxState::new(ids.next_id()?, 3)?,
+        ComboboxState::remote(ids.next_id()?, 3)?,
+    );
     #[cfg(any(feature = "egui", feature = "iced"))]
     super::search_scroll::check(_styles, ids)?;
     Ok(())
@@ -58,7 +90,11 @@ pub(super) fn check(_styles: Styles<'_>, ids: &mut IdAllocator) -> Result<(), Br
 
 /// <summary>組字時不把預編輯當查詢，換色保留鍵盤焦點，退出鍵和確認鍵只處理候選。</summary>
 #[cfg(feature = "egui")]
-fn immediate(styles: Styles<'_>, mut state: ComboboxState<String>) {
+fn immediate(
+    styles: Styles<'_>,
+    mut state: ComboboxState<String>,
+    mut remote: ComboboxState<String>,
+) {
     use bricks_egui::{
         combobox,
         egui::{self, Context, Event, ImeEvent, Key, Modifiers, RawInput, accesskit::Role},
@@ -177,11 +213,27 @@ fn immediate(styles: Styles<'_>, mut state: ComboboxState<String>) {
     state.set_enabled(false).unwrap();
     assert!(!draw(&mut state, vec![Event::Text("河".into())]).enabled());
     assert!(state.query().is_empty());
+    let mut previous = ROWS;
+    draw(&mut remote, vec![]).request_focus();
+    draw(&mut remote, vec![Event::Paste("北".into())]);
+    let failed = remote.request().unwrap().0;
+    remote
+        .resolve_page(failed.propose(None), &mut previous, &mut [])
+        .unwrap();
+    draw(&mut remote, vec![key(Key::ArrowDown)]);
+    assert_eq!(remote.page(), ComboboxPage::Failed);
+    draw(&mut remote, vec![key(Key::Enter)]);
+    assert_ne!(remote.request().unwrap().0, failed);
+    assert_eq!((remote.confirmed(), remote.query()), (3, "北"));
 }
 
 /// <summary>保留輸入框的原生樹並重建檢視。用真實佈局座標點擊，重播組字、方向鍵與視窗失焦。</summary>
 #[cfg(feature = "iced")]
-fn messages(styles: Styles<'_>, mut state: ComboboxState<String>) {
+fn messages(
+    styles: Styles<'_>,
+    mut state: ComboboxState<String>,
+    mut remote: ComboboxState<String>,
+) {
     use bricks_iced::{
         combobox,
         iced::{
@@ -320,4 +372,16 @@ fn messages(styles: Styles<'_>, mut state: ComboboxState<String>) {
     send(&mut state, press(), p);
     send(&mut state, release(), p);
     assert!(!state.expanded());
+    let mut previous = ROWS;
+    send(&mut remote, press(), p);
+    send(&mut remote, release(), p);
+    let failed = remote.request().unwrap().0;
+    remote
+        .resolve_page(failed.propose(None), &mut previous, &mut [])
+        .unwrap();
+    send(&mut remote, down(), p);
+    assert_eq!(remote.page(), ComboboxPage::Failed);
+    send(&mut remote, key(Named::Enter, Code::Enter), p);
+    assert_ne!(remote.request().unwrap().0, failed);
+    assert_eq!(remote.confirmed(), 3);
 }

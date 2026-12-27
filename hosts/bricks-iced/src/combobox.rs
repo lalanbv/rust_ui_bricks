@@ -1,8 +1,8 @@
 //! 使用原生輸入框與可捲動候選列，在同一個檢視中處理方向鍵、取消和失焦。
 use super::{Component, Interaction, Styles, Theme, color, input_style, widget};
 use bricks_components::{
-    ComboboxAction as Action, ComboboxState, EditStamp, Proposal, behavior::ComboboxOption,
-    tokens::MountId,
+    ComboboxAction as Action, ComboboxPage, ComboboxState, EditStamp, Proposal,
+    behavior::ComboboxOption, tokens::MountId,
 };
 use iced::{
     Element, Event, Length, Rectangle, Renderer, Size,
@@ -89,11 +89,12 @@ pub fn combobox<'a, Message: Clone + 'a>(
             keys.push((item.id, item.enabled));
         }
         if keys.is_empty() {
-            options = options.push(widget::text(if state.request().is_some() {
-                "查詢中…"
-            } else {
-                "沒有符合的選項"
-            }));
+            options = options.push(widget::text(state.page().message()).color(color(palette.sub)));
+            if state.page().retryable() {
+                options = options.push(
+                    widget::button(widget::text("重試")).on_press(stamp.propose(Action::Open)),
+                );
+            }
         }
         body = body.push(
             widget::scrollable(options)
@@ -108,6 +109,7 @@ pub fn combobox<'a, Message: Clone + 'a>(
         stamp,
         enabled: state.enabled(),
         open: state.expanded(),
+        page: state.page(),
         unresolved: spec.unresolved,
     };
     widget::column![
@@ -127,6 +129,7 @@ struct SearchField<'a> {
     stamp: EditStamp,
     enabled: bool,
     open: bool,
+    page: ComboboxPage,
     unresolved: bool,
 }
 
@@ -284,6 +287,16 @@ impl Widget<Change, Theme, Renderer> for SearchField<'_> {
                     modifiers,
                     ..
                 }) if modifiers.is_empty() && !state.composing => {
+                    if self.open
+                        && self.page.blocks_selection()
+                        && matches!(key, Named::ArrowDown | Named::ArrowUp | Named::Enter)
+                    {
+                        if *key == Named::Enter && self.page.retryable() {
+                            shell.publish(self.stamp.propose(Action::Open));
+                        }
+                        shell.capture_event();
+                        return;
+                    }
                     let action = match key {
                         Named::ArrowDown if self.open => Some(Action::Next),
                         Named::ArrowUp if self.open => Some(Action::Previous),

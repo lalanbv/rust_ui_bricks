@@ -30,6 +30,12 @@ pub fn combobox(
             let mut key = |k| i.consume_key(Modifiers::NONE, k);
             if (spec.expanded || spec.unresolved) && key(Key::Escape) {
                 Some(Action::Cancel)
+            } else if spec.expanded && state.page().blocks_selection() {
+                // 佔用搜尋導覽鍵，避免穿透至外層。只有失敗後的新確認才發出重試。
+                let enter = key(Key::Enter);
+                key(Key::ArrowDown);
+                key(Key::ArrowUp);
+                (enter && state.page().retryable()).then_some(Action::Open)
             } else if key(Key::ArrowDown) {
                 Some(if spec.expanded {
                     Action::Next
@@ -168,11 +174,14 @@ pub fn combobox(
                             }
                         }
                         if count == 0 {
-                            ui.label(if state.request().is_some() {
-                                "查詢中…"
-                            } else {
-                                "沒有符合的選項"
-                            });
+                            ui.label(state.page().message());
+                            if state.page().retryable()
+                                && ui.button("重試").clicked()
+                                && action.is_none()
+                            {
+                                action = Some(Action::Open);
+                                response.request_focus();
+                            }
                         }
                     });
             });
