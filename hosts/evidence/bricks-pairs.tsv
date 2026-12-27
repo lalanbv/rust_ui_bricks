@@ -169,11 +169,11 @@ bricks.data_list	Gtk4	3	9a712920407b4d21	aaeba95e9ab7966d	775ec89d452d4c18	54885
 bricks.data_list	Iced	3	9a712920407b4d21	aaeba95e9ab7966d	775ec89d452d4c18	54885e3443e4aae5	明細 · 冬季刊 · 海岸設計室 · 待取件	##冬季刊&!點選明細
 bricks.data_list	Gpui	3	9a712920407b4d21	aaeba95e9ab7966d	775ec89d452d4c18	54885e3443e4aae5	明細 · 冬季刊 · 海岸設計室 · 待取件	##冬季刊&!點選明細
 bricks.data_list	Tauri	3	9a712920407b4d21	aaeba95e9ab7966d	775ec89d452d4c18	54885e3443e4aae5	明細 · 冬季刊 · 海岸設計室 · 待取件	##冬季刊&!點選明細
-bricks.data_table	Egui	6	89323b2aec6a1969	8689986cf804198d	a7a0b6e5ed0d784e	cdd44836018eb21b	票價|票價	↓&^¥1240<¥1050&!京都
-bricks.data_table	Gtk4	6	89323b2aec6a1969	8689986cf804198d	a7a0b6e5ed0d784e	cdd44836018eb21b	票價|票價	↓&^¥1240<¥1050&!京都
-bricks.data_table	Iced	6	89323b2aec6a1969	8689986cf804198d	a7a0b6e5ed0d784e	cdd44836018eb21b	票價|票價	↓&^¥1240<¥1050&!京都
-bricks.data_table	Gpui	6	89323b2aec6a1969	8689986cf804198d	a7a0b6e5ed0d784e	cdd44836018eb21b	票價|票價	↓&^¥1240<¥1050&!京都
-bricks.data_table	Tauri	6	89323b2aec6a1969	8689986cf804198d	a7a0b6e5ed0d784e	cdd44836018eb21b	票價|票價	↓&^¥1240<¥1050&!京都
+bricks.data_table	Egui	6	89323b2aec6a1969	55444dc6b67e99d0	a7a0b6e5ed0d784e	96cdbe908d9213d2	票價|票價	↓&^¥1240<¥1050&!京都
+bricks.data_table	Gtk4	6	89323b2aec6a1969	55444dc6b67e99d0	a7a0b6e5ed0d784e	96cdbe908d9213d2	票價|票價	↓&^¥1240<¥1050&!京都
+bricks.data_table	Iced	6	89323b2aec6a1969	55444dc6b67e99d0	a7a0b6e5ed0d784e	96cdbe908d9213d2	票價|票價	↓&^¥1240<¥1050&!京都
+bricks.data_table	Gpui	6	89323b2aec6a1969	55444dc6b67e99d0	a7a0b6e5ed0d784e	96cdbe908d9213d2	票價|票價	↓&^¥1240<¥1050&!京都
+bricks.data_table	Tauri	6	89323b2aec6a1969	55444dc6b67e99d0	a7a0b6e5ed0d784e	96cdbe908d9213d2	票價|票價	↓&^¥1240<¥1050&!京都
 bricks.stat_card	Egui	3	26e09f5f4b579298	b0d522a6133852d1	b82f15277f7ed5fa	4fe1080bf05305c2	增加同行人數	¥3848
 bricks.stat_card	Gtk4	3	26e09f5f4b579298	b0d522a6133852d1	b82f15277f7ed5fa	4fe1080bf05305c2	增加同行人數	¥3848
 bricks.stat_card	Iced	3	26e09f5f4b579298	b0d522a6133852d1	b82f15277f7ed5fa	4fe1080bf05305c2	增加同行人數	¥3848
