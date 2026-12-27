@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自定義風格與版面工坊 · Rust UI Bricks</title>
+<link rel="stylesheet" href="bricks.css">
+<link rel="stylesheet" href="studio.css">
+<script src="shared.js" defer></script>
+<script src="studio.js" defer></script>
+</head>
+<body>
+<div id="bricks-bg-layer" aria-hidden="true"></div>
+<div id="bricks-bg-scrim" aria-hidden="true"></div>
+<header id="mast"></header>
+
+<main>
+    <div class="page-heading">
+        <div>
+            <h1>自定義風格、背景圖片與分區區塊工坊</h1>
+            <p>一站式體驗賽博朋克、二次元、漫畫風、五大遊戲風格，自由調整自定義色彩（自動 WCAG 2.2 驗算）、背景與圖片、獨立風格分區與可編排區塊，並匯出嚴格 <code>.bricks.json</code>。</p>
+        </div>
+        <div class="row">
+            <button type="button" class="primary" id="btn-export-json" data-icon="export">匯出 .bricks.json</button>
+            <button type="button" class="soft" id="btn-reset-studio" data-icon="reset">重設工坊</button>
+        </div>
+    </div>
+
+    <!-- 一鍵風格原型列 -->
+    <section class="sheet studio-presets" aria-label="一鍵美學風格包">
+        <div class="row between">
+            <strong>一鍵套用主題風格包（StyleArchetype · 對應 Rust CustomStylePack）</strong>
+            <span class="badge badge-ok" id="studio-wcag-badge">WCAG 2.2 合格</span>
+        </div>
+        <div class="preset-grid" id="style-pack-grid" role="group" aria-label="預設主題風格包">
+            <button type="button" class="pack-card" data-pack="cyberpunk" aria-pressed="false">
+                <span class="pack-tag mono">CYBERPUNK</span>
+                <strong>賽博朋克 · 霓虹夜城</strong>
+                <span class="small">電青霓虹＋掃描線＋銳利切角</span>
+            </button>
+            <button type="button" class="pack-card" data-pack="anime" aria-pressed="false">
+                <span class="pack-tag mono">ANIME CEL</span>
+                <strong>二次元 · 晴空賽璐璐</strong>
+                <span class="small">櫻粉晴空＋硬邊陰影＋柔和圓角</span>
+            </button>
+            <button type="button" class="pack-card" data-pack="manga" aria-pressed="false">
+                <span class="pack-tag mono">MANGA INK</span>
+                <strong>漫畫風 · 黑白網點墨韻</strong>
+                <span class="small">純墨粗框＋硬切投影＋網點紙感</span>
+            </button>
+            <button type="button" class="pack-card" data-pack="scifi" aria-pressed="false">
+                <span class="pack-tag mono">GAME · SCI-FI</span>
+                <strong>科幻戰術 · 軌道 HUD</strong>
+                <span class="small">雷達青＋裝甲線框＋六角網格</span>
+            </button>
+            <button type="button" class="pack-card" data-pack="rpg" aria-pressed="false">
+                <span class="pack-tag mono">GAME · RPG</span>
+                <strong>奇幻史詩 · 鎏金公會</strong>
+                <span class="small">羊皮紙質＋雙層鎏金＋溫煦暖光</span>
+            </button>
+            <button type="button" class="pack-card" data-pack="pixel" aria-pressed="false">
+                <span class="pack-tag mono">GAME · 8-BIT</span>
+                <strong>復古街機 · 像素電玩</strong>
+                <span class="small">零圓角階梯框＋街機金＋像素網格</span>
+            </button>
+            <button type="button" class="pack-card" data-pack="cozy" aria-pressed="false">
+                <span class="pack-tag mono">GAME · COZY</span>
+                <strong>治癒休閒 · 薄荷小島</strong>
+                <span class="small">薄荷柔綠＋賽璐璐柔光＋寬適留白</span>
+            </button>
+            <button type="button" class="pack-card" data-pack="esports" aria-pressed="false">
+                <span class="pack-tag mono">GAME · ESPORTS</span>
+                <strong>電競競技 · 碳纖戰場</strong>
+                <span class="small">極光螢光綠＋高反差排行榜</span>
+            </button>
+        </div>
+    </section>
+
+    <!-- 四大自定義控制台分頁 -->
+    <div class="studio-workspace">
+        <section class="sheet controls-pane" aria-label="自定義屬性編輯盤">
+            <div class="pill-tabs" role="tablist" aria-label="自定義工坊分類" id="studio-tabs">
+                <button type="button" role="tab" id="stab-color" aria-selected="true" aria-controls="spanel-color">自定義色彩與風格</button>
+                <button type="button" role="tab" id="stab-bg" aria-selected="false" aria-controls="spanel-bg" tabindex="-1">自定義背景與圖片</button>
+                <button type="button" role="tab" id="stab-zones" aria-selected="false" aria-controls="spanel-zones" tabindex="-1">自定義分區</button>
+                <button type="button" role="tab" id="stab-blocks" aria-selected="false" aria-controls="spanel-blocks" tabindex="-1">自定義區塊</button>
+            </div>
+
+            <!-- 1. 自定義色彩與風格 -->
+            <div class="tab-body" id="spanel-color" role="tabpanel" aria-labelledby="stab-color">
+                <div class="ctrl-grid">
+                    <div class="field">
+                        <label for="st-mode">明暗模式</label>
+                        <select id="st-mode">
+                            <option value="light">淺色（Light）</option>
+                            <option value="dark">深色（Dark）</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="st-brand">基礎品牌色盤（16 套）</label>
+                        <select id="st-brand">
+                            <optgroup label="風格化與遊戲主題">
+                                <option value="cyberpunk">賽博朋克（Cyberpunk）</option>
+                                <option value="anime">二次元（Anime Cel）</option>
+                                <option value="manga">漫畫風（Manga Ink）</option>
+                                <option value="game-scifi">科幻戰術 HUD</option>
+                                <option value="game-rpg">奇幻史詩 RPG</option>
+                                <option value="game-pixel">復古 8-bit 像素</option>
+                                <option value="game-cozy">治癒休閒小島</option>
+                                <option value="game-esports">電競競技對戰</option>
+                            </optgroup>
+                            <optgroup label="經典商務與工坊">
+                                <option value="blue">靛藍（Indigo）</option>
+                                <option value="clay">陶土（Terracotta）</option>
+                                <option value="sage">松綠（Sage）</option>
+                                <option value="plum">紫韻（Plum）</option>
+                                <option value="slate">墨石（Slate）</option>
+                                <option value="teal">海青（Teal）</option>
+                                <option value="rose">緋櫻（Rose）</option>
+                                <option value="amber">琥珀（Amber）</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="st-surface">表面材質（11 種）</label>
+                        <select id="st-surface">
+                            <option value="neon">賽博霓虹（Neon）</option>
+                            <option value="cel">二次元賽璐璐（Cel）</option>
+                            <option value="comic">漫畫粗墨框（Comic）</option>
+                            <option value="pixel">復古像素（Pixel）</option>
+                            <option value="hud">科幻戰術 HUD</option>
+                            <option value="gilded">奇幻鎏金雙框（Gilded）</option>
+                            <option value="clean">澄明（Clean）</option>
+                            <option value="elevated">浮雕（Elevated）</option>
+                            <option value="flat">平實（Flat）</option>
+                            <option value="glass">通透毛玻璃（Glass）</option>
+                            <option value="outlined">精雕線框（Outlined）</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="st-radius">圓角氣質</label>
+                        <select id="st-radius">
+                            <option value="sharp">銳利（Sharp）</option>
+                            <option value="rounded">標準（Rounded）</option>
+                            <option value="soft">柔和（Soft）</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="custom-box">
+                    <div class="row between">
+                        <strong>自定義色彩覆寫（CustomColorSeed · 0GC 推導）</strong>
+                        <label class="inline small"><input type="checkbox" id="st-auto-wcag" checked>自動收斂 WCAG ≥ 4.5:1</label>
+                    </div>
+                    <div class="color-pickers">
+                        <label class="color-tile">
+                            <span class="small">主強調色 Accent</span>
+                            <span class="row"><input type="color" id="cp-accent" value="#4bf2ff"><code class="mono small" id="cp-accent-hex">#4BF2FF</code></span>
+                        </label>
+                        <label class="color-tile">
+                            <span class="small">次要光暈 Secondary</span>
+                            <span class="row"><input type="color" id="cp-secondary" value="#ff2a9d"><code class="mono small" id="cp-secondary-hex">#FF2A9D</code></span>
+                        </label>
+                        <label class="color-tile">
+                            <span class="small">自定義畫布底 Paper</span>
+                            <span class="row"><input type="color" id="cp-paper" value="#0a0b14"><code class="mono small" id="cp-paper-hex">#0A0B14</code></span>
+                        </label>
+                        <label class="color-tile">
+                            <span class="small">自定義卡片面 Surface</span>
+                            <span class="row"><input type="color" id="cp-surface" value="#121426"><code class="mono small" id="cp-surface-hex">#121426</code></span>
+                        </label>
+                    </div>
+                    <div class="row">
+                        <button type="button" class="sm primary" id="btn-apply-custom-color">套用自定義色彩</button>
+                        <button type="button" class="sm" id="btn-clear-custom-color">還原品牌色盤</button>
+                        <span class="small mono" id="custom-color-audit">目前使用內建品牌色盤</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. 自定義背景與圖片 -->
+            <div class="tab-body" id="spanel-bg" role="tabpanel" aria-labelledby="stab-bg" hidden>
+                <div class="ctrl-grid">
+                    <div class="field">
+                        <label for="bg-mode">背景類型（BackgroundSpec）</label>
+                        <select id="bg-mode">
+                            <option value="pattern">程式化紋理（Pattern）</option>
+                            <option value="gradient">線性漸層（LinearGradient）</option>
+                            <option value="image">自定義圖片／美術場景（Image）</option>
+                            <option value="solid">純色畫布（Solid）</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="bg-pattern">程式化背景紋理</label>
+                        <select id="bg-pattern">
+                            <option value="none">純淨無紋理</option>
+                            <option value="cyber-scanlines">賽博掃描線（CyberScanlines）</option>
+                            <option value="comic-halftone">漫畫網點（ComicHalftone）</option>
+                            <option value="pixel-grid">8-bit 像素格（PixelGrid）</option>
+                            <option value="parchment-grain">奇幻羊皮紙紋（Parchment）</option>
+                            <option value="sakura-petals">二次元櫻花瓣（Sakura）</option>
+                            <option value="hex-mesh">戰術六角網（HexMesh）</option>
+                            <option value="dot-grid">工程點陣（DotGrid）</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="bg-art">內建向量場景圖庫（零外連安全 SVG）</label>
+                        <select id="bg-art">
+                            <option value="cyberCity">賽博霓虹夜城</option>
+                            <option value="animeSky">二次元晴空雲海</option>
+                            <option value="mangaImpact">漫畫速度衝擊線</option>
+                            <option value="rpgCitadel">奇幻秘境鎏金城</option>
+                            <option value="pixelGalaxy">復古 8-bit 星海</option>
+                            <option value="scifiOrbital">軌道雷達矩陣</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="bg-upload">上傳本機自定義圖片（PNG/JPG/WebP）</label>
+                        <input type="file" id="bg-upload" accept="image/png,image/jpeg,image/webp">
+                    </div>
+                </div>
+                <div class="custom-box">
+                    <div class="ctrl-grid">
+                        <label class="field">
+                            <span>漸層角度（<span class="mono" id="bg-angle-val">135°</span>）</span>
+                            <input type="range" id="bg-angle" min="0" max="355" step="5" value="135">
+                        </label>
+                        <label class="field">
+                            <span>背景圖片模糊（<span class="mono" id="bg-blur-val">2px</span>）</span>
+                            <input type="range" id="bg-blur" min="0" max="20" step="1" value="2">
+                        </label>
+                        <label class="field">
+                            <span>圖片不透明度（<span class="mono" id="bg-opacity-val">42%</span>）</span>
+                            <input type="range" id="bg-opacity" min="10" max="100" step="2" value="42">
+                        </label>
+                        <label class="field">
+                            <span>保護性 Scrim 遮罩（<span class="mono" id="bg-scrim-val">55%</span>）</span>
+                            <input type="range" id="bg-scrim" min="0" max="90" step="5" value="55">
+                        </label>
+                    </div>
+                    <div class="row">
+                        <label class="inline small">漸層起點 <input type="color" id="bg-grad-a" value="#0a0b14"></label>
+                        <label class="inline small">漸層終點 <input type="color" id="bg-grad-b" value="#1e1342"></label>
+                        <button type="button" class="sm soft" id="btn-clear-bg-img">清除圖片覆寫</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. 自定義分區管理 -->
+            <div class="tab-body" id="spanel-zones" role="tabpanel" aria-labelledby="stab-zones" hidden>
+                <div class="row between">
+                    <span class="label">快速切換版面分區範本（LayoutPreset）</span>
+                    <div class="row" role="group" aria-label="版面範本">
+                        <button type="button" class="sm" data-layout-preset="workspace">標準工作台</button>
+                        <button type="button" class="sm" data-layout-preset="game-hud">遊戲 HUD</button>
+                        <button type="button" class="sm" data-layout-preset="manga-spread">漫畫分鏡</button>
+                        <button type="button" class="sm" data-layout-preset="bento">便當盒網格</button>
+                    </div>
+                </div>
+                <div class="custom-box">
+                    <div class="row">
+                        <input type="text" id="new-zone-name" placeholder="輸入新分區名稱（例如：右側屬性欄）" aria-label="新分區名稱">
+                        <select id="new-zone-scope" aria-label="新分區獨立風格">
+                            <option value="inherit">跟隨全域風格</option>
+                            <option value="cyberpunk">獨立：賽博霓虹（暗）</option>
+                            <option value="anime">獨立：二次元賽璐璐</option>
+                            <option value="manga">獨立：漫畫黑白墨線</option>
+                            <option value="rpg">獨立：奇幻鎏金 RPG</option>
+                            <option value="pixel">獨立：復古像素街機</option>
+                            <option value="esports">獨立：電競暗黑</option>
+                        </select>
+                        <button type="button" class="sm primary" id="btn-add-zone" data-icon="plus">新增分區</button>
+                    </div>
+                    <ul class="mgr-list" id="zone-mgr-list" aria-label="目前分區清單"></ul>
+                </div>
+            </div>
+
+            <!-- 4. 自定義區塊編排 -->
+            <div class="tab-body" id="spanel-blocks" role="tabpanel" aria-labelledby="stab-blocks" hidden>
+                <div class="custom-box">
+                    <div class="ctrl-grid">
+                        <div class="field">
+                            <label for="new-block-zone">目標分區</label>
+                            <select id="new-block-zone"></select>
+                        </div>
+                        <div class="field">
+                            <label for="new-block-kind">區塊類型（BlockKind）</label>
+                            <select id="new-block-kind">
+                                <option value="hud">遊戲 HUD 狀態條</option>
+                                <option value="dialogue">二次元劇情對話框</option>
+                                <option value="comic">漫畫分鏡格</option>
+                                <option value="image">自定義圖片畫框</option>
+                                <option value="kpi">關鍵指標 KPI</option>
+                                <option value="inventory">稀有度裝備格</option>
+                                <option value="quest">任務追蹤清單</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="new-block-span">區塊跨欄寬度</label>
+                            <select id="new-block-span">
+                                <option value="1">1 欄（標準）</option>
+                                <option value="2">2 欄（寬幅）</option>
+                                <option value="3">全寬（跨分區）</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="new-block-scope">區塊獨立風格</label>
+                            <select id="new-block-scope">
+                                <option value="inherit">承接分區風格</option>
+                                <option value="cyberpunk">獨立：賽博霓虹</option>
+                                <option value="anime">獨立：二次元賽璐璐</option>
+                                <option value="manga">獨立：漫畫墨線</option>
+                                <option value="rpg">獨立：奇幻鎏金</option>
+                                <option value="pixel">獨立：復古像素</option>
+                                <option value="esports">獨立：電競暗黑</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <input type="text" id="new-block-title" placeholder="自定義區塊標題（留空使用預設）" aria-label="自定義區塊標題">
+                        <button type="button" class="sm primary" id="btn-add-block" data-icon="plus">插入區塊至分區</button>
+                    </div>
+                    <ul class="mgr-list" id="block-mgr-list" aria-label="目前區塊清單"></ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- 即時多區多風格預覽畫布 -->
+        <section class="sheet preview-stage" aria-labelledby="stage-title">
+            <div class="card-head">
+                <div>
+                    <h2 id="stage-title">即時自定義分區與區塊預覽畫布</h2>
+                    <p class="small">每個分區與區塊可混搭完全獨立的主題風格作用域（<code>.theme-scope</code>），互不污染且各自通過 WCAG 對比驗算。</p>
+                </div>
+                <span class="mono small" id="layout-rev-badge">LayoutRev #1 · 0 孤兒</span>
+            </div>
+            <div class="zone-canvas" id="zone-canvas"></div>
+        </section>
+    </div>
+
+    <!-- 匯出嚴格 .bricks.json 預覽對話框 -->
+    <dialog id="export-dialog" aria-labelledby="exp-title">
+        <div class="dialog-head">
+            <h2 id="exp-title">嚴格 V5 <code>.bricks.json</code> 主題配置</h2>
+            <button type="button" class="quiet icon-btn dialog-close" id="exp-close" data-icon="close" aria-label="關閉匯出視窗"></button>
+        </div>
+        <p class="small">可直接輸入至 Rust <code>bricks_resolve::parse_bricks_theme_json</code> 驗證並編譯為確定性 <code>.bricks-theme</code> 二進位快照。</p>
+        <pre class="json-preview mono" id="export-json-code"></pre>
+        <div class="actions">
+            <button type="button" id="exp-copy" data-icon="copy">複製 JSON</button>
+            <button type="button" class="primary" id="exp-download" data-icon="export">下載 .bricks.json</button>
+            <button type="button" autofocus id="exp-done">完成</button>
+        </div>
+    </dialog>
+</main>
+</body>
+</html>

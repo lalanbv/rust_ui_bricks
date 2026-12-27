@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工作台總覽 · Rust UI Bricks</title>
+<link rel="stylesheet" href="bricks.css">
+<link rel="stylesheet" href="overview.css">
+<script src="shared.js" defer></script>
+<script src="overview.js" defer></script>
+</head>
+<body>
+<header id="mast"></header>
+<main>
+    <nav class="breadcrumb" aria-label="目前位置">
+        <span>鏽磚工作室</span>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">工作台總覽</span>
+    </nav>
+
+    <div class="page-heading">
+        <div>
+            <h1>工作台總覽</h1>
+            <p>即時掌握今日印件履約進度、站點負載與團隊協作狀態。</p>
+        </div>
+        <div class="row">
+            <div class="avatar-stack" aria-label="今日值班團隊：林知予、陳宇安、葉晨、江語禾">
+                <span class="avatar">林<span class="avatar-dot" aria-hidden="true"></span></span>
+                <span class="avatar ok">陳</span>
+                <span class="avatar warn">葉</span>
+                <span class="avatar info">江</span>
+            </div>
+            <button type="button" class="soft" id="demo-toast-btn" data-icon="spark">測試通知</button>
+            <a class="primary button" href="records.html" data-icon="records">前往紀錄瀏覽器</a>
+        </div>
+    </div>
+
+    <!-- 快速主題氣質預覽條 -->
+    <div class="mood-bar sheet" role="region" aria-label="快速主題氣質預覽">
+        <span class="small mood-label">快速切換氣質</span>
+        <div class="mood-dots" role="group" aria-label="八套品牌色系">
+            <button type="button" class="dot-btn" data-mood-brand="blue" aria-pressed="false" title="靛藍">
+                <span class="swatch-dot" style="--c:#3154b8"></span><span>靛藍</span>
+            </button>
+            <button type="button" class="dot-btn" data-mood-brand="clay" aria-pressed="false" title="陶土">
+                <span class="swatch-dot" style="--c:#9c4b27"></span><span>陶土</span>
+            </button>
+            <button type="button" class="dot-btn" data-mood-brand="sage" aria-pressed="true" title="松綠">
+                <span class="swatch-dot" style="--c:#1a6b4f"></span><span>松綠</span>
+            </button>
+            <button type="button" class="dot-btn" data-mood-brand="plum" aria-pressed="false" title="紫韻">
+                <span class="swatch-dot" style="--c:#6b3fa0"></span><span>紫韻</span>
+            </button>
+            <button type="button" class="dot-btn" data-mood-brand="slate" aria-pressed="false" title="墨石">
+                <span class="swatch-dot" style="--c:#232a36"></span><span>墨石</span>
+            </button>
+            <button type="button" class="dot-btn" data-mood-brand="teal" aria-pressed="false" title="海青">
+                <span class="swatch-dot" style="--c:#0e6b74"></span><span>海青</span>
+            </button>
+            <button type="button" class="dot-btn" data-mood-brand="rose" aria-pressed="false" title="緋櫻">
+                <span class="swatch-dot" style="--c:#a62958"></span><span>緋櫻</span>
+            </button>
+            <button type="button" class="dot-btn" data-mood-brand="amber" aria-pressed="false" title="琥珀">
+                <span class="swatch-dot" style="--c:#8c500b"></span><span>琥珀</span>
+            </button>
+        </div>
+        <div class="mood-right">
+            <div class="seg-mini" role="group" aria-label="表面材質">
+                <button type="button" data-mood-surface="clean" aria-pressed="true">澄明</button>
+                <button type="button" data-mood-surface="elevated" aria-pressed="false">浮雕</button>
+                <button type="button" data-mood-surface="flat" aria-pressed="false">平實</button>
+                <button type="button" data-mood-surface="glass" aria-pressed="false">通透</button>
+                <button type="button" data-mood-surface="outlined" aria-pressed="false">精雕</button>
+            </div>
+            <button type="button" class="sm" id="toggle-dark" data-icon="moon">深色</button>
+        </div>
+    </div>
+
+    <!-- 可關閉行內提醒橫幅 -->
+    <div class="callout callout-warn" id="station-notice" role="region" aria-label="站點服務提醒">
+        <span data-icon="alert"></span>
+        <div class="callout-body">
+            <strong>北站 · 山城區目前暫停取件服務</strong>
+            <p>系統已在組合框與批次匯出中自動跳過該站點。如需調整預設站點，請前往設定中心變更。</p>
+        </div>
+        <a href="settings.html" class="button sm">前往設定</a>
+        <button type="button" class="quiet icon-btn" id="dismiss-notice" data-icon="close" aria-label="關閉此提醒"></button>
+    </div>
+
+    <!-- 四張 KPI 指標卡 -->
+    <section class="kpi-grid" aria-label="關鍵營運指標">
+        <article class="sheet kpi-card">
+            <div class="kpi-top">
+                <span class="small">本週印件總量</span>
+                <span class="badge badge-ok">+18%</span>
+            </div>
+            <div class="kpi-mid">
+                <strong class="kpi-num mono">14</strong>
+                <svg class="sparkline" viewBox="0 0 96 32" aria-hidden="true">
+                    <path class="spark-area" d="M2 26 18 22 34 24 50 15 66 17 82 8 94 5V32H2Z"/>
+                    <path class="spark-line" d="M2 26 18 22 34 24 50 15 66 17 82 8 94 5"/>
+                </svg>
+            </div>
+            <p class="small">12 筆有效履約 · 2 筆已取消</p>
+        </article>
+
+        <article class="sheet kpi-card">
+            <div class="kpi-top">
+                <span class="small">準時取件達成率</span>
+                <span class="badge badge-accent">目標 85%</span>
+            </div>
+            <div class="kpi-mid">
+                <strong class="kpi-num mono">86%</strong>
+                <svg class="ring" viewBox="0 0 44 44" aria-hidden="true">
+                    <circle class="ring-bg" cx="22" cy="22" r="17"/>
+                    <circle class="ring-fg" cx="22" cy="22" r="17" stroke-dasharray="106.8" stroke-dashoffset="15"/>
+                </svg>
+            </div>
+            <p class="small">較上週提升 4.2 個百分點</p>
+        </article>
+
+        <article class="sheet kpi-card">
+            <div class="kpi-top">
+                <span class="small">待取件印件</span>
+                <span class="badge badge-warn">今日截止 2</span>
+            </div>
+            <div class="kpi-mid">
+                <strong class="kpi-num mono">4</strong>
+                <svg class="sparkline warn-spark" viewBox="0 0 96 32" aria-hidden="true">
+                    <path class="spark-line" d="M2 14 20 18 38 11 56 20 74 15 94 12"/>
+                </svg>
+            </div>
+            <p class="small">分布於北站港區、河東區與南區</p>
+        </article>
+
+        <article class="sheet kpi-card">
+            <div class="kpi-top">
+                <span class="small">服務中取件站</span>
+                <span class="badge badge-info">3 / 4 啟用</span>
+            </div>
+            <div class="kpi-mid">
+                <strong class="kpi-num mono">75%</strong>
+                <div class="kpi-bar-wrap">
+                    <div class="progress-track" role="progressbar" aria-valuenow="75" aria-valuemin="0" aria-valuemax="100" aria-label="站點啟用率">
+                        <div class="progress-fill" style="--val:75%"></div>
+                    </div>
+                </div>
+            </div>
+            <p class="small">山城區預計下週一恢復服務</p>
+        </article>
+    </section>
+
+    <!-- 雙欄工作區內容 -->
+    <div class="dash-grid">
+        <div class="dash-col">
+            <!-- 履約步驟進度條 (Stepper) -->
+            <section class="sheet panel" aria-labelledby="sec-stepper">
+                <div class="panel-head">
+                    <div>
+                        <h2 id="sec-stepper">批次履約階段</h2>
+                        <p class="small">點擊各步驟可檢視該階段作業重點與品質檢核條件。</p>
+                    </div>
+                    <span class="badge badge-accent" id="step-badge">步驟 3 / 4</span>
+                </div>
+                <ol class="stepper" id="stepper" aria-label="印件履約四階段">
+                    <li><button type="button" class="step-btn" data-step="0" data-state="done"><span class="step-dot">1</span><span class="step-txt">接單確認</span></button></li>
+                    <li><button type="button" class="step-btn" data-step="1" data-state="done"><span class="step-dot">2</span><span class="step-txt">印製校色</span></button></li>
+                    <li><button type="button" class="step-btn" data-step="2" data-state="current" aria-current="step"><span class="step-dot">3</span><span class="step-txt">站點配發</span></button></li>
+                    <li><button type="button" class="step-btn" data-step="3" data-state="todo"><span class="step-dot">4</span><span class="step-txt">顧客取件</span></button></li>
+                </ol>
+                <div class="step-detail" id="step-detail" role="status">
+                    <strong>站點配發中</strong>：目前 4 筆待取件印件已分批送抵港區與河東區，待掃碼上架後將發送通知。
+                </div>
+            </section>
+
+            <!-- 站點負載頁籤 (Tabs + Progress Bars) -->
+            <section class="sheet panel" aria-labelledby="sec-load">
+                <div class="panel-head">
+                    <div>
+                        <h2 id="sec-load">取件站負載分布</h2>
+                        <p class="small">頁籤支援 ← / → / Home / End 鍵盤切換。</p>
+                    </div>
+                    <div class="tabs-underline" role="tablist" aria-label="統計區間">
+                        <button type="button" role="tab" id="tab-today" aria-selected="true" aria-controls="panel-load" data-period="today">本日</button>
+                        <button type="button" role="tab" id="tab-week" aria-selected="false" aria-controls="panel-load" tabindex="-1" data-period="week">本週</button>
+                        <button type="button" role="tab" id="tab-month" aria-selected="false" aria-controls="panel-load" tabindex="-1" data-period="month">本月</button>
+                    </div>
+                </div>
+                <div id="panel-load" role="tabpanel" aria-labelledby="tab-today" class="load-list"></div>
+            </section>
+        </div>
+
+        <div class="dash-col">
+            <!-- 即時動態時間軸 (Timeline) -->
+            <section class="sheet panel" aria-labelledby="sec-timeline">
+                <div class="panel-head">
+                    <div>
+                        <h2 id="sec-timeline">最近作業動態</h2>
+                        <p class="small">依時間倒序記錄表單變更、匯出與上架事件。</p>
+                    </div>
+                </div>
+                <ol class="timeline">
+                    <li>
+                        <span class="tl-dot ok" aria-hidden="true"></span>
+                        <div class="tl-body">
+                            <div class="row between"><strong>潮汐誌・冬季刊 已完成校色</strong><span class="mono small">16:30</span></div>
+                            <p class="small">林知予 · 配送至 北站 · 港區（PK-2418）</p>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="tl-dot accent" aria-hidden="true"></span>
+                        <div class="tl-body">
+                            <div class="row between"><strong>批次匯出 7 筆取件清單</strong><span class="mono small">14:45</span></div>
+                            <p class="small">包含 2 筆跨頁選取項，已自動排除已取消紀錄</p>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="tl-dot warn" aria-hidden="true"></span>
+                        <div class="tl-body">
+                            <div class="row between"><strong>北站 · 山城區 暫停服務通知</strong><span class="mono small">11:20</span></div>
+                            <p class="small">組合框與列表篩選已同步標示停用原因</p>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="tl-dot neutral" aria-hidden="true"></span>
+                        <div class="tl-body">
+                            <div class="row between"><strong>工作區外觀快照已更新</strong><span class="mono small">09:15</span></div>
+                            <p class="small">16 組明暗主題色盤（528 配對）通過 WCAG 2.2 對比驗算</p>
+                        </div>
+                    </li>
+                </ol>
+            </section>
+
+            <!-- 摺疊手風琴 (Accordion) -->
+            <section class="sheet panel" aria-labelledby="sec-faq">
+                <div class="panel-head">
+                    <div>
+                        <h2 id="sec-faq">操作指南與快捷鍵</h2>
+                        <p class="small">展開檢視常用鍵盤習慣與系統契約。</p>
+                    </div>
+                </div>
+                <div class="accordion" id="overview-acc">
+                    <div class="acc-item">
+                        <button type="button" class="acc-trigger" aria-expanded="true" aria-controls="acc-1">
+                            <span>全域快速命令面板（⌘K / Ctrl+K）</span>
+                            <span data-icon="down"></span>
+                        </button>
+                        <div class="acc-panel" id="acc-1">
+                            <p class="small">在任何頁面按下 <kbd class="kbd">⌘K</kbd> 或 <kbd class="kbd">Ctrl+K</kbd> 皆可喚出快速命令，即時跳轉頁面或預覽 8 套品牌色系與 5 種表面材質。</p>
+                        </div>
+                    </div>
+                    <div class="acc-item">
+                        <button type="button" class="acc-trigger" aria-expanded="false" aria-controls="acc-2">
+                            <span>跨頁批次選取如何防止誤匯出？</span>
+                            <span data-icon="down"></span>
+                        </button>
+                        <div class="acc-panel" id="acc-2" hidden>
+                            <p class="small">紀錄瀏覽器將本頁與頁外筆數分開計數，按下匯出前會凍結清單並以琥珀色「頁外」徽章逐一標示非本頁紀錄。</p>
+                        </div>
+                    </div>
+                    <div class="acc-item">
+                        <button type="button" class="acc-trigger" aria-expanded="false" aria-controls="acc-3">
+                            <span>如何同時兼顧美觀與系統無障礙覆寫？</span>
+                            <span data-icon="down"></span>
+                        </button>
+                        <div class="acc-panel" id="acc-3" hidden>
+                            <p class="small">五套品牌皆保持 4.5:1 以上文字對比與 3.0:1 邊界對比；在減少動效或系統強制色下，所有互動狀態與焦點環依然完整可辨。</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+</main>
+</body>
+</html>

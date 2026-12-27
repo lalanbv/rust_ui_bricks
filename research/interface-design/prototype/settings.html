@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>設定中心 · Rust UI Bricks</title>
+<link rel="stylesheet" href="bricks.css">
+<link rel="stylesheet" href="settings.css">
+<script src="shared.js" defer></script>
+<script src="settings.js" defer></script>
+</head>
+<body>
+<header id="mast"></header>
+<main>
+    <div class="page-heading">
+        <div>
+            <h1>設定中心</h1>
+            <p>管理工作區資訊、八套品牌色系、五種表面材質與個人外觀偏好。</p>
+        </div>
+        <button id="reset" class="quiet" data-icon="reset">恢復預設值</button>
+    </div>
+    <form class="sheet" id="editor" novalidate>
+        <div class="parts">
+            <section>
+                <div class="intro">
+                    <h2>工作區</h2>
+                    <p>名稱顯示於導覽列。<br>新訂單會使用預設取件站。</p>
+                </div>
+                <div class="stack">
+                    <div>
+                        <div class="row between">
+                            <label class="label" for="name">工作區名稱</label>
+                            <small id="counter" aria-live="off"></small>
+                        </div>
+                        <input id="name" name="name" required dir="auto" aria-describedby="counter name-error" autocomplete="off">
+                        <p class="message error" id="name-error" role="alert" hidden></p>
+                    </div>
+                    <div>
+                        <div class="row between station-heading">
+                            <label class="label" for="station">預設取件站</label>
+                            <small id="current" role="status"></small>
+                        </div>
+                        <div class="with-icon" id="picker" data-icon="pin">
+                            <input id="station" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="stations"
+                                aria-describedby="current station-error" placeholder="搜尋站名或地區" autocomplete="off">
+                            <button type="button" data-icon="down" class="quiet" id="toggle" aria-label="展開取件站" aria-controls="stations" aria-expanded="false"></button>
+                            <div class="popup" hidden id="choices">
+                                <p id="pick-status" class="message" role="status" hidden></p>
+                                <ul role="listbox" id="stations" aria-label="可選取件站"></ul>
+                                <p id="empty" role="status" hidden>找不到站點，請改用站名或地區搜尋。</p>
+                            </div>
+                        </div>
+                        <div class="station-actions">
+                            <button type="button" class="link small" hidden id="restore"></button>
+                        </div>
+                        <p class="message error" id="station-error" role="alert" hidden></p>
+                    </div>
+                </div>
+            </section>
+            <section>
+                <div class="intro">
+                    <h2>外觀與材質</h2>
+                    <p>所有組合皆即時預覽。<br>儲存後沿用這組偏好。</p>
+                </div>
+                <div class="stack">
+                    <fieldset>
+                        <legend>顯示模式</legend>
+                        <div class="modes">
+                            <label>
+                                <span class="art" aria-hidden="true"></span>
+                                <span class="mode-caption"><input type="radio" name="mode" value="light">淺色</span>
+                            </label>
+                            <label>
+                                <span class="art" aria-hidden="true"></span>
+                                <span class="mode-caption"><input type="radio" name="mode" value="dark">深色</span>
+                            </label>
+                            <label>
+                                <span class="art" aria-hidden="true"></span>
+                                <span class="mode-caption"><input type="radio" name="mode" value="system">跟隨系統</span>
+                            </label>
+                        </div>
+                    </fieldset>
+                    <fieldset>
+                        <legend>品牌色系（8 套全對比色盤）</legend>
+                        <div class="brand-tiles">
+                            <label><input type="radio" name="brand" value="blue">靛藍</label>
+                            <label><input type="radio" name="brand" value="clay">陶土</label>
+                            <label><input type="radio" name="brand" value="sage">松綠</label>
+                            <label><input type="radio" name="brand" value="plum">紫韻</label>
+                            <label><input type="radio" name="brand" value="slate">墨石</label>
+                            <label><input type="radio" name="brand" value="teal">海青</label>
+                            <label><input type="radio" name="brand" value="rose">緋櫻</label>
+                            <label><input type="radio" name="brand" value="amber">琥珀</label>
+                        </div>
+                    </fieldset>
+                    <div class="pair">
+                        <fieldset>
+                            <legend>表面材質（5 種）</legend>
+                            <div class="tiles penta">
+                                <label><input class="visually-hidden" type="radio" name="surface" value="clean">澄明</label>
+                                <label><input class="visually-hidden" type="radio" name="surface" value="elevated">浮雕</label>
+                                <label><input class="visually-hidden" type="radio" name="surface" value="flat">平實</label>
+                                <label><input class="visually-hidden" type="radio" name="surface" value="glass">通透</label>
+                                <label><input class="visually-hidden" type="radio" name="surface" value="outlined">精雕</label>
+                            </div>
+                        </fieldset>
+                        <fieldset>
+                            <legend>圓角氣質</legend>
+                            <div class="tiles trio">
+                                <label><input class="visually-hidden" type="radio" name="radius" value="sharp">銳利</label>
+                                <label><input class="visually-hidden" type="radio" name="radius" value="rounded">標準</label>
+                                <label><input class="visually-hidden" type="radio" name="radius" value="soft">柔和</label>
+                            </div>
+                        </fieldset>
+                    </div>
+                    <fieldset>
+                        <legend>排列密度</legend>
+                        <div class="tiles trio">
+                            <label data-icon="comfortable"><input class="visually-hidden" type="radio" name="density" value="comfortable">寬適</label>
+                            <label data-icon="normal"><input class="visually-hidden" type="radio" name="density" value="normal">標準</label>
+                            <label data-icon="compact"><input class="visually-hidden" type="radio" name="density" value="compact">緊湊</label>
+                        </div>
+                    </fieldset>
+                </div>
+            </section>
+        </div>
+        <footer class="row between" id="form-footer">
+            <p role="status" id="status"></p>
+            <div class="actions">
+                <button type="button" id="cancel">取消</button>
+                <button class="primary" id="save" data-icon="check"><span>儲存變更</span><kbd class="kbd kbd-desktop" data-mod-shortcut="S" aria-hidden="true"></kbd></button>
+            </div>
+        </footer>
+    </form>
+</main>
+<dialog id="discard" aria-labelledby="question" aria-describedby="impact">
+    <div class="dialog-head">
+        <h2 id="question">要放棄變更嗎？</h2>
+        <button type="button" class="quiet icon-btn dialog-close" id="close-discard" data-icon="close" aria-label="關閉對話框"></button>
+    </div>
+    <p id="impact">尚未儲存的工作區與外觀設定會還原，已儲存的內容會保留。</p>
+    <div class="actions">
+        <button autofocus id="stay">繼續編輯</button>
+        <button class="danger" id="leave">放棄變更</button>
+    </div>
+</dialog>
+</body>
+</html>

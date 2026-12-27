@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="zh-Hant" data-brand="frost" data-surface="bento" data-radius="soft">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bento 美學展廳與十庫互動工坊 · Rust UI Bricks</title>
+<link rel="stylesheet" href="bricks.css">
+<link rel="stylesheet" href="bento.css">
+<script src="shared.js" defer></script>
+<script src="bento.js" defer></script>
+</head>
+<body>
+<header id="mast"></header>
+<main class="bento-page">
+    <div class="bento-hero-head">
+        <div>
+            <span class="bento-eyebrow">RUST UI BRICKS V6 · 10 LIBS × BENTO CRAFT</span>
+            <h1>Bento 匠藝美學與十庫互動展廳</h1>
+            <p>融合 Sonner、cmdk、dnd-kit、TanStack Table、input-otp、number-flow、Embla Carousel、DayPicker、Dropzone 與 Floating UI——全部對應純 Rust 0GC 行為引擎。</p>
+        </div>
+        <div class="bento-quick-controls" role="group" aria-label="Bento 風格即時切換">
+            <button type="button" class="bento-pill" data-bento-look="frost-light" aria-pressed="true">冰川清透</button>
+            <button type="button" class="bento-pill" data-bento-look="nordic-light" aria-pressed="false">北歐原木</button>
+            <button type="button" class="bento-pill" data-bento-look="frost-dark" aria-pressed="false">深空冰川</button>
+            <button type="button" class="bento-pill" data-bento-look="glass-plum" aria-pressed="false">紫韻通透</button>
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         主 Bento 四欄匠藝網格（對齊現代 Apple/macOS 差旅互動美學）
+         ====================================================================== -->
+    <section class="bento-grid" aria-label="Bento 差旅核心互動網格">
+        <!-- 左欄：OTP + 分段控制/開關/滑桿 + 天氣 + 匯率換算 + 情境操作選單 -->
+        <div class="bento-col bento-col-left">
+            <!-- 1. input-otp + Segmented Control + Switch + Slider -->
+            <article class="bento-card" aria-label="驗證碼與行程偏好設定">
+                <div class="otp-group" id="bento-otp" role="group" aria-label="五位數簡訊驗證碼">
+                    <input type="text" inputmode="numeric" maxlength="1" class="otp-slot" value="7" aria-label="第 1 碼">
+                    <input type="text" inputmode="numeric" maxlength="1" class="otp-slot is-active" value="" aria-label="第 2 碼">
+                    <input type="text" inputmode="numeric" maxlength="1" class="otp-slot" value="" aria-label="第 3 碼">
+                    <input type="text" inputmode="numeric" maxlength="1" class="otp-slot" value="" aria-label="第 4 碼">
+                    <input type="text" inputmode="numeric" maxlength="1" class="otp-slot" value="" aria-label="第 5 碼">
+                </div>
+                <p class="bento-caption" id="otp-hint">簡訊驗證碼已發送 · 支援直接貼上 5 位數字</p>
+
+                <div class="seg-track" id="trip-seg" role="radiogroup" aria-label="航程類型">
+                    <button type="button" role="radio" class="seg-btn" data-trip="round" aria-checked="true">往返</button>
+                    <button type="button" role="radio" class="seg-btn" data-trip="oneway" aria-checked="false">單程</button>
+                    <button type="button" role="radio" class="seg-btn" data-trip="multi" aria-checked="false">多程</button>
+                </div>
+
+                <div class="bento-switch-row">
+                    <label for="sw-direct" class="bento-switch-label">
+                        <span class="bolt-icon" aria-hidden="true">⚡</span>只看直飛
+                    </label>
+                    <button type="button" role="switch" id="sw-direct" class="ios-switch" aria-checked="true" aria-label="只看直飛">
+                        <span class="ios-knob"></span>
+                    </button>
+                </div>
+
+                <div class="budget-block">
+                    <div class="budget-head">
+                        <label for="budget-range" class="bento-caption">預算上限</label>
+                        <strong class="mono budget-val" id="budget-val">¥5,000</strong>
+                    </div>
+                    <input type="range" id="budget-range" class="bento-slider" min="1500" max="12000" step="100" value="5000" aria-label="行程預算">
+                </div>
+            </article>
+
+            <!-- 2. 天氣預報卡 -->
+            <article class="bento-card weather-card" aria-label="目的地天氣預報">
+                <div class="weather-now">
+                    <span class="weather-sun" aria-hidden="true">
+                        <svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="6" fill="#f59e0b"/><g stroke="#f59e0b" stroke-width="2" stroke-linecap="round"><line x1="14" y1="2.5" x2="14" y2="5.5"/><line x1="14" y1="22.5" x2="14" y2="25.5"/><line x1="2.5" y1="14" x2="5.5" y2="14"/><line x1="22.5" y1="14" x2="25.5" y2="14"/><line x1="5.8" y1="5.8" x2="8" y2="8"/><line x1="20" y1="20" x2="22.2" y2="22.2"/><line x1="22.2" y1="5.8" x2="20" y2="8"/><line x1="8" y1="20" x2="5.8" y2="22.2"/></g></svg>
+                    </span>
+                    <strong class="weather-temp mono">9°</strong>
+                    <span class="weather-city">東京 · 多雲</span>
+                </div>
+                <div class="weather-days">
+                    <div class="w-day"><span>週四</span><span class="w-ico" aria-hidden="true">☀</span><strong class="mono">11°</strong></div>
+                    <div class="w-day"><span>週五</span><span class="w-ico" aria-hidden="true">☂</span><strong class="mono">8°</strong></div>
+                    <div class="w-day"><span>週六</span><span class="w-ico" aria-hidden="true">❄</span><strong class="mono">3°</strong></div>
+                    <div class="w-day"><span>週日</span><span class="w-ico" aria-hidden="true">☀</span><strong class="mono">7°</strong></div>
+                </div>
+            </article>
+
+            <!-- 3. 匯率即時互換（NumberFlow） -->
+            <article class="bento-card fx-card" aria-label="匯率換算卡片">
+                <div class="fx-side">
+                    <span class="bento-caption" id="fx-left-label">人民幣</span>
+                    <strong class="fx-amount mono" id="fx-left-val">500</strong>
+                </div>
+                <button type="button" id="fx-swap-btn" class="fx-swap-btn" aria-label="切換換算貨幣方向">⇄</button>
+                <div class="fx-side fx-right">
+                    <span class="bento-caption" id="fx-right-label">日元</span>
+                    <strong class="fx-amount mono" id="fx-right-val">10,000</strong>
+                </div>
+            </article>
+
+            <!-- 4. 情境操作選單卡 -->
+            <article class="bento-card menu-card" aria-label="行程快捷操作選單">
+                <ul class="bento-menu-list" role="menu" aria-label="行程動作">
+                    <li role="none"><button type="button" role="menuitem" class="bento-menu-item" data-menu-act="reschedule"><span data-icon="ticket"></span>改簽航班</button></li>
+                    <li role="none"><button type="button" role="menuitem" class="bento-menu-item" data-menu-act="share"><span data-icon="share"></span>分享行程</button></li>
+                    <li role="none"><button type="button" role="menuitem" class="bento-menu-item" data-menu-act="calendar"><span data-icon="calendar"></span>加到日曆</button></li>
+                    <li role="separator" class="bento-menu-sep"></li>
+                    <li role="none"><button type="button" role="menuitem" class="bento-menu-item is-danger" data-menu-act="refund"><span data-icon="trash"></span>退票申請</button></li>
+                </ul>
+            </article>
+        </div>
+
+        <!-- 中欄：cmdk 搜尋列 + Embla 風景輪播 + dnd-kit 可排序行程清單 + 價格走勢折線 -->
+        <div class="bento-col bento-col-center">
+            <!-- 5. cmdk 搜尋觸發條 -->
+            <button type="button" class="bento-card cmd-pill-trigger" id="bento-cmd-trigger" aria-label="開啟想去哪兒快速命令面板">
+                <span class="cmd-pill-left" data-icon="search"><span>想去哪兒 · 搜尋目的地、主題或元件…</span></span>
+                <kbd class="kbd" data-mod-shortcut="K">⌘K</kbd>
+            </button>
+
+            <!-- 6. embla-carousel 風景輪播卡 -->
+            <article class="bento-card carousel-card" id="bento-carousel" aria-roledescription="carousel" aria-label="精選目的地輪播">
+                <div class="carousel-viewport" id="carousel-viewport" tabindex="0">
+                    <div class="carousel-track" id="carousel-track"></div>
+                    <button type="button" class="car-arrow car-prev" id="car-prev" aria-label="上一張風景">‹</button>
+                    <button type="button" class="car-arrow car-next" id="car-next" aria-label="下一張風景">›</button>
+                </div>
+                <div class="car-dots" id="car-dots" role="tablist" aria-label="輪播指示器"></div>
+            </article>
+
+            <!-- 7. dnd-kit 雙感測器可排序行程清單 -->
+            <article class="bento-card itinerary-card" aria-labelledby="itinerary-title">
+                <div class="itinerary-head">
+                    <div>
+                        <h2 id="itinerary-title">第 2 天</h2>
+                        <p class="bento-caption" id="itinerary-live" aria-live="polite">拖曳右側把手或按 Space＋↑↓ 調整順序</p>
+                    </div>
+                    <span class="bento-caption mono" id="itinerary-count">4 個安排</span>
+                </div>
+                <ul class="itinerary-list" id="itinerary-list" aria-label="可排序行程清單"></ul>
+            </article>
+
+            <!-- 8. 價格走勢折線卡（含 Floating UI 互動提示） -->
+            <article class="bento-card trend-card" aria-label="近期機票價格走勢">
+                <div class="trend-head">
+                    <span class="bento-caption">近 7 日票價趨勢</span>
+                    <strong class="mono trend-point-label" id="trend-readout">12/24 · ¥1,924</strong>
+                </div>
+                <div class="trend-chart-wrap" id="trend-chart-wrap">
+                    <svg class="trend-svg" id="trend-svg" viewBox="0 0 360 88" aria-label="票價趨勢折線圖"></svg>
+                </div>
+            </article>
+        </div>
+
+        <!-- 右區（跨兩子欄）：上排「日曆 + 價格/步進/鎖定CTA」，中排「互動選座矩陣」，下排「縮圖預覽」 -->
+        <div class="bento-col bento-col-right">
+            <div class="bento-right-top">
+                <!-- 9. react-day-picker 區間日曆卡 -->
+                <article class="bento-card cal-card" aria-label="去回日期區間選擇器">
+                    <div class="cal-head">
+                        <strong id="bento-cal-title">2026 年 12 月</strong>
+                        <div class="cal-nav">
+                            <button type="button" class="cal-nav-btn" id="bento-cal-prev" aria-label="上個月">‹</button>
+                            <button type="button" class="cal-nav-btn" id="bento-cal-next" aria-label="下個月">›</button>
+                        </div>
+                    </div>
+                    <div class="cal-weekdays" aria-hidden="true">
+                        <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+                    </div>
+                    <div class="cal-days" id="bento-cal-days" role="grid" aria-label="日期選擇網格"></div>
+                </article>
+
+                <!-- 10. number-flow 價格卡 + 乘客人數步進 + Sonner 鎖定 CTA -->
+                <div class="price-stack">
+                    <article class="bento-card price-card" aria-label="即時往返總價">
+                        <span class="bento-caption" id="price-trip-label">往返總價</span>
+                        <div class="price-flow mono" id="price-flow" aria-live="polite">¥1,924</div>
+                        <div class="price-meta">
+                            <span class="trend-pill" id="price-trend-badge">↓ 比上週低</span>
+                            <span class="bento-caption mono" id="price-nights-label">4 晚</span>
+                        </div>
+                    </article>
+
+                    <article class="bento-card pax-card" aria-label="乘客人數調整">
+                        <span class="pax-ico" data-icon="user" aria-hidden="true"></span>
+                        <button type="button" class="pax-btn" id="pax-dec" aria-label="減少一位乘客">−</button>
+                        <strong class="pax-val mono" id="pax-val">1</strong>
+                        <button type="button" class="pax-btn" id="pax-inc" aria-label="增加一位乘客">+</button>
+                    </article>
+
+                    <button type="button" class="primary bento-cta" id="btn-lock-price">鎖定價格</button>
+                </div>
+            </div>
+
+            <!-- 11. 互動航空選座矩陣（SeatMapEngine） -->
+            <article class="bento-card seatmap-card" aria-labelledby="seatmap-heading">
+                <h2 id="seatmap-heading" class="sr-only">互動機艙選座矩陣</h2>
+                <div class="seatmap-scroll">
+                    <div class="seatmap-matrix" id="seatmap-matrix" role="grid" aria-label="機艙座位選擇網格"></div>
+                </div>
+                <div class="seatmap-footer">
+                    <div class="seatmap-summary">
+                        <div>
+                            <span class="bento-caption">已選座位</span>
+                            <strong class="seat-big mono" id="seat-selected-label">15A</strong>
+                        </div>
+                        <div>
+                            <span class="bento-caption">選座費</span>
+                            <strong class="seat-big mono" id="seat-fee-label">¥60</strong>
+                        </div>
+                    </div>
+                    <button type="button" class="primary seat-cta" id="btn-confirm-seat">就坐這裡</button>
+                </div>
+            </article>
+
+            <!-- 11B. 靈感景點縮圖卡（點擊聯動 Embla 輪播） -->
+            <div class="bento-mini-gallery" aria-label="快速切換靈感風景">
+                <button type="button" class="bento-card mini-scene-card" data-jump-slide="2">
+                    <svg viewBox="0 0 240 100" aria-hidden="true"><rect width="240" height="100" fill="#d8f0ec"/><polygon points="10,100 68,26 128,100" fill="#4f9b8c"/><polygon points="94,100 162,18 232,100" fill="#2e7468"/><polygon points="162,18 140,48 162,38 184,48" fill="#ffffff" opacity=".88"/></svg>
+                    <span><strong>翡翠山谷</strong><small>5天4晚</small></span>
+                </button>
+                <button type="button" class="bento-card mini-scene-card" data-jump-slide="1">
+                    <svg viewBox="0 0 240 100" aria-hidden="true"><rect width="240" height="100" fill="#fce8c8"/><polygon points="8,100 62,34 118,100" fill="#c98547"/><polygon points="90,100 158,20 232,100" fill="#9c5a27"/><polygon points="158,20 138,46 158,38 178,46" fill="#fff7e6" opacity=".85"/></svg>
+                    <span><strong>暖陽古道</strong><small>4天3晚</small></span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ======================================================================
+         下層十庫深度工坊：TanStack Table + React Dropzone + Floating UI & Sonner
+         ====================================================================== -->
+    <section class="tenlib-grid" aria-label="TanStack 表格、Dropzone 與 Floating UI 工坊">
+        <!-- 12. TanStack Table 無頭多欄排序、顯隱與分頁資料表 -->
+        <article class="bento-card table-card" aria-labelledby="ts-table-title">
+            <div class="tenlib-head">
+                <div>
+                    <h2 id="ts-table-title">TanStack Table · 航班與訂票比較表</h2>
+                    <p class="bento-caption">點擊表頭單欄排序，按住 <kbd class="kbd">Shift</kbd> 支援多欄優先權排序，右側彈層以 Floating UI 箭頭精準定位。</p>
+                </div>
+                <div class="table-tools">
+                    <input type="search" id="ts-search" class="ts-search" placeholder="篩選航班、航司或城市…" aria-label="篩選航班資料">
+                    <div class="float-anchor-wrap">
+                        <button type="button" id="ts-col-btn" aria-expanded="false" aria-controls="ts-col-pop">欄位顯隱</button>
+                        <div class="float-popover" id="ts-col-pop" role="dialog" aria-label="切換顯示欄位" hidden>
+                            <span class="float-arrow" aria-hidden="true"></span>
+                            <strong class="float-pop-title">顯示欄位（至少保留一欄）</strong>
+                            <div id="ts-col-checks" class="float-col-checks"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="ts-table-wrap">
+                <table class="ts-table" id="ts-table">
+                    <thead id="ts-thead"></thead>
+                    <tbody id="ts-tbody"></tbody>
+                </table>
+            </div>
+            <div class="ts-footer">
+                <span class="bento-caption mono" id="ts-status">共 8 筆 · 第 1 / 2 頁</span>
+                <div class="ts-pager">
+                    <button type="button" class="sm" id="ts-prev">上一頁</button>
+                    <button type="button" class="sm" id="ts-next">下一頁</button>
+                </div>
+            </div>
+        </article>
+
+        <!-- 13. React Dropzone + Floating UI / Sonner 互動實驗 -->
+        <div class="tenlib-side">
+            <article class="bento-card dropzone-card" aria-labelledby="dz-title">
+                <div class="tenlib-head">
+                    <div>
+                        <h2 id="dz-title">React Dropzone · 行程憑證上傳</h2>
+                        <p class="bento-caption">巢狀防閃爍偵測＋SVG XSS 與容量驗證（對應 Rust <code>DropzoneEngine</code>）。</p>
+                    </div>
+                </div>
+                <div class="dz-zone" id="bento-dropzone" tabindex="0" role="button" aria-label="點擊或拖放檔案上傳行程憑證">
+                    <span data-icon="upload"></span>
+                    <strong>拖曳機票 PDF / PNG 至此，或點擊新增範例憑證</strong>
+                    <span class="bento-caption">上限 4 檔 · 單檔 ≤ 10MB · 自動過濾惡意腳本</span>
+                </div>
+                <div class="dz-sim-row">
+                    <button type="button" class="sm" id="dz-sim-ok">加入合法憑證</button>
+                    <button type="button" class="sm danger-soft" id="dz-sim-xss">模擬惡意 SVG 攔截</button>
+                </div>
+                <p class="bento-caption" id="dz-feedback" aria-live="polite"></p>
+                <ul class="dz-files" id="dz-file-list"></ul>
+            </article>
+
+            <article class="bento-card floating-sonner-card" aria-labelledby="fs-title">
+                <div class="tenlib-head">
+                    <div>
+                        <h2 id="fs-title">Floating UI 箭頭定位 × Sonner 堆疊通知</h2>
+                        <p class="bento-caption">即時演算 <code>offset / flip / shift / arrow</code>，並體驗懸停展開的 Sonner 通知堆疊。</p>
+                    </div>
+                </div>
+                <div class="float-stage" id="float-stage">
+                    <button type="button" class="primary sm" id="float-demo-anchor">錨點元素</button>
+                    <div class="float-demo-tip" id="float-demo-tip" role="status">
+                        <span class="float-demo-arrow" id="float-demo-arrow" aria-hidden="true"></span>
+                        <span id="float-demo-text">TopCenter · arrow 0px</span>
+                    </div>
+                </div>
+                <div class="fs-actions">
+                    <div class="seg" role="group" aria-label="切換浮動方位">
+                        <button type="button" data-fside="top" aria-pressed="true">上方</button>
+                        <button type="button" data-fside="bottom" aria-pressed="false">下方</button>
+                        <button type="button" data-fside="left" aria-pressed="false">左側</button>
+                        <button type="button" data-fside="right" aria-pressed="false">右側</button>
+                    </div>
+                    <div class="row">
+                        <button type="button" class="soft sm" id="btn-sonner-promise">Sonner Promise</button>
+                        <button type="button" class="sm" id="btn-sonner-burst">連發 3 筆堆疊</button>
+                    </div>
+                </div>
+            </article>
+        </div>
+    </section>
+</main>
+</body>
+</html>

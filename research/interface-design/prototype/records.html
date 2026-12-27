@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>紀錄瀏覽器 · Rust UI Bricks</title>
+<link rel="stylesheet" href="bricks.css">
+<link rel="stylesheet" href="records.css">
+<script src="shared.js" defer></script>
+<script src="records.js" defer></script>
+</head>
+<body>
+<header id="mast"></header>
+<main>
+    <div class="page-heading">
+        <div>
+            <h1>紀錄瀏覽器</h1>
+            <p>目前檢視　<bdi id="view-name"></bdi></p>
+        </div>
+        <div class="row">
+            <div class="view-switch" role="group" aria-label="檢視模式">
+                <button type="button" id="view-list" data-view="list" aria-pressed="true" data-icon="list">列表</button>
+                <button type="button" id="view-grid" data-view="grid" aria-pressed="false" data-icon="grid">卡片</button>
+            </div>
+            <button id="edit" data-icon="settings">檢視偏好</button>
+        </div>
+    </div>
+    <section class="sheet" id="records-sheet" data-view="list" aria-label="取件紀錄">
+        <div class="row toolbar">
+            <div class="with-icon search-wrap" data-icon="search">
+                <input type="search" id="search" placeholder="搜尋印件、編號或取件人" aria-label="搜尋印件、編號或取件人">
+                <kbd class="kbd kbd-desktop search-kbd" aria-hidden="true">/</kbd>
+                <button type="button" id="clear-search" class="quiet icon-btn search-clear" data-icon="close" aria-label="清除搜尋文字" hidden></button>
+            </div>
+            <div class="switcher" role="group" aria-label="取件狀態">
+                <button type="button" data-status="全部" aria-pressed="true"><span>全部</span><span class="seg-count" aria-hidden="true"></span></button>
+                <button type="button" data-status="待取件" aria-pressed="false"><span>待取件</span><span class="seg-count" aria-hidden="true"></span></button>
+                <button type="button" data-status="已取件" aria-pressed="false"><span>已取件</span><span class="seg-count" aria-hidden="true"></span></button>
+                <button type="button" data-status="已取消" aria-pressed="false"><span>已取消</span><span class="seg-count" aria-hidden="true"></span></button>
+            </div>
+            <button type="button" id="filter" data-icon="filter" aria-expanded="false" aria-controls="filter-editor">站點</button>
+            <button type="button" id="clear" class="link" hidden>清除條件</button>
+        </div>
+        <form class="row" id="filter-editor" hidden>
+            <label class="label" for="location">取件站</label>
+            <select id="location" name="location">
+                <option value="">全部站點</option>
+                <option>南站 · 南區</option>
+                <option>北站 · 河東區</option>
+                <option>北站 · 港區</option>
+            </select>
+            <button class="primary">套用</button>
+            <button id="dismiss" type="button">取消</button>
+        </form>
+        <div class="row between selection" id="selection-bar" data-active="false">
+            <p role="status" id="summary"></p>
+            <div class="actions">
+                <button type="button" class="quiet" id="uncheck" hidden>清除全部選取</button>
+                <button type="button" class="primary" id="export" data-icon="export" disabled>匯出已選</button>
+            </div>
+        </div>
+        <div class="list-header">
+            <label class="pick"><input type="checkbox" id="all" aria-label="全選本頁可匯出紀錄"></label>
+            <span>全選本頁</span>
+            <span class="wide">取件站</span>
+            <button type="button" id="sort" class="quiet" aria-label="預約時間，由新到舊。切換為由舊到新">預約時間</button>
+            <span class="wide">狀態</span>
+        </div>
+        <ul id="rows" aria-label="本頁取件紀錄"></ul>
+        <div id="blank" hidden>
+            <h2 id="empty-title"></h2>
+            <p id="empty-detail"></p>
+            <button type="button" id="recover"></button>
+        </div>
+        <footer class="row between">
+            <p id="range" role="status"></p>
+            <div class="actions">
+                <button type="button" id="back" data-icon="prev">上一頁</button>
+                <button type="button" id="forward">下一頁</button>
+            </div>
+        </footer>
+    </section>
+</main>
+<dialog id="detail" aria-labelledby="item-title">
+    <div class="dialog-head">
+        <div class="detail-head-main">
+            <span id="detail-cover" aria-hidden="true"></span>
+            <div>
+                <h2 id="item-title"></h2>
+                <div class="detail-sub" id="detail-badge"></div>
+            </div>
+        </div>
+        <button type="button" class="quiet icon-btn dialog-close" id="x-detail" data-icon="close" aria-label="關閉明細"></button>
+    </div>
+    <dl id="data"></dl>
+    <p id="copy-status" class="message good" role="status" hidden></p>
+    <div class="actions">
+        <button type="button" id="copy-id" data-icon="copy">複製編號</button>
+        <button type="button" class="primary" autofocus id="close-detail">關閉</button>
+    </div>
+</dialog>
+<dialog id="batch" aria-labelledby="batch-title" aria-describedby="scope">
+    <div class="dialog-head">
+        <h2 id="batch-title">確認匯出</h2>
+        <button type="button" class="quiet icon-btn dialog-close" id="x-batch" data-icon="close" aria-label="關閉確認對話框"></button>
+    </div>
+    <p id="scope" class="export-scope"></p>
+    <ul id="targets"></ul>
+    <div class="actions">
+        <button type="button" id="stop" autofocus>取消</button>
+        <a class="primary button" id="download" data-icon="export" download="取件紀錄.csv">下載檔案</a>
+    </div>
+</dialog>
+<dialog id="preferences" aria-labelledby="prefs-title">
+    <form id="prefs" class="stack" novalidate>
+        <div class="dialog-head">
+            <h2 id="prefs-title">檢視偏好</h2>
+            <button type="button" class="quiet icon-btn dialog-close" id="x-prefs" data-icon="close" aria-label="關閉檢視偏好"></button>
+        </div>
+        <p class="small">變更外觀時會立即在背景預覽，按下儲存才會寫入偏好。</p>
+        <div>
+            <label class="label" for="name">檢視名稱</label>
+            <input name="name" id="name" dir="auto" required aria-describedby="hint name-error" autocomplete="off">
+            <small id="hint">請輸入 1 至 24 個字。</small>
+            <p class="message error" id="name-error" role="alert" hidden></p>
+        </div>
+        <div class="pref-grid">
+            <div>
+                <label class="label" for="mode">顯示模式</label>
+                <select name="mode" id="mode">
+                    <option value="light">淺色</option>
+                    <option value="dark">深色</option>
+                    <option value="system">跟隨系統</option>
+                </select>
+            </div>
+            <div>
+                <label class="label" for="brand">品牌色系</label>
+                <select name="brand" id="brand">
+                    <option value="blue">靛藍</option>
+                    <option value="clay">陶土</option>
+                    <option value="sage">松綠</option>
+                    <option value="plum">紫韻</option>
+                    <option value="slate">墨石</option>
+                </select>
+            </div>
+            <div>
+                <label class="label" for="surface">表面材質</label>
+                <select name="surface" id="surface">
+                    <option value="clean">澄明</option>
+                    <option value="elevated">浮雕</option>
+                    <option value="flat">平實</option>
+                    <option value="glass">通透</option>
+                </select>
+            </div>
+            <div>
+                <label class="label" for="density">排列密度</label>
+                <select name="density" id="density">
+                    <option value="comfortable">寬適</option>
+                    <option value="normal">標準</option>
+                    <option value="compact">緊湊</option>
+                </select>
+            </div>
+        </div>
+        <p role="status" id="pref-feedback" hidden></p>
+        <div class="actions">
+            <button id="cancel" type="button">取消</button>
+            <button class="primary" id="save">儲存變更</button>
+        </div>
+    </form>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,271 @@
+/* 工作台總覽專屬樣式 (V3) */
+.breadcrumb {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8125rem;
+    color: var(--sub);
+    margin-block-end: 10px;
+}
+.breadcrumb [aria-current="page"] { color: var(--text); font-weight: 580; }
+
+/* 快速主題氣質切換列 */
+.mood-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    padding: 10px 16px;
+    margin-block-end: 16px;
+}
+.mood-label { font-weight: 600; color: var(--sub); }
+.mood-dots { display: flex; flex-wrap: wrap; gap: 6px; }
+.dot-btn {
+    min-block-size: 32px;
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--line-strong);
+    background: var(--surface-subtle);
+    font-size: 0.8125rem;
+    gap: 6px;
+}
+.dot-btn[aria-pressed="true"] {
+    background: var(--chosen);
+    color: var(--marked);
+    border-color: var(--accent);
+    font-weight: 640;
+}
+.swatch-dot {
+    inline-size: 11px;
+    block-size: 11px;
+    border-radius: 50%;
+    background: var(--c);
+    flex: none;
+}
+.mood-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; }
+.seg-mini {
+    display: inline-flex;
+    background: var(--neutral);
+    padding: 3px;
+    border-radius: var(--radius-md);
+    gap: 2px;
+}
+.seg-mini button {
+    min-block-size: 28px;
+    padding: 2px 9px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--sub);
+    font-size: 0.75rem;
+    border-radius: var(--radius-sm);
+}
+.seg-mini button[aria-pressed="true"] {
+    background: var(--surface);
+    color: var(--marked);
+    border-color: var(--accent);
+    font-weight: 640;
+    box-shadow: var(--shadow-pill);
+}
+
+#station-notice { margin-block-end: 18px; }
+
+/* KPI 指標卡網格 */
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--gap);
+    margin-block-end: 20px;
+}
+.kpi-card {
+    padding: 18px 20px;
+    display: grid;
+    gap: 10px;
+    align-content: space-between;
+}
+.kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.kpi-mid { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.kpi-num { font-size: 1.875rem; line-height: 1.1; font-weight: 740; letter-spacing: -0.02em; color: var(--text); }
+.sparkline { inline-size: 88px; block-size: 32px; flex: none; overflow: visible; }
+.spark-line { fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.spark-area { fill: var(--chosen); opacity: 0.7; }
+.warn-spark .spark-line { stroke: var(--warn); }
+.ring { inline-size: 44px; block-size: 44px; transform: rotate(-90deg); flex: none; }
+.ring-bg { fill: none; stroke: var(--neutral-strong); stroke-width: 4.5; }
+.ring-fg { fill: none; stroke: var(--accent); stroke-width: 4.5; stroke-linecap: round; }
+.kpi-bar-wrap { flex: 1; max-inline-size: 100px; }
+
+/* 雙欄主體 */
+.dash-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+.dash-col { display: grid; gap: 20px; }
+.panel {
+    padding: var(--pad);
+    display: grid;
+    gap: var(--gap);
+    container-type: inline-size;
+}
+.panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding-block-end: 12px;
+    border-block-end: 1px solid var(--line);
+}
+
+/* 步驟條 Stepper */
+.stepper {
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+.step-btn {
+    width: 100%;
+    flex-direction: column;
+    padding: 10px 6px;
+    gap: 6px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface-subtle);
+    border-radius: var(--radius-md);
+}
+.step-btn[data-state="done"] { border-color: var(--ok); background: var(--ok-bg); color: var(--ok); }
+.step-btn[data-state="current"] {
+    border-color: var(--accent);
+    background: var(--chosen);
+    color: var(--marked);
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+.step-dot {
+    inline-size: 24px;
+    block-size: 24px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: var(--surface);
+    border: 1px solid currentColor;
+}
+.step-btn[data-state="current"] .step-dot { background: var(--accent); color: var(--on); border-color: transparent; }
+.step-btn[data-state="done"] .step-dot { background: var(--ok); color: var(--surface); border-color: transparent; }
+.step-txt { font-size: 0.8125rem; font-weight: 600; }
+.step-detail {
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    background: var(--surface-subtle);
+    border: 1px solid var(--line);
+    font-size: 0.8125rem;
+    color: var(--text);
+}
+
+/* 底線頁籤 Tabs */
+.tabs-underline {
+    display: inline-flex;
+    gap: 4px;
+    border-block-end: 1px solid var(--line);
+}
+.tabs-underline button {
+    border: 0;
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    background: transparent;
+    color: var(--sub);
+    min-block-size: 32px;
+    padding: 4px 12px;
+    position: relative;
+}
+.tabs-underline button[aria-selected="true"] {
+    color: var(--accent);
+    font-weight: 660;
+}
+.tabs-underline button[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    inset: auto 4px -1px;
+    height: 2.5px;
+    background: var(--accent);
+    border-radius: 2px;
+}
+
+.load-list { display: grid; gap: 14px; }
+.load-row { display: grid; gap: 6px; }
+.load-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.8125rem; }
+
+/* 時間軸 Timeline */
+.timeline {
+    list-style: none;
+    display: grid;
+    gap: 14px;
+    position: relative;
+    padding-inline-start: 18px;
+}
+.timeline::before {
+    content: "";
+    position: absolute;
+    inset-block: 6px;
+    inset-inline-start: 5px;
+    inline-size: 2px;
+    background: var(--line);
+}
+.timeline li { position: relative; display: flex; gap: 12px; }
+.tl-dot {
+    position: absolute;
+    inset-inline-start: -18px;
+    inset-block-start: 5px;
+    inline-size: 12px;
+    block-size: 12px;
+    border-radius: 50%;
+    border: 2px solid var(--surface);
+    background: var(--edge);
+}
+.tl-dot.ok { background: var(--ok); }
+.tl-dot.accent { background: var(--accent); }
+.tl-dot.warn { background: var(--warn); }
+.tl-body { flex: 1; display: grid; gap: 3px; }
+
+/* 摺疊手風琴 Accordion */
+.accordion { display: grid; gap: 8px; }
+.acc-item {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface-subtle);
+    overflow: hidden;
+}
+.acc-trigger {
+    width: 100%;
+    justify-content: space-between;
+    border: 0;
+    background: transparent;
+    padding: 10px 14px;
+    font-weight: 600;
+    text-align: start;
+    border-radius: 0;
+}
+.acc-trigger .icon { transition: transform var(--dur-fast) var(--ease); }
+.acc-trigger[aria-expanded="true"] .icon { transform: rotate(180deg); }
+.acc-panel {
+    padding: 0 14px 12px;
+    border-block-start: 1px solid var(--line);
+    padding-block-start: 10px;
+}
+
+/* 響應式 */
+@media (max-width: 58rem) {
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dash-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 30rem) {
+    .kpi-grid { grid-template-columns: 1fr; }
+    .mood-right { margin-inline-start: 0; }
+}
+@container (max-width: 24rem) {
+    .stepper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

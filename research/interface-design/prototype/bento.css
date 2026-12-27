@@ -1,0 +1,903 @@
+/* ==========================================================================
+   V6 Bento 匠藝美學與十庫互動展廳專屬樣式（零水平溢位、支援全 18 品牌 × 明暗 × RTL）
+   ========================================================================== */
+
+.bento-page {
+    inline-size: min(1240px, 100% - 40px);
+    display: grid;
+    gap: 20px;
+    padding-block-end: 64px;
+}
+
+.bento-hero-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px 20px;
+}
+.bento-eyebrow {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    margin-block-end: 4px;
+}
+.bento-hero-head h1 { font-size: clamp(1.4rem, 2.2vw, 1.85rem); line-height: 1.25; }
+.bento-hero-head p { color: var(--sub); max-inline-size: 62ch; margin-block-start: 4px; }
+
+.bento-quick-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.bento-pill {
+    min-block-size: 32px;
+    padding: 4px 12px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+.bento-pill[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--on);
+    border-color: var(--accent);
+}
+
+/* ---------- 基礎 Bento 浮卡 ---------- */
+.bento-card {
+    background: var(--surface);
+    border: var(--card-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+    padding: 18px;
+    min-inline-size: 0;
+    display: grid;
+    gap: 12px;
+}
+.bento-caption {
+    font-size: 0.78rem;
+    color: var(--sub);
+    line-height: 1.4;
+}
+
+/* ---------- 主 Bento 三欄響應式骨架（左 1fr · 中 1.55fr · 右 1.65fr） ---------- */
+.bento-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.52fr) minmax(0, 1.58fr);
+    gap: 16px;
+    align-items: start;
+}
+.bento-col {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+}
+
+/* ---------- 1. OTP + Segmented Control + Switch + Slider ---------- */
+.otp-group {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+}
+.otp-slot {
+    inline-size: 100%;
+    min-inline-size: 0;
+    block-size: 46px;
+    min-block-size: 44px;
+    padding: 0;
+    text-align: center;
+    font-size: 1.15rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    border-radius: 11px;
+    border: 1.5px solid var(--line-strong);
+    background: var(--surface-subtle);
+    color: var(--text);
+    transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease), background 140ms var(--ease);
+}
+.otp-slot:focus,
+.otp-slot.is-active {
+    border-color: var(--accent);
+    background: var(--surface);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+    outline: none;
+}
+
+.seg-track {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 3px;
+    border-radius: 12px;
+    background: var(--neutral);
+    gap: 3px;
+}
+.seg-btn {
+    border: 0;
+    background: transparent;
+    color: var(--sub);
+    font-size: 0.82rem;
+    font-weight: 600;
+    min-block-size: 34px;
+    padding: 4px 6px;
+    border-radius: 9px;
+}
+.seg-btn[aria-checked="true"] {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-pill);
+}
+
+.bento-switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.bento-switch-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--text);
+    cursor: pointer;
+}
+.bolt-icon { color: #d97706; }
+.ios-switch {
+    position: relative;
+    inline-size: 46px;
+    block-size: 27px;
+    min-block-size: 27px;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: var(--neutral-strong);
+    flex: none;
+    transition: background 180ms var(--ease), border-color 180ms var(--ease);
+}
+.ios-switch[aria-checked="true"] {
+    background: #16a34a;
+    border-color: #15803d;
+}
+.ios-knob {
+    position: absolute;
+    inset-block-start: 2px;
+    inset-inline-start: 2px;
+    inline-size: 21px;
+    block-size: 21px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+    transition: transform 180ms var(--ease);
+}
+.ios-switch[aria-checked="true"] .ios-knob {
+    transform: translateX(19px);
+}
+:dir(rtl) .ios-switch[aria-checked="true"] .ios-knob {
+    transform: translateX(-19px);
+}
+
+.budget-block { display: grid; gap: 6px; }
+.budget-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+.budget-val { font-size: 0.85rem; color: var(--text); }
+.bento-slider {
+    inline-size: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+    min-block-size: 24px;
+    border: 0;
+    padding: 0;
+    background: transparent;
+}
+
+/* ---------- 2. 天氣預報卡 ---------- */
+.weather-now {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.weather-sun { inline-size: 28px; block-size: 28px; display: inline-flex; flex: none; }
+.weather-temp { font-size: 1.7rem; line-height: 1; font-weight: 700; color: var(--text); }
+.weather-city { font-size: 0.86rem; color: var(--sub); font-weight: 560; }
+.weather-days {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    text-align: center;
+    padding-block-start: 4px;
+    border-block-start: 1px solid var(--line);
+}
+.w-day { display: grid; gap: 4px; font-size: 0.76rem; color: var(--sub); padding-block-start: 6px; }
+.w-ico { font-size: 0.95rem; color: var(--text); }
+.w-day strong { color: var(--text); font-size: 0.82rem; }
+
+/* ---------- 3. 匯率換算卡 ---------- */
+.fx-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+}
+.fx-side { display: grid; gap: 2px; min-inline-size: 0; }
+.fx-right { text-align: end; }
+.fx-amount { font-size: 1.08rem; font-weight: 700; color: var(--text); }
+.fx-swap-btn {
+    inline-size: 36px;
+    block-size: 36px;
+    min-block-size: 36px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: var(--chosen-subtle);
+    color: var(--accent);
+    font-size: 1rem;
+    font-weight: 700;
+}
+.fx-swap-btn:hover { background: var(--chosen); }
+
+/* ---------- 4. 情境操作選單卡 ---------- */
+.menu-card { padding: 10px; }
+.bento-menu-list {
+    list-style: none;
+    display: grid;
+    gap: 2px;
+}
+.bento-menu-item {
+    inline-size: 100%;
+    justify-content: flex-start;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    padding: 9px 12px;
+    min-block-size: 38px;
+    border-radius: 10px;
+    font-size: 0.86rem;
+    font-weight: 560;
+    gap: 10px;
+}
+.bento-menu-item:hover { background: var(--neutral); }
+.bento-menu-item.is-danger { color: var(--danger); }
+.bento-menu-item.is-danger:hover { background: var(--danger-bg); }
+.bento-menu-sep {
+    block-size: 1px;
+    background: var(--line);
+    margin: 4px 10px;
+}
+
+/* ---------- 5. cmdk 搜尋觸發條 ---------- */
+.cmd-pill-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 16px;
+    inline-size: 100%;
+    text-align: start;
+    cursor: pointer;
+    color: var(--sub);
+    font-weight: 540;
+}
+.cmd-pill-trigger:hover {
+    border-color: var(--accent);
+    color: var(--text);
+}
+.cmd-pill-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---------- 6. Embla 風景輪播卡 ---------- */
+.carousel-card { padding: 12px; gap: 10px; }
+.carousel-viewport {
+    position: relative;
+    overflow: hidden;
+    border-radius: 14px;
+    aspect-ratio: 16 / 9;
+    background: var(--chosen-subtle);
+    touch-action: pan-y;
+    user-select: none;
+}
+.carousel-track {
+    display: flex;
+    block-size: 100%;
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.car-slide {
+    flex: 0 0 100%;
+    inline-size: 100%;
+    block-size: 100%;
+    position: relative;
+    overflow: hidden;
+}
+.car-slide svg {
+    inline-size: 100%;
+    block-size: 100%;
+    display: block;
+    object-fit: cover;
+}
+.car-overlay {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    padding: 28px 18px 14px;
+    background: linear-gradient(to top, rgba(10, 16, 30, 0.72), rgba(10, 16, 30, 0));
+    color: #ffffff;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+}
+.car-overlay strong { font-size: 1.35rem; font-weight: 750; letter-spacing: 0.02em; }
+.car-overlay span { font-size: 0.85rem; opacity: 0.92; }
+.car-arrow {
+    position: absolute;
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+    inline-size: 32px;
+    block-size: 32px;
+    min-block-size: 32px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    background: rgba(255, 255, 255, 0.88);
+    color: #0f172a;
+    font-size: 1.2rem;
+    line-height: 1;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
+}
+.car-prev { inset-inline-start: 10px; }
+.car-next { inset-inline-end: 10px; }
+.car-dots {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+}
+.car-dot {
+    inline-size: 7px;
+    block-size: 7px;
+    min-block-size: 7px;
+    padding: 0;
+    border-radius: 999px;
+    border: 0;
+    background: var(--line-strong);
+    transition: inline-size 220ms var(--ease), background 220ms var(--ease);
+}
+.car-dot[aria-selected="true"] {
+    inline-size: 24px;
+    background: var(--text);
+}
+
+/* ---------- 7. dnd-kit 可排序行程清單 ---------- */
+.itinerary-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.itinerary-head h2 { font-size: 1.15rem; font-weight: 740; }
+.itinerary-list {
+    list-style: none;
+    display: grid;
+    gap: 10px;
+}
+.itin-row {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+}
+.itin-time {
+    font-size: 0.82rem;
+    font-weight: 660;
+    color: var(--sub);
+}
+.itin-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--line);
+    min-inline-size: 0;
+    transition: transform 160ms var(--ease), box-shadow 160ms var(--ease), border-color 160ms var(--ease);
+}
+.itin-item.is-grabbed {
+    border-color: var(--accent);
+    background: var(--surface);
+    box-shadow: var(--shadow-float);
+    transform: scale(1.015);
+}
+.itin-badge {
+    inline-size: 40px;
+    block-size: 40px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    color: #ffffff;
+    flex: none;
+}
+.itin-meta {
+    flex: 1;
+    min-inline-size: 0;
+    display: grid;
+    gap: 2px;
+}
+.itin-meta strong { font-size: 0.92rem; color: var(--text); font-weight: 680; }
+.itin-handle {
+    inline-size: 32px;
+    block-size: 32px;
+    min-block-size: 32px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--sub);
+    cursor: grab;
+    border-radius: 8px;
+    flex: none;
+}
+.itin-handle:hover, .itin-handle:focus-visible { background: var(--neutral); color: var(--text); }
+.itin-handle .icon { stroke-width: 2.8; opacity: 0.72; }
+
+/* 靈感景點雙縮圖卡 */
+.bento-mini-gallery {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+.mini-scene-card {
+    padding: 0;
+    overflow: hidden;
+    position: relative;
+    border-radius: var(--radius-lg);
+    min-block-size: 96px;
+    display: block;
+    text-align: start;
+}
+.mini-scene-card svg {
+    inline-size: 100%;
+    block-size: 100px;
+    display: block;
+    object-fit: cover;
+}
+.mini-scene-card span {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    padding: 14px 12px 9px;
+    background: linear-gradient(to top, rgba(15, 23, 42, 0.65), transparent);
+    color: #ffffff;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+}
+.mini-scene-card strong { font-size: 0.86rem; font-weight: 700; }
+.mini-scene-card small { font-size: 0.72rem; opacity: 0.9; color: #ffffff; }
+
+/* ---------- 8. 價格走勢折線卡 ---------- */
+.trend-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.trend-point-label { font-size: 0.86rem; color: var(--accent); }
+.trend-svg { inline-size: 100%; block-size: 88px; display: block; overflow: visible; }
+.trend-dot-btn { cursor: pointer; }
+
+/* ---------- 9 & 10. 右區上排（日曆 + 價格/步進/CTA） ---------- */
+.bento-right-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.85fr);
+    gap: 14px;
+    align-items: stretch;
+}
+.cal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.cal-nav { display: inline-flex; gap: 4px; }
+.cal-nav-btn {
+    inline-size: 28px;
+    block-size: 28px;
+    min-block-size: 28px;
+    padding: 0;
+    border: 0;
+    background: var(--neutral);
+    color: var(--text);
+    border-radius: 8px;
+    font-size: 1rem;
+}
+.cal-weekdays, .cal-days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 3px 2px;
+    text-align: center;
+}
+.cal-weekdays span {
+    font-size: 0.72rem;
+    color: var(--sub);
+    font-weight: 600;
+    padding-block: 4px;
+}
+.cal-day {
+    min-block-size: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text);
+    font-size: 0.8rem;
+    font-weight: 560;
+    font-variant-numeric: tabular-nums;
+}
+.cal-day:hover { background: var(--neutral); }
+.cal-day.is-outside { opacity: 0.35; }
+.cal-day.is-in-range {
+    background: var(--chosen);
+    color: var(--marked);
+    border-radius: 6px;
+}
+.cal-day.is-edge {
+    background: var(--accent);
+    color: var(--on);
+    font-weight: 720;
+    border-radius: 9px;
+}
+
+.price-stack {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+}
+.price-card { gap: 8px; }
+.price-flow {
+    font-size: 1.75rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    color: var(--text);
+    line-height: 1.15;
+    transition: transform 180ms var(--ease);
+}
+.price-flow.is-rolling { transform: translateY(-2px); }
+.price-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.trend-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+    background: var(--ok-bg);
+    color: var(--ok);
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.pax-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    gap: 8px;
+}
+.pax-ico { color: var(--accent); display: inline-flex; }
+.pax-btn {
+    inline-size: 30px;
+    block-size: 30px;
+    min-block-size: 30px;
+    padding: 0;
+    border-radius: 8px;
+    border: 0;
+    background: var(--neutral);
+    color: var(--text);
+    font-weight: 700;
+    font-size: 1rem;
+}
+.pax-val { font-size: 0.95rem; min-inline-size: 1.5ch; text-align: center; }
+.bento-cta {
+    inline-size: 100%;
+    min-block-size: 46px;
+    border-radius: 14px;
+    font-size: 0.94rem;
+    font-weight: 700;
+}
+
+/* ---------- 11. 互動機艙選座矩陣 ---------- */
+.seatmap-scroll { overflow-x: auto; max-inline-size: 100%; }
+.seatmap-matrix {
+    display: grid;
+    grid-template-columns: 20px repeat(8, minmax(26px, 1fr));
+    gap: 6px;
+    align-items: center;
+}
+.seat-row-label {
+    font-size: 0.76rem;
+    font-weight: 650;
+    color: var(--sub);
+    text-align: center;
+}
+.seat-aisle-num {
+    font-size: 0.74rem;
+    font-weight: 650;
+    color: var(--sub);
+    text-align: center;
+    padding-block: 4px;
+}
+.seat-cell {
+    inline-size: 100%;
+    aspect-ratio: 1 / 0.88;
+    min-block-size: 28px;
+    padding: 0;
+    border-radius: 8px;
+    border: 1.5px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.75rem;
+    font-weight: 700;
+    transition: transform 120ms var(--ease), background 120ms var(--ease);
+}
+.seat-cell:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-1px); }
+.seat-cell.is-occupied {
+    background: var(--neutral-strong);
+    border-color: transparent;
+    color: transparent;
+    cursor: not-allowed;
+}
+.seat-cell.is-selected {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on);
+}
+.seatmap-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding-block-start: 10px;
+    border-block-start: 1px solid var(--line);
+}
+.seatmap-summary {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+.seatmap-summary > div { display: grid; gap: 2px; }
+.seat-big { font-size: 1.05rem; font-weight: 780; color: var(--text); }
+.seat-cta { border-radius: 12px; padding-inline: 18px; min-block-size: 40px; }
+
+/* ---------- 下層十庫深度工坊（TanStack Table + Dropzone + Floating UI） ---------- */
+.tenlib-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+.tenlib-side { display: grid; gap: 16px; min-inline-size: 0; }
+.tenlib-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+.tenlib-head h2 { font-size: 1.04rem; font-weight: 720; }
+
+.table-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+.ts-search { max-inline-size: 210px; min-block-size: 36px; padding: 6px 10px; font-size: 0.84rem; }
+.float-anchor-wrap { position: relative; }
+.float-popover {
+    position: absolute;
+    inset-block-start: calc(100% + 10px);
+    inset-inline-start: 0;
+    z-index: 20;
+    inline-size: 220px;
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--surface-raised);
+    border: 1px solid var(--edge);
+    box-shadow: var(--shadow-float);
+    display: grid;
+    gap: 8px;
+}
+.float-popover[data-align="end"] {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+}
+.float-popover[data-placement="top"] {
+    inset-block-start: auto;
+    inset-block-end: calc(100% + 10px);
+}
+.float-popover[hidden] { display: none; }
+.float-arrow {
+    position: absolute;
+    inset-block-start: -6px;
+    inset-inline-start: 20px;
+    inline-size: 10px;
+    block-size: 10px;
+    background: var(--surface-raised);
+    border-inline-start: 1px solid var(--edge);
+    border-block-start: 1px solid var(--edge);
+    transform: rotate(45deg);
+}
+.float-popover[data-align="end"] .float-arrow {
+    inset-inline-start: auto;
+    inset-inline-end: 20px;
+}
+.float-popover[data-placement="top"] .float-arrow {
+    inset-block-start: auto;
+    inset-block-end: -6px;
+    border-inline-start: 0;
+    border-block-start: 0;
+    border-inline-end: 1px solid var(--edge);
+    border-block-end: 1px solid var(--edge);
+}
+.float-pop-title { font-size: 0.78rem; color: var(--sub); }
+.float-col-checks { display: grid; gap: 6px; font-size: 0.84rem; }
+.float-col-checks label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+
+.ts-table-wrap { overflow-x: auto; max-inline-size: 100%; border: 1px solid var(--line); border-radius: 12px; }
+.ts-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: 0.84rem;
+}
+.ts-table th, .ts-table td {
+    padding: 10px 12px;
+    text-align: start;
+    border-block-end: 1px solid var(--line);
+    white-space: nowrap;
+}
+.ts-table th {
+    background: var(--surface-subtle);
+    color: var(--sub);
+    font-weight: 660;
+}
+.ts-sort-btn {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    min-block-size: 24px;
+    font-weight: 680;
+    color: inherit;
+    gap: 5px;
+}
+.ts-sort-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--chosen);
+    color: var(--marked);
+    font-size: 0.7rem;
+}
+.ts-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.ts-pager { display: inline-flex; gap: 6px; }
+
+/* ---------- Dropzone ---------- */
+.dz-zone {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    gap: 6px;
+    padding: 18px 14px;
+    border-radius: 14px;
+    border: 1.5px dashed var(--edge);
+    background: var(--surface-subtle);
+    cursor: pointer;
+    transition: border-color 150ms var(--ease), background 150ms var(--ease);
+}
+.dz-zone.is-accept { border-color: var(--accent); background: var(--chosen-subtle); }
+.dz-zone.is-reject { border-color: var(--danger); background: var(--danger-bg); }
+.dz-sim-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.dz-files { list-style: none; display: grid; gap: 8px; }
+.dz-file-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--line);
+    font-size: 0.8rem;
+}
+
+/* ---------- Floating UI 舞台 ---------- */
+.float-stage {
+    position: relative;
+    block-size: 112px;
+    border-radius: 14px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+.float-demo-tip {
+    position: absolute;
+    padding: 6px 10px;
+    border-radius: 9px;
+    background: var(--text);
+    color: var(--surface);
+    font-size: 0.74rem;
+    font-weight: 640;
+    white-space: nowrap;
+    pointer-events: none;
+    transition: inset 180ms var(--ease), transform 180ms var(--ease);
+}
+.float-demo-arrow {
+    position: absolute;
+    inline-size: 8px;
+    block-size: 8px;
+    background: var(--text);
+    transform: rotate(45deg);
+}
+.fs-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.sr-only {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+/* ---------- 響應式斷點（保證 320px / 200% 放大 / RTL 零水平溢位） ---------- */
+@media (max-width: 64rem) {
+    .bento-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bento-col-right { grid-column: 1 / -1; }
+    .tenlib-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 42rem) {
+    .bento-page { inline-size: calc(100% - 24px); }
+    .bento-grid { grid-template-columns: minmax(0, 1fr); }
+    .bento-right-top { grid-template-columns: minmax(0, 1fr); }
+    .ts-search { max-inline-size: 100%; inline-size: 100%; }
+}

@@ -1,0 +1,908 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>元件圖鑑與樣式工坊 · Rust UI Bricks</title>
+<link rel="stylesheet" href="bricks.css">
+<link rel="stylesheet" href="components.css">
+<script src="shared.js" defer></script>
+<script src="components.js" defer></script>
+</head>
+<body>
+<header id="mast"></header>
+<main>
+    <div class="page-heading">
+        <div>
+            <h1>元件圖鑑與樣式工坊</h1>
+            <p>即時切換 18 套品牌（含 V6 冰川清透／北歐原木、賽博朋克／二次元／漫畫／五大遊戲風）× 12 種材質（含 Bento）× 8 種背景紋理 × 明暗與雙向排版，體驗 16 區 74 規格互動元件。</p>
+        </div>
+        <div class="row">
+            <a class="button primary" href="bento.html" data-icon="bento">開啟 Bento 展廳</a>
+            <a class="button soft" href="studio.html" data-icon="studio">自定義工坊</a>
+            <button type="button" id="studio-reset" data-icon="reset">重設預覽</button>
+        </div>
+    </div>
+
+    <!-- 精選設計風格一鍵預設（含 V6 Bento／賽博／二次元／漫畫／多類型遊戲） -->
+    <div class="preset-strip" role="group" aria-label="精選美學風格一鍵套用">
+        <span class="studio-label">一鍵風格切換</span>
+        <button type="button" class="preset-pill" data-preset="bento-frost">V6 冰川清透 · 匠藝 Bento</button>
+        <button type="button" class="preset-pill" data-preset="nordic">V6 北歐原木 · 靜謐 Bento</button>
+        <button type="button" class="preset-pill" data-preset="classic">鏽磚經典 · 靛藍澄明</button>
+        <button type="button" class="preset-pill" data-preset="cyberpunk">賽博朋克 · 霓虹夜城</button>
+        <button type="button" class="preset-pill" data-preset="anime">二次元 · 晴空賽璐璐</button>
+        <button type="button" class="preset-pill" data-preset="manga">漫畫風 · 網點墨韻</button>
+        <button type="button" class="preset-pill" data-preset="scifi">科幻戰術 · 軌道 HUD</button>
+        <button type="button" class="preset-pill" data-preset="rpg">奇幻史詩 · 鎏金 RPG</button>
+        <button type="button" class="preset-pill" data-preset="pixel">復古街機 · 8-bit 像素</button>
+        <button type="button" class="preset-pill" data-preset="cozy">治癒休閒 · 薄荷小島</button>
+        <button type="button" class="preset-pill" data-preset="esports">電競競技 · 碳纖戰場</button>
+        <button type="button" class="preset-pill" data-preset="kyoto">京都職人 · 陶土精雕</button>
+        <button type="button" class="preset-pill" data-preset="ocean">深海星艦 · 海青浮雕</button>
+    </div>
+
+    <!-- 多維度樣式工坊控制盤 -->
+    <section class="sheet studio-bar" aria-label="多維度樣式工坊控制盤">
+        <div class="studio-group">
+            <span class="studio-label">明暗</span>
+            <div class="seg" role="group" aria-label="明暗模式">
+                <button type="button" data-wb="mode" data-val="light" aria-pressed="true">淺色</button>
+                <button type="button" data-wb="mode" data-val="dark" aria-pressed="false">深色</button>
+            </div>
+        </div>
+        <div class="studio-group">
+            <span class="studio-label">經典品牌（10）</span>
+            <div class="seg" role="group" aria-label="經典主題品牌">
+                <button type="button" data-wb="brand" data-val="blue" aria-pressed="true"><span class="b-dot" style="--c:#3154b8"></span>靛藍</button>
+                <button type="button" data-wb="brand" data-val="clay" aria-pressed="false"><span class="b-dot" style="--c:#9c4b27"></span>陶土</button>
+                <button type="button" data-wb="brand" data-val="sage" aria-pressed="false"><span class="b-dot" style="--c:#1a6b4f"></span>松綠</button>
+                <button type="button" data-wb="brand" data-val="plum" aria-pressed="false"><span class="b-dot" style="--c:#6b3fa0"></span>紫韻</button>
+                <button type="button" data-wb="brand" data-val="slate" aria-pressed="false"><span class="b-dot" style="--c:#232a36"></span>墨石</button>
+                <button type="button" data-wb="brand" data-val="teal" aria-pressed="false"><span class="b-dot" style="--c:#0e6b74"></span>海青</button>
+                <button type="button" data-wb="brand" data-val="rose" aria-pressed="false"><span class="b-dot" style="--c:#a62958"></span>緋櫻</button>
+                <button type="button" data-wb="brand" data-val="amber" aria-pressed="false"><span class="b-dot" style="--c:#8c500b"></span>琥珀</button>
+                <button type="button" data-wb="brand" data-val="frost" aria-pressed="false"><span class="b-dot" style="--c:#225ce3"></span>冰川清透</button>
+                <button type="button" data-wb="brand" data-val="nordic" aria-pressed="false"><span class="b-dot" style="--c:#225e4a"></span>北歐原木</button>
+            </div>
+        </div>
+        <div class="studio-group">
+            <span class="studio-label">風格與遊戲（8）</span>
+            <div class="seg" role="group" aria-label="風格化與遊戲主題品牌">
+                <button type="button" data-wb="brand" data-val="cyberpunk" aria-pressed="false"><span class="b-dot" style="--c:#00677a"></span>賽博</button>
+                <button type="button" data-wb="brand" data-val="anime" aria-pressed="false"><span class="b-dot" style="--c:#ba246e"></span>二次元</button>
+                <button type="button" data-wb="brand" data-val="manga" aria-pressed="false"><span class="b-dot" style="--c:#141414"></span>漫畫</button>
+                <button type="button" data-wb="brand" data-val="game-scifi" aria-pressed="false"><span class="b-dot" style="--c:#0b618c"></span>科幻HUD</button>
+                <button type="button" data-wb="brand" data-val="game-rpg" aria-pressed="false"><span class="b-dot" style="--c:#8c4e0e"></span>奇幻RPG</button>
+                <button type="button" data-wb="brand" data-val="game-pixel" aria-pressed="false"><span class="b-dot" style="--c:#2844c7"></span>像素</button>
+                <button type="button" data-wb="brand" data-val="game-cozy" aria-pressed="false"><span class="b-dot" style="--c:#1e7358"></span>休閒</button>
+                <button type="button" data-wb="brand" data-val="game-esports" aria-pressed="false"><span class="b-dot" style="--c:#0c6e3b"></span>電競</button>
+            </div>
+        </div>
+        <div class="studio-group">
+            <span class="studio-label">表面材質（12）</span>
+            <div class="seg" role="group" aria-label="表面材質">
+                <button type="button" data-wb="surface" data-val="bento" aria-pressed="false">Bento</button>
+                <button type="button" data-wb="surface" data-val="clean" aria-pressed="true">澄明</button>
+                <button type="button" data-wb="surface" data-val="elevated" aria-pressed="false">浮雕</button>
+                <button type="button" data-wb="surface" data-val="flat" aria-pressed="false">平實</button>
+                <button type="button" data-wb="surface" data-val="glass" aria-pressed="false">通透</button>
+                <button type="button" data-wb="surface" data-val="outlined" aria-pressed="false">精雕</button>
+                <button type="button" data-wb="surface" data-val="neon" aria-pressed="false">霓虹</button>
+                <button type="button" data-wb="surface" data-val="cel" aria-pressed="false">賽璐璐</button>
+                <button type="button" data-wb="surface" data-val="comic" aria-pressed="false">漫畫框</button>
+                <button type="button" data-wb="surface" data-val="pixel" aria-pressed="false">像素</button>
+                <button type="button" data-wb="surface" data-val="hud" aria-pressed="false">戰術HUD</button>
+                <button type="button" data-wb="surface" data-val="gilded" aria-pressed="false">鎏金</button>
+            </div>
+        </div>
+        <div class="studio-group">
+            <span class="studio-label">背景紋理（8）</span>
+            <div class="seg" role="group" aria-label="背景紋理">
+                <button type="button" data-wb="pattern" data-val="none" aria-pressed="true">純淨</button>
+                <button type="button" data-wb="pattern" data-val="dot-grid" aria-pressed="false">點陣</button>
+                <button type="button" data-wb="pattern" data-val="cyber-scanlines" aria-pressed="false">掃描線</button>
+                <button type="button" data-wb="pattern" data-val="comic-halftone" aria-pressed="false">網點</button>
+                <button type="button" data-wb="pattern" data-val="pixel-grid" aria-pressed="false">像素格</button>
+                <button type="button" data-wb="pattern" data-val="parchment-grain" aria-pressed="false">羊皮紋</button>
+                <button type="button" data-wb="pattern" data-val="sakura-petals" aria-pressed="false">櫻瓣</button>
+                <button type="button" data-wb="pattern" data-val="hex-mesh" aria-pressed="false">六角網</button>
+            </div>
+        </div>
+        <div class="studio-group">
+            <span class="studio-label">圓角</span>
+            <div class="seg" role="group" aria-label="圓角氣質">
+                <button type="button" data-wb="radius" data-val="sharp" aria-pressed="false">銳利</button>
+                <button type="button" data-wb="radius" data-val="rounded" aria-pressed="true">標準</button>
+                <button type="button" data-wb="radius" data-val="soft" aria-pressed="false">柔和</button>
+            </div>
+        </div>
+        <div class="studio-group">
+            <span class="studio-label">密度</span>
+            <div class="seg" role="group" aria-label="排列密度">
+                <button type="button" data-wb="density" data-val="comfortable" aria-pressed="false">寬適</button>
+                <button type="button" data-wb="density" data-val="normal" aria-pressed="true">標準</button>
+                <button type="button" data-wb="density" data-val="compact" aria-pressed="false">緊湊</button>
+            </div>
+        </div>
+        <div class="studio-group">
+            <span class="studio-label">方向</span>
+            <div class="seg" role="group" aria-label="閱讀方向">
+                <button type="button" data-wb="dir" data-val="ltr" aria-pressed="true">LTR</button>
+                <button type="button" data-wb="dir" data-val="rtl" aria-pressed="false">RTL</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- 分類篩選列 -->
+    <div class="cat-bar" role="group" aria-label="元件分類篩選">
+        <button type="button" class="chip" data-cat="all" aria-pressed="true">全部元件（16 區）</button>
+        <button type="button" class="chip" data-cat="foundation" aria-pressed="false">色票與字級</button>
+        <button type="button" class="chip" data-cat="inputs" aria-pressed="false">按鈕與表單</button>
+        <button type="button" class="chip" data-cat="nav-feedback" aria-pressed="false">導覽、回饋與骨架</button>
+        <button type="button" class="chip" data-cat="interactive" aria-pressed="false">彈層與直接操作</button>
+        <button type="button" class="chip" data-cat="enterprise" aria-pressed="false">樹狀、日曆與穿梭上傳</button>
+        <button type="button" class="chip" data-cat="mobile" aria-pressed="false">空態、結果與行動手勢</button>
+        <button type="button" class="chip" data-cat="stylized" aria-pressed="false">遊戲 HUD、二次元與漫畫</button>
+        <button type="button" class="chip" data-cat="v6" aria-pressed="false">V6 十庫精粹 × Bento</button>
+    </div>
+
+    <div class="gallery-stack">
+        <!-- 1. 語義色票與即時對比稽核 -->
+        <section class="sheet card" data-group="foundation" aria-labelledby="sec-colors">
+            <div class="card-head">
+                <div>
+                    <h2 id="sec-colors">1. 語義色票與即時 WCAG 對比稽核</h2>
+                    <p>文字配對須達 4.5:1，控制項邊界與焦點環須達 3.0:1；十六套品牌 × 明暗共 32 組色盤（1,056 對）皆與 Rust 核心一對一對齊。</p>
+                </div>
+                <span class="badge badge-ok" id="contrast-summary">全部配對合格</span>
+            </div>
+            <div class="swatch-grid" id="swatch-grid"></div>
+        </section>
+
+        <!-- 2. 字級階層、間距與圓角階梯 -->
+        <section class="sheet card" data-group="foundation" aria-labelledby="sec-type">
+            <div class="card-head">
+                <div>
+                    <h2 id="sec-type">2. 字級階層、間距與圓角階梯</h2>
+                    <p>以 4 邏輯單位為基底（4 / 8 / 12 / 16 / 24 / 32），搭配可切換的銳利／標準／柔和圓角系統。</p>
+                </div>
+            </div>
+            <div class="two-col">
+                <div class="type-list">
+                    <div class="type-row"><span class="mono small">27 / 35</span><span class="sample-h1">頁標 · 工作台總覽</span></div>
+                    <div class="type-row"><span class="mono small">18 / 26</span><span class="sample-h2">分區與模態標題</span></div>
+                    <div class="type-row"><span class="mono small">15 / 22</span><span class="sample-h3">卡片小標與彈層標頭</span></div>
+                    <div class="type-row"><span class="mono small">14 / 22</span><span class="sample-body">正文、輸入欄位與按鈕文字</span></div>
+                    <div class="type-row"><span class="mono small">12 / 18</span><span class="sample-small">編號 <code class="mono">PK-2418</code> 與語義徽章</span></div>
+                </div>
+                <div class="rhythm-list" aria-label="間距階梯">
+                    <div class="rhythm-item"><span class="mono small">4</span><span class="bar-unit" style="--w:4px"></span><span class="small">微距／焦點偏移</span></div>
+                    <div class="rhythm-item"><span class="mono small">8</span><span class="bar-unit" style="--w:8px"></span><span class="small">標籤間距、控制項內隙</span></div>
+                    <div class="rhythm-item"><span class="mono small">12</span><span class="bar-unit" style="--w:12px"></span><span class="small">按鈕群組間距、卡片元件隙</span></div>
+                    <div class="rhythm-item"><span class="mono small">16</span><span class="bar-unit" style="--w:16px"></span><span class="small">欄位組距、緊湊容器內距</span></div>
+                    <div class="rhythm-item"><span class="mono small">24</span><span class="bar-unit" style="--w:24px"></span><span class="small">標準容器內距、雙欄欄距</span></div>
+                    <div class="rhythm-item"><span class="mono small">32</span><span class="bar-unit" style="--w:32px"></span><span class="small">分區縱向留白</span></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. 按鈕家族與狀態優先矩陣 -->
+        <section class="sheet card" data-group="inputs" aria-labelledby="sec-buttons">
+            <div class="card-head">
+                <div>
+                    <h2 id="sec-buttons">3. 按鈕家族（6 種變體 × 3 種尺寸 × 群組與忙碌守門）</h2>
+                    <p>啟動資格優先檢查（Disabled &gt; Busy &gt; Pressed &gt; Hover &gt; Idle）；忙碌態阻擋重送並維持寬度與焦點。</p>
+                </div>
+                <button type="button" id="toggle-busy">模擬儲存中（Busy）</button>
+            </div>
+            <div class="button-matrix">
+                <div class="matrix-row">
+                    <span class="matrix-label">6 種角色變體</span>
+                    <div class="row">
+                        <button type="button" class="primary" id="demo-primary" data-icon="check"><span>主要實底</span></button>
+                        <button type="button" class="soft" data-icon="spark">品牌柔底</button>
+                        <button type="button">次要描邊</button>
+                        <button type="button" class="quiet" data-icon="reset">低調幽靈</button>
+                        <button type="button" class="danger">危險確認</button>
+                        <button type="button" class="danger-soft">危險柔底</button>
+                        <button type="button" class="link">文字連結</button>
+                    </div>
+                </div>
+                <div class="matrix-row">
+                    <span class="matrix-label">尺寸與群組</span>
+                    <div class="row">
+                        <button type="button" class="primary sm">小（SM）</button>
+                        <button type="button" class="primary">標準（MD）</button>
+                        <button type="button" class="primary lg">大（LG）</button>
+                        <div class="btn-group" role="group" aria-label="文字對齊群組">
+                            <button type="button">靠左</button>
+                            <button type="button">置中</button>
+                            <button type="button">靠右</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="matrix-row">
+                    <span class="matrix-label">停用態與徽章</span>
+                    <div class="row">
+                        <button type="button" class="primary" disabled data-icon="check">已停用</button>
+                        <button type="button" disabled>次要停用</button>
+                        <span class="badge badge-ok" data-icon="done">已儲存</span>
+                        <span class="badge badge-warn" data-icon="time">尚未儲存</span>
+                        <span class="badge badge-danger" data-icon="alert">驗證失敗</span>
+                        <span class="badge badge-info" data-icon="info">系統跟隨</span>
+                        <span class="badge badge-accent">目前選取</span>
+                        <span class="badge badge-neutral" data-icon="stop">暫停服務</span>
+                    </div>
+                </div>
+            </div>
+            <p class="message" id="busy-log" role="status">點擊「模擬儲存中」可觀察忙碌守門點：阻擋重複觸發且維持原按鈕位置。</p>
+        </section>
+
+        <!-- 4. 擴充表單與選取控制項 -->
+        <section class="sheet card" data-group="inputs" aria-labelledby="sec-forms">
+            <div class="card-head">
+                <div>
+                    <h2 id="sec-forms">4. 表單輸入、開關、步進器與篩選膠囊</h2>
+                    <p>涵蓋常態、錯誤與焦點並存、密碼顯隱、數字步進、多行文字域、開關（Switch）與可切換膠囊。</p>
+                </div>
+            </div>
+            <div class="form-grid">
+                <div>
+                    <label class="label" for="f-normal">常態欄位</label>
+                    <input id="f-normal" value="海岸設計室" autocomplete="off">
+                    <p class="message">顯示於頂部工作區膠囊。</p>
+                </div>
+                <div>
+                    <label class="label" for="f-error">錯誤與焦點並存</label>
+                    <input id="f-error" value="  " aria-invalid="true" aria-describedby="f-error-msg" autocomplete="off">
+                    <p class="message error" id="f-error-msg" role="alert"><svg class="icon alert icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4m0 4h.01M10.3 3.9 2.6 17.3A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.7L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>請輸入名稱，不能只填空格。</p>
+                </div>
+                <div>
+                    <label class="label" for="f-password">密碼／金鑰輸入（支援顯隱切換）</label>
+                    <div class="input-action-wrap">
+                        <input id="f-password" type="password" value="bricks-v3-secret" autocomplete="off">
+                        <button type="button" class="quiet icon-btn trailing-btn" id="toggle-pwd" aria-label="顯示密碼" aria-pressed="false"></button>
+                    </div>
+                </div>
+                <div>
+                    <label class="label" for="f-stepper">數字步進器（印件份數）</label>
+                    <div class="num-stepper">
+                        <button type="button" id="step-dec" aria-label="減少份數" data-icon="minus"></button>
+                        <input id="f-stepper" type="text" inputmode="numeric" value="12" aria-label="印件份數">
+                        <button type="button" id="step-inc" aria-label="增加份數" data-icon="plus"></button>
+                    </div>
+                </div>
+                <div>
+                    <label class="label" for="f-readonly">唯讀欄位</label>
+                    <input id="f-readonly" value="PK-2418" readonly>
+                </div>
+                <div>
+                    <label class="label" for="f-disabled">停用欄位</label>
+                    <input id="f-disabled" value="北站 · 山城區（暫停服務）" disabled>
+                </div>
+                <div class="span-2">
+                    <div class="row between">
+                        <label class="label" for="f-notes">多行備註（Textarea）</label>
+                        <small class="mono" id="notes-count">18 / 120</small>
+                    </div>
+                    <textarea id="f-notes" maxlength="120">封面採霧面美術館紙，請優先配送至北站港區。</textarea>
+                </div>
+            </div>
+
+            <div class="sub-strip">
+                <div class="switch-group" role="group" aria-label="開關控制項示範">
+                    <label class="switch-row">
+                        <button type="button" class="switch" role="switch" id="sw-notify" aria-checked="true" aria-label="取件到達通知"></button>
+                        <span>取件到達通知（開啟）</span>
+                    </label>
+                    <label class="switch-row">
+                        <button type="button" class="switch" role="switch" id="sw-auto" aria-checked="false" aria-label="自動套用系統深色"></button>
+                        <span>自動套用深色（關閉）</span>
+                    </label>
+                    <label class="switch-row muted">
+                        <button type="button" class="switch" role="switch" aria-checked="true" disabled aria-label="安全對比稽核（強制啟用）"></button>
+                        <span>對比稽核（停用鎖定）</span>
+                    </label>
+                </div>
+                <div class="check-row" role="group" aria-label="核取方塊狀態示範">
+                    <label class="check-item"><input type="checkbox">未勾選</label>
+                    <label class="check-item"><input type="checkbox" checked>已勾選</label>
+                    <label class="check-item"><input type="checkbox" id="indet-demo">半選</label>
+                    <label class="check-item muted"><input type="checkbox" disabled>停用</label>
+                </div>
+                <div class="row" role="group" aria-label="可切換篩選膠囊">
+                    <span class="small">快速標籤：</span>
+                    <button type="button" class="chip demo-chip" aria-pressed="true">急件優先</button>
+                    <button type="button" class="chip demo-chip" aria-pressed="false">含打樣稿</button>
+                    <button type="button" class="chip demo-chip" aria-pressed="true">北站港區</button>
+                    <button type="button" class="chip demo-chip" aria-pressed="false">跨頁核取</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. 導覽元件：頁籤、麵包屑、分頁與摺疊 -->
+        <section class="sheet card" data-group="nav-feedback" aria-labelledby="sec-nav">
+            <div class="card-head">
+                <div>
+                    <h2 id="sec-nav">5. 導覽與結構：頁籤、麵包屑、頁碼分頁與摺疊手風琴</h2>
+                    <p>提供底線與膠囊兩種頁籤變體，支援方向鍵導覽；頁碼分頁器與手風琴均保留完整鍵盤焦點。</p>
+                </div>
+            </div>
+            <div class="two-col">
+                <div class="stack">
+                    <div>
+                        <span class="small">麵包屑（Breadcrumb）</span>
+                        <nav class="demo-crumb" aria-label="示範路徑">
+                            <a href="overview.html">鏽磚工作室</a><span aria-hidden="true">/</span>
+                            <a href="records.html">印件紀錄</a><span aria-hidden="true">/</span>
+                            <span aria-current="page">PK-2418 潮汐誌</span>
+                        </nav>
+                    </div>
+                    <div>
+                        <span class="small">膠囊式頁籤（Pill Tabs）</span>
+                        <div class="pill-tabs" role="tablist" aria-label="示範頁籤" id="demo-tabs">
+                            <button type="button" role="tab" aria-selected="true" data-tab-msg="顯示「基本屬性」面板：控制項圓角、描邊與焦點環契約。">基本屬性</button>
+                            <button type="button" role="tab" aria-selected="false" tabindex="-1" data-tab-msg="顯示「無障礙語義」面板：role、aria-invalid 與即時區域宣告。">無障礙語義</button>
+                            <button type="button" role="tab" aria-selected="false" tabindex="-1" data-tab-msg="顯示「原生宿主投影」面板：egui、GTK4、iced、GPUI、Tauri 對照。">宿主投影</button>
+                        </div>
+                        <p class="tab-panel-box small" id="demo-tab-panel" role="tabpanel">顯示「基本屬性」面板：控制項圓角、描邊與焦點環契約。</p>
+                    </div>
+                    <div>
+                        <span class="small">數字分頁器（Pagination）</span>
+                        <div class="pager" role="navigation" aria-label="示範頁碼" id="demo-pager">
+                            <button type="button" class="sm" data-page="1" aria-current="page">1</button>
+                            <button type="button" class="sm" data-page="2">2</button>
+                            <button type="button" class="sm" data-page="3">3</button>
+                            <span class="small">…</span>
+                            <button type="button" class="sm" data-page="8">8</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="accordion" id="demo-accordion">
+                    <div class="acc-item">
+                        <button type="button" class="acc-trigger" aria-expanded="true" aria-controls="g-acc-1">
+                            <span>八套品牌色盤如何自動協調畫布？</span><span data-icon="down"></span>
+                        </button>
+                        <div class="acc-panel" id="g-acc-1">
+                            <p class="small">靛藍配冷灰藍、陶土配暖羊皮紙、松綠配靜謐青苔、紫韻配淡薰衣草、墨石配純中性石墨、海青配清澈海霧、緋櫻配柔粉編輯紙、琥珀配溫煦亞麻，全數 16 組明暗色盤通過 528 對 WCAG 2.2 驗算。</p>
+                        </div>
+                    </div>
+                    <div class="acc-item">
+                        <button type="button" class="acc-trigger" aria-expanded="false" aria-controls="g-acc-2">
+                            <span>五種表面材質分別適合什麼應用？</span><span data-icon="down"></span>
+                        </button>
+                        <div class="acc-panel" id="g-acc-2" hidden>
+                            <p class="small">「澄明」適合一般桌面生產力、「浮雕」強化觸感與視覺重點、「平實」適合高密度工程／IDE 工具、「通透」提供現代毛玻璃層次、「精雕」提供銳利建築線框與高辨識邊界。</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. 回饋橫幅、浮動通知、進度、頭像與骨架屏 -->
+        <section class="sheet card" data-group="nav-feedback" aria-labelledby="sec-feedback">
+            <div class="card-head">
+                <div>
+                    <h2 id="sec-feedback">6. 回饋橫幅（Callouts）、浮動通知（Toast）、進度與骨架屏</h2>
+                    <p>清楚分離阻斷性模態與非阻斷提示；支援減少動效下的靜態骨架呈現。</p>
+                </div>
+                <div class="row">
+                    <button type="button" class="sm soft" data-toast-tone="ok">成功 Toast</button>
+                    <button type="button" class="sm" data-toast-tone="info">資訊 Toast</button>
+                    <button type="button" class="sm" data-toast-tone="warn">警示 Toast</button>
+                    <button type="button" class="sm danger-soft" data-toast-tone="danger">錯誤 Toast</button>
+                </div>
+            </div>
+            <div class="callout-grid">
+                <div class="callout callout-info"><span data-icon="info"></span><div class="callout-body"><strong>系統提示（Info）</strong><p>按下 ⌘K 或 Ctrl+K 可於任意頁面開啟快速命令面板。</p></div></div>
+                <div class="callout callout-ok"><span data-icon="done"></span><div class="callout-body"><strong>發佈成功（Success）</strong><p>新主題快照已同步套用至全部開啟中的視窗與彈層。</p></div></div>
+                <div class="callout callout-warn"><span data-icon="time"></span><div class="callout-body"><strong>尚未儲存（Warning）</strong><p>您修改了兩項外觀設定，離開前請先儲存或明確放棄。</p></div></div>
+                <div class="callout callout-danger"><span data-icon="alert"></span><div class="callout-body"><strong>連線失敗（Danger）</strong><p>暫時無法寫入遠端偏好，您的草稿仍完整保留於本機。</p></div></div>
+            </div>
+            <div class="two-col">
+                <div class="manip-box">
+                    <div class="row between">
+                        <span class="label">進度條與團隊頭像</span>
+                        <div class="row">
+                            <button type="button" class="sm" id="prog-dec">-15%</button>
+                            <button type="button" class="sm" id="prog-inc">+15%</button>
+                        </div>
+                    </div>
+                    <div class="row between"><span class="small">主題資產編譯進度</span><span class="mono small" id="prog-label">65%</span></div>
+                    <div class="progress-track" role="progressbar" id="demo-prog" aria-valuenow="65" aria-valuemin="0" aria-valuemax="100" aria-label="編譯進度">
+                        <div class="progress-fill" id="demo-prog-fill" style="--val:65%"></div>
+                    </div>
+                    <div class="row between" style="margin-block-start:6px">
+                        <span class="small">協作成員</span>
+                        <div class="avatar-stack">
+                            <span class="avatar">林<span class="avatar-dot"></span></span>
+                            <span class="avatar ok">陳</span>
+                            <span class="avatar warn">葉</span>
+                            <span class="avatar info">+3</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="manip-box">
+                    <div class="row between">
+                        <span class="label">骨架屏（Skeleton Loader）</span>
+                        <button type="button" class="sm" id="toggle-skel">切換為實料</button>
+                    </div>
+                    <div id="skel-loading" class="skel-demo" aria-label="載入中骨架示範">
+                        <div class="skeleton skel-avatar"></div>
+                        <div class="skel-lines">
+                            <div class="skeleton skel-line" style="inline-size:62%"></div>
+                            <div class="skeleton skel-line" style="inline-size:88%"></div>
+                        </div>
+                    </div>
+                    <div id="skel-loaded" class="skel-demo" hidden>
+                        <span class="avatar ok">潮</span>
+                        <div class="skel-lines">
+                            <strong>潮汐誌・冬季刊</strong>
+                            <span class="small">北站 · 港區 · 12/24 16:30 · 待取件</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 7. 彈層五類呈現 -->
+        <section class="sheet card" data-group="interactive" aria-labelledby="sec-overlays">
+            <div class="card-head">
+                <div>
+                    <h2 id="sec-overlays">7. 彈層五類呈現（Overlay Contract）與命令面板</h2>
+                    <p>對話框、抽屜、氣泡框、動作選單、工具提示與全域 ⌘K 命令面板各自獨立定義模態性、焦點與關閉政策。</p>
+                </div>
+            </div>
+            <div class="overlay-bar">
+                <button type="button" id="open-dialog" class="primary">開啟 Dialog</button>
+                <button type="button" id="open-drawer" data-icon="panel">開啟 Drawer</button>
+                <div class="anchor-box">
+                    <button type="button" id="open-popover" aria-expanded="false" aria-controls="demo-popover">開啟 Popover</button>
+                    <div class="floating-panel" id="demo-popover" role="dialog" aria-label="快速檢視設定" hidden>
+                        <h3>快速檢視選項</h3>
+                        <p class="small">非模態互動氣泡框，按 Esc 或點擊外部關閉。</p>
+                        <label class="check-item"><input type="checkbox" checked>顯示封面縮圖</label>
+                        <label class="check-item"><input type="checkbox" checked>保留跨頁選取摘要</label>
+                        <div class="actions"><button type="button" id="close-popover" class="primary">完成</button></div>
+                    </div>
+                </div>
+                <div class="anchor-box">
+                    <button type="button" id="open-menu" data-icon="menu" aria-haspopup="menu" aria-expanded="false" aria-controls="demo-menu">動作 Menu</button>
+                    <ul class="floating-menu" id="demo-menu" role="menu" aria-label="印件動作選單" hidden>
+                        <li role="none"><button type="button" role="menuitem" data-cmd="複製編號"><span>複製編號</span><kbd class="kbd">C</kbd></button></li>
+                        <li role="none"><button type="button" role="menuitem" data-cmd="標記已取件"><span>標記為已取件</span><kbd class="kbd">E</kbd></button></li>
+                        <li role="separator" class="menu-sep"></li>
+                        <li role="none"><button type="button" role="menuitem" class="menu-danger" data-cmd="移除草稿"><span>移除草稿</span><kbd class="kbd">⌫</kbd></button></li>
+                    </ul>
+                </div>
+                <div class="tooltip-wrap">
+                    <button type="button" class="quiet" id="tooltip-trigger" aria-describedby="demo-tooltip" data-icon="info">Tooltip 提示</button>
+                    <span class="tooltip-bubble" id="demo-tooltip" role="tooltip">僅承載輔助說明，不含必要操作，滑鼠懸停與鍵盤聚焦皆可讀取。</span>
+                </div>
+            </div>
+            <p class="message" id="overlay-log" role="status">尚未觸發彈層操作。</p>
+        </section>
+
+        <!-- 8. 直接操作與幾何回饋 -->
+        <section class="sheet card" data-group="interactive" aria-labelledby="sec-manip">
+            <div class="card-head">
+                <div>
+                    <h2 id="sec-manip">8. 直接操作與幾何回饋（Direct Manipulation）</h2>
+                    <p>刻度滑桿、雙欄分割器與排序清單同時提供指標拖曳與完整鍵盤操作路徑。</p>
+                </div>
+            </div>
+            <div class="manip-grid">
+                <div class="manip-box">
+                    <div class="row between">
+                        <label class="label" for="demo-slider">刻度滑桿（步進 10）</label>
+                        <span class="badge badge-accent mono" id="slider-val">60%</span>
+                    </div>
+                    <input type="range" id="demo-slider" min="0" max="100" step="10" value="60" aria-valuetext="60%">
+                    <div class="slider-marks mono small" aria-hidden="true">
+                        <span>0</span><span>25</span><span>50</span><span>75</span><span>100</span>
+                    </div>
+                </div>
+                <div class="manip-box">
+                    <div class="row between">
+                        <span class="label">鍵盤與把手排序清單</span>
+                        <span class="small">方向按鈕或拖曳把手</span>
+                    </div>
+                    <ul class="reorder-list" id="reorder-list" aria-label="優先取件站順序"></ul>
+                    <p class="message" id="reorder-status" role="status">拖曳或使用上下按鈕調整站點順序。</p>
+                </div>
+            </div>
+            <div class="split-wrap">
+                <div class="row between">
+                    <span class="label">雙欄分割器（拖曳分隔線或聚焦後按左右鍵調整）</span>
+                    <span class="mono small" id="split-readout">左欄 40% ／ 右欄 60%</span>
+                </div>
+                <div class="split-pane" id="split-pane" style="--left:40%">
+                    <div class="split-side">
+                        <strong>主清單面板</strong>
+                        <p class="small">最小寬度 25%，最大寬度 75%，約束傳播確保兩側總和恆為 100%。</p>
+                    </div>
+                    <div class="split-handle" id="split-handle" role="separator" tabindex="0"
+                        aria-orientation="vertical" aria-label="調整左右欄寬比例"
+                        aria-valuemin="25" aria-valuemax="75" aria-valuenow="40">
+                        <span class="handle-bar" aria-hidden="true"></span>
+                    </div>
+                    <div class="split-side">
+                        <strong>明細預覽面板</strong>
+                        <p class="small">聚焦分隔把手後可按 ← / → 每次調整 5%，按 Home / End 跳至極值。</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 9. 企業級樹狀檢視與級聯核取（對應 Rust bricks-behavior::TreeEngine） -->
+        <section class="sheet card" data-group="enterprise" aria-labelledby="sec-tree">
+            <div class="card-head">
+                <div>
+                    <h2 id="sec-tree">9. 樹狀檢視與級聯核取（TreeView &amp; Cascader）</h2>
+                    <p>對齊 AntD / Element Plus TreeV2 / Naive UI 契約：三態連動核取（跳過停用節點）、收合防焦點遺失與即時級聯路徑。</p>
+                </div>
+                <span class="badge badge-accent mono" id="tree-count">已選 2 項</span>
+            </div>
+            <div class="two-col">
+                <div class="manip-box">
+                    <div class="row between">
+                        <span class="label">部門與取件站權限樹</span>
+                        <button type="button" class="sm quiet" id="tree-expand-all">全部展開</button>
+                    </div>
+                    <ul class="tree-list" id="demo-tree" role="tree" aria-label="站點樹狀檢視"></ul>
+                </div>
+                <div class="manip-box">
+                    <span class="label">級聯路徑預覽（Cascader Readout）</span>
+                    <div class="cascader-bar" id="cascader-path" role="status">鏽磚工作室 / 北區站群 / 港區站</div>
+                    <p class="small">勾選父層「北區站群」時自動跳過已停用的「山城區站（暫停服務）」，與純 Rust <code>TreeEngine</code> 契約一致。</p>
+                    <div class="row" style="margin-block-start:4px">
+                        <span class="badge badge-ok">無遞迴平坦陣列</span>
+                        <span class="badge badge-info">0GC P99 42ns</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 10. 純整數格里曆日期與區間選擇器 + 星等評分與動態標籤 -->
+        <section class="sheet card" data-group="enterprise" aria-labelledby="sec-calendar">
+            <div class="card-head">
+                <div>
+                    <h2 id="sec-calendar">10. 日期區間選擇器（DateRange）、星等評分（Rate）與動態標籤</h2>
+                    <p>對齊 Rust <code>CalendarEngine</code> 固定 6×7 格里曆網格：支援單日／區間切換、停用週日與自動起迄排序。</p>
+                </div>
+                <div class="seg" role="group" aria-label="日期模式">
+                    <button type="button" data-cal-mode="range" aria-pressed="true">區間選取</button>
+                    <button type="button" data-cal-mode="single" aria-pressed="false">單日選取</button>
+                </div>
+            </div>
+            <div class="two-col">
+                <div class="cal-card">
+                    <div class="cal-head">
+                        <button type="button" class="sm quiet" id="cal-prev" aria-label="上個月" data-icon="prev"></button>
+                        <strong class="mono" id="cal-title">2026 年 12 月</strong>
+                        <button type="button" class="sm quiet" id="cal-next" aria-label="下個月" data-icon="next"></button>
+                    </div>
+                    <div class="cal-weekdays small" aria-hidden="true">
+                        <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+                    </div>
+                    <div class="cal-grid" id="cal-grid" role="grid" aria-label="月曆日期格"></div>
+                    <p class="small mono" id="cal-summary" role="status">已選區間：2026-12-15 ～ 2026-12-21（週日公休停用）</p>
+                </div>
+                <div class="stack">
+                    <div class="manip-box">
+                        <div class="row between">
+                            <span class="label">星等評分（Rate · 支援鍵盤調整）</span>
+                            <span class="badge badge-warn mono" id="rate-label">4.0 / 5.0</span>
+                        </div>
+                        <div class="rate-row" id="demo-rate" role="radiogroup" aria-label="服務滿意度評分"></div>
+                        <p class="small">對齊 AntD / Element Plus / Vuetify / Vant 評分控制項，具明確狀態文字不依賴單純顏色。</p>
+                    </div>
+                    <div class="manip-box">
+                        <div class="row between">
+                            <label class="label" for="tag-input">動態標籤輸入（Tag Input）</label>
+                            <span class="small mono" id="tag-count">3 個標籤</span>
+                        </div>
+                        <div class="tag-list" id="tag-list"></div>
+                        <div class="row">
+                            <input id="tag-input" placeholder="輸入標籤後按 Enter 新增…" autocomplete="off">
+                            <button type="button" class="sm primary" id="tag-add">新增</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 11. 雙欄穿梭框（Transfer）與拖放上傳區（Upload Dropzone） -->
+        <section class="sheet card" data-group="enterprise" aria-labelledby="sec-transfer">
+            <div class="card-head">
+                <div>
+                    <h2 id="sec-transfer">11. 雙欄穿梭框（Transfer）與檔案拖放上傳（Upload）</h2>
+                    <p>復刻 AntD / Element Plus / Arco 雙欄權限分配與檔案佇列上傳，完整保留鍵盤焦點與取消操作。</p>
+                </div>
+            </div>
+            <div class="two-col">
+                <div class="transfer-wrap">
+                    <div class="transfer-box">
+                        <div class="row between"><span class="label">可選元件模組</span><span class="small mono" id="tr-src-count">4</span></div>
+                        <ul class="transfer-list" id="tr-src" aria-label="可選項目"></ul>
+                    </div>
+                    <div class="transfer-ops">
+                        <button type="button" class="sm primary" id="tr-to-dst" aria-label="移至已選清單">→</button>
+                        <button type="button" class="sm" id="tr-to-src" aria-label="移回可選清單">←</button>
+                    </div>
+                    <div class="transfer-box">
+                        <div class="row between"><span class="label">已啟用模組</span><span class="small mono" id="tr-dst-count">2</span></div>
+                        <ul class="transfer-list" id="tr-dst" aria-label="已選項目"></ul>
+                    </div>
+                </div>
+                <div class="manip-box">
+                    <div class="upload-zone" id="upload-zone" tabindex="0" role="button" aria-label="點擊或拖放檔案模擬上傳">
+                        <span data-icon="upload"></span>
+                        <strong>點擊模擬上傳印件檔案（PDF / SVG / .bricks.json）</strong>
+                        <span class="small">單檔上限 32 MiB · 僅接受已核准副檔名</span>
+                    </div>
+                    <ul class="upload-list" id="upload-list" aria-label="檔案上傳清單"></ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- 12. 空態、結果頁與行動端手勢（Vant / AntD Mobile 原生契約） -->
+        <section class="sheet card" data-group="mobile" aria-labelledby="sec-mobile">
+            <div class="card-head">
+                <div>
+                    <h2 id="sec-mobile">12. 空態（Empty）、結果頁（Result）與行動端手勢（SwipeCell / PullRefresh / ActionSheet）</h2>
+                    <p>整合 Vant 與 Ant Design Mobile 行動端互動原語：互斥滑動動作列、阻尼下拉整理、動作面板與清晰空態引導。</p>
+                </div>
+                <button type="button" class="sm soft" id="open-actionsheet">開啟 ActionSheet</button>
+            </div>
+            <div class="two-col">
+                <div class="stack">
+                    <div class="empty-card">
+                        <span class="empty-icon" data-icon="folder"></span>
+                        <strong>尚無符合條件的印件草稿</strong>
+                        <p class="small">可重設篩選條件或立即建立一筆新印件任務。</p>
+                        <button type="button" class="sm primary" id="empty-action">建立範例草稿</button>
+                    </div>
+                    <div class="result-card">
+                        <span class="badge badge-ok" data-icon="done">驗收完成</span>
+                        <strong>32 組色盤 × 1,056 對比全數合格</strong>
+                        <p class="small">零堆積配置熱路徑已同步鎖定至 <code>.bricks-theme</code> 快照。</p>
+                    </div>
+                </div>
+                <div class="stack">
+                    <div class="manip-box">
+                        <div class="row between">
+                            <span class="label">下拉重新整理模擬（PullRefresh）</span>
+                            <button type="button" class="sm" id="pull-sim">模擬下拉整理</button>
+                        </div>
+                        <p class="small" id="pull-status" role="status">狀態：待機（Idle）· 純整數阻尼公式 d·M/(d+M)</p>
+                    </div>
+                    <div class="manip-box">
+                        <span class="label">互斥滑動動作列（SwipeCell · 展開一列自動收合他列）</span>
+                        <div class="swipe-stack" id="swipe-stack"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 13. 賽博與多類型遊戲戰術 HUD（資源條、戰術雷達、技能列、背包格） -->
+        <section class="sheet card" data-group="stylized" aria-labelledby="sec-game-hud">
+            <div class="card-head">
+                <div>
+                    <h2 id="sec-game-hud">13. 賽博與遊戲戰術 HUD（資源條、雷達、技能列與稀有度背包）</h2>
+                    <p>對應 Rust <code>HudBarSpec</code>、<code>MinimapRadarSpec</code>、<code>SkillHotbarSpec</code>、<code>InventorySlotSpec</code>；支援科幻／奇幻／像素／電競風格即時切換。</p>
+                </div>
+                <div class="row">
+                    <button type="button" class="sm danger-soft" id="hud-dmg">受到傷害 -180</button>
+                    <button type="button" class="sm soft" id="hud-heal">戰術回復 +220</button>
+                </div>
+            </div>
+            <div class="two-col">
+                <div class="stack">
+                    <div class="hud-bars">
+                        <div class="hud-meter">
+                            <div class="row between"><span class="label">HP · 生命裝甲</span><strong class="mono" id="hud-hp-txt">820 / 1000</strong></div>
+                            <div class="seg-bar" role="progressbar" aria-label="生命值" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="820" id="hud-hp-bar"><div class="seg-fill ok" style="inline-size:82%"></div></div>
+                        </div>
+                        <div class="hud-meter">
+                            <div class="row between"><span class="label">SHIELD · 電磁護盾</span><strong class="mono" id="hud-sh-txt">640 / 800</strong></div>
+                            <div class="seg-bar" role="progressbar" aria-label="護盾值" aria-valuemin="0" aria-valuemax="800" aria-valuenow="640" id="hud-sh-bar"><div class="seg-fill accent" style="inline-size:80%"></div></div>
+                        </div>
+                        <div class="hud-meter">
+                            <div class="row between"><span class="label">ENERGY · 超載能量</span><strong class="mono" id="hud-mp-txt">90 / 100</strong></div>
+                            <div class="seg-bar" role="progressbar" aria-label="能量值" aria-valuemin="0" aria-valuemax="100" aria-valuenow="90" id="hud-mp-bar"><div class="seg-fill warn" style="inline-size:90%"></div></div>
+                        </div>
+                    </div>
+                    <div class="manip-box">
+                        <div class="row between">
+                            <span class="label">快捷技能列（SkillHotbar · 點擊觸發冷卻）</span>
+                            <span class="small mono" id="skill-log">就緒</span>
+                        </div>
+                        <div class="hotbar" id="demo-hotbar" role="group" aria-label="技能快捷列"></div>
+                    </div>
+                </div>
+                <div class="stack">
+                    <div class="radar-card">
+                        <div class="radar-disc" aria-hidden="true">
+                            <span class="radar-ring r1"></span>
+                            <span class="radar-ring r2"></span>
+                            <span class="radar-ping p1"></span>
+                            <span class="radar-ping p2"></span>
+                            <span class="radar-ping p3"></span>
+                        </div>
+                        <div class="stack" style="gap:6px">
+                            <div class="row between"><span class="badge badge-info">SECTOR-07</span><span class="mono small">HDG 128°</span></div>
+                            <strong>軌道戰術雷達 · 3 個訊號源</strong>
+                            <p class="small">所有讀數皆採等寬對齊數字（tabular-nums），高對比強制色模式自動退化為簡潔線框。</p>
+                        </div>
+                    </div>
+                    <div class="manip-box">
+                        <span class="label">裝備與道具格位（InventorySlot · 五階稀有度）</span>
+                        <div class="inv-grid" id="demo-inv"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 14. 二次元視覺小說與漫畫分鏡元件 -->
+        <section class="sheet card" data-group="stylized" aria-labelledby="sec-acg-manga">
+            <div class="card-head">
+                <div>
+                    <h2 id="sec-acg-manga">14. 二次元視覺小說對話框、角色情報卡與漫畫分鏡氣泡</h2>
+                    <p>對應 Rust <code>CharacterCardSpec</code>、<code>DialogueBoxSpec</code>、<code>ComicPanelSpec</code>、<code>SpeechBubbleSpec</code>。</p>
+                </div>
+                <span class="badge badge-accent">ACG · MANGA</span>
+            </div>
+            <div class="two-col">
+                <div class="stack">
+                    <div class="vn-card">
+                        <div class="vn-banner" id="vn-banner">
+                            <div class="vn-scrim">
+                                <span class="badge badge-ok">LV.80 · 傳說</span>
+                                <strong>星野 蒼 · 霓虹領航員</strong>
+                                <span class="small">風格：二次元賽璐璐 / 獨立作用域可混搭</span>
+                            </div>
+                        </div>
+                        <div class="vn-dialogue" role="region" aria-label="角色劇情對話框">
+                            <div class="row between">
+                                <span class="badge badge-accent">星野 蒼</span>
+                                <span class="mono small" id="vn-step">第 1 幕</span>
+                            </div>
+                            <p id="vn-text">「偵測到系統已切換至 V5 多元風格引擎！要現在前往自定義工坊自由混搭分區、背景與圖片嗎？」</p>
+                            <div class="row" id="vn-choices">
+                                <button type="button" class="sm primary" data-vn="a">立即啟動賽博模式</button>
+                                <button type="button" class="sm soft" data-vn="b">切回二次元晴空</button>
+                                <button type="button" class="sm" data-vn="c">展開漫畫分鏡</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="comic-spread" aria-label="漫畫分鏡與四種對話氣泡">
+                    <div class="comic-panel">
+                        <span class="comic-sfx" aria-hidden="true">ゴゴゴ!</span>
+                        <div class="bubble speech"><strong>主角：</strong>0GC 熱路徑穩定在 42 奈秒內！</div>
+                        <p class="small">Panel 01 · 粗墨外框與網點底紋</p>
+                    </div>
+                    <div class="comic-panel">
+                        <div class="bubble shout"><strong>系統：</strong>全 1,056 組 WCAG 對比通過！</div>
+                        <div class="bubble thought">（內心）強制色與 RTL 也會自動保護…</div>
+                        <div class="bubble whisper">小聲提示：按 Ctrl+K 可隨時切風格</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 15. 電競排行榜、遊戲任務追蹤與成就解鎖 -->
+        <section class="sheet card" data-group="stylized" aria-labelledby="sec-esports-quest">
+            <div class="card-head">
+                <div>
+                    <h2 id="sec-esports-quest">15. 電競積分榜、任務追蹤與傳說成就解鎖</h2>
+                    <p>對應 Rust <code>LeaderboardSpec</code>、<code>QuestTrackerSpec</code>、<code>AchievementToastSpec</code>。</p>
+                </div>
+                <button type="button" class="sm primary" id="trigger-ach" data-icon="trophy">解鎖傳說成就</button>
+            </div>
+            <div class="two-col">
+                <div class="manip-box">
+                    <div class="row between">
+                        <span class="label">S12 競技賽季積分榜（Leaderboard）</span>
+                        <span class="badge badge-ok">LIVE</span>
+                    </div>
+                    <ol class="lb-list" id="demo-leaderboard"></ol>
+                </div>
+                <div class="manip-box">
+                    <div class="row between">
+                        <span class="label">主線任務追蹤（QuestTracker）</span>
+                        <span class="mono small" id="quest-progress">1 / 3 完成</span>
+                    </div>
+                    <ul class="quest-list" id="demo-quests"></ul>
+                    <div class="ach-banner" id="ach-banner">
+                        <span class="badge badge-warn" data-icon="trophy">MYTHIC · +100 PT</span>
+                        <div>
+                            <strong>零延遲建築師</strong>
+                            <p class="small">全部 23 條核心熱路徑達成 allocs=0、deallocs=0 數學驗證。</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 16. V6 十庫精粹與 Bento 匠藝元件預覽 -->
+        <section class="sheet card" data-group="v6" aria-labelledby="sec-v6-tenlibs">
+            <div class="card-head">
+                <div>
+                    <h2 id="sec-v6-tenlibs">16. V6 十庫精粹 × Bento 匠藝元件（74 種純 Rust 0GC 規格）</h2>
+                    <p>整合 Sonner、cmdk、dnd-kit、TanStack Table、input-otp、number-flow、Embla Carousel、DayPicker、Dropzone、Floating UI 與 SeatMapEngine。</p>
+                </div>
+                <a class="button primary sm" href="bento.html" data-icon="bento">進入完整 Bento 展廳</a>
+            </div>
+            <div class="two-col">
+                <div class="manip-box">
+                    <span class="label">Sonner Promise 原地轉態通知（<code>SonnerEngine</code>）</span>
+                    <p class="small">Loading 狀態永不誤過期，完成後維持相同 <code>NotificationId</code> 原地切換至 Success，滑鼠移入通知堆疊即可展開。</p>
+                    <div class="row">
+                        <button type="button" class="soft sm" id="v6-sonner-demo">發送 Sonner Promise</button>
+                        <button type="button" class="sm" id="v6-cmdk-demo">開啟 cmdk 模糊命令</button>
+                    </div>
+                </div>
+                <div class="manip-box">
+                    <span class="label">V6 核心架構指標（23 條熱路徑 0GC 實證）</span>
+                    <p class="small">18 套品牌 × 明暗（36 色盤 / 1,188 WCAG 2.2 配對全合格）、12 種材質（含 <code>Bento</code>）、74 種零配置借用規格。</p>
+                    <div class="row">
+                        <span class="badge badge-ok">1,188 WCAG 合格</span>
+                        <span class="badge badge-info">23 條熱路徑 0GC</span>
+                        <span class="badge">74 元件規格</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+</main>
+
+<!-- 行動端 ActionSheet 對話框 -->
+<dialog id="demo-actionsheet" class="actionsheet" aria-labelledby="as-title">
+    <div class="dialog-head">
+        <h2 id="as-title">選擇印件快速處置</h2>
+        <button type="button" class="quiet icon-btn dialog-close" id="x-actionsheet" data-icon="close" aria-label="關閉動作面板"></button>
+    </div>
+    <div class="as-list">
+        <button type="button" class="as-btn" data-as="通知顧客取件">通知顧客取件</button>
+        <button type="button" class="as-btn" data-as="轉移至北站港區">轉移至北站 · 港區</button>
+        <button type="button" class="as-btn danger-soft" data-as="撤銷本次印件">撤銷本次印件</button>
+    </div>
+    <button type="button" autofocus id="as-cancel" style="inline-size:100%;margin-block-start:8px">取消</button>
+</dialog>
+
+<!-- 範例 Dialog -->
+<dialog id="demo-dialog" aria-labelledby="dlg-title" aria-describedby="dlg-desc">
+    <div class="dialog-head">
+        <h2 id="dlg-title">確認發佈主題快照？</h2>
+        <button type="button" class="quiet icon-btn dialog-close" id="x-demo-dialog" data-icon="close" aria-label="關閉對話框"></button>
+    </div>
+    <p id="dlg-desc">所有開啟中的視窗與彈層將同步切換至新主題版本，進行中的文字輸入與選取會保留。</p>
+    <div class="actions">
+        <button type="button" autofocus id="dlg-cancel">取消</button>
+        <button type="button" class="primary" id="dlg-confirm">發佈快照</button>
+    </div>
+</dialog>
+
+<!-- 範例 Drawer -->
+<dialog id="demo-drawer" class="drawer" aria-labelledby="drw-title">
+    <div class="dialog-head">
+        <h2 id="drw-title">部位權杖檢視器</h2>
+        <button type="button" class="quiet icon-btn dialog-close" id="x-demo-drawer" data-icon="close" aria-label="關閉抽屜"></button>
+    </div>
+    <p class="small">Drawer 貼齊閱讀終點邊緣（RTL 時自動鏡射至左側），保留背景隔離與關閉回焦。</p>
+    <dl class="token-dl">
+        <dt>ComponentId</dt><dd class="mono">bricks.button</dd>
+        <dt>PartId</dt><dd class="mono">root.background</dd>
+        <dt>來源權杖</dt><dd class="mono">semantic.accent</dd>
+        <dt>焦點策略</dt><dd>2px 外環 + 2px 表面間隔</dd>
+        <dt>狀態優先序</dt><dd>Disabled &gt; Busy &gt; Pressed &gt; Hover &gt; Idle</dd>
+    </dl>
+    <div class="actions">
+        <button type="button" autofocus id="drw-close" class="primary">關閉抽屜</button>
+    </div>
+</dialog>
+</body>
+</html>
