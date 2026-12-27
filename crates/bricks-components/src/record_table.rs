@@ -201,12 +201,18 @@ impl RecordsModel {
         if !(1..=6).contains(&size) {
             return Err(BricksError::invalid("records.page_size"));
         }
-        let first = self.page.min(self.page_count() - 1) * self.effective_page_size();
+        // 紀錄瀏覽器明確選擇保留先前頁首。與通用頁長重設共用同一份偏移計算。
+        let mut grid = self.table.clone();
+        grid.set_total_rows(self.matched);
+        grid.set_page_size(self.effective_page_size())?;
+        grid.set_page_index(self.page);
+        grid.resize_page(size, bricks_list_data::PagePosition::KeepFirstRow)?;
         if size != self.page_size {
             self.store.clear_anchor();
         }
         self.page_size = size;
-        self.page = (first / size).min(self.page_count() - 1);
+        self.page = grid.pagination().page_index;
+        self.table = grid;
         Ok(())
     }
 }

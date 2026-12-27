@@ -15,6 +15,14 @@ pub enum SortDirection {
     Desc,
 }
 
+/// <summary>正式頁長變更時的定位政策。維持原首筆所在頁只適用於有確定偏移的本地資料。</summary>
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PagePosition {
+    First,
+    KeepFirstRow,
+    Clamp,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ColumnSort {
     pub column_id: u32,
@@ -231,6 +239,7 @@ impl<const MAX_COLS: usize, const MAX_SORTS: usize> TableEngine<MAX_COLS, MAX_SO
             return;
         }
         self.sort_len = 0;
+        self.page_index = 0;
         self.bump_revision();
     }
 
@@ -308,13 +317,28 @@ impl<const MAX_COLS: usize, const MAX_SORTS: usize> TableEngine<MAX_COLS, MAX_SO
         self.bump_revision();
     }
 
+    /// <summary>改變每頁筆數預設回到首頁。相同大小不動位置及版次。</summary>
     pub fn set_page_size(&mut self, page_size: usize) -> Result<(), BricksError> {
+        self.resize_page(page_size, PagePosition::First)
+    }
+
+    /// <summary>頁長與新位置共同發布。保留頁首時先在原有效頁碼求偏移，再換算為新頁碼。</summary>
+    pub fn resize_page(
+        &mut self,
+        page_size: usize,
+        position: PagePosition,
+    ) -> Result<(), BricksError> {
         if page_size == 0 {
             return Err(BricksError::invalid("table.page_size_zero"));
         }
         if self.page_size == page_size {
             return Ok(());
         }
+        self.page_index = match position {
+            PagePosition::First => 0,
+            PagePosition::KeepFirstRow => self.pagination().start_row / page_size,
+            PagePosition::Clamp => self.page_index,
+        };
         self.page_size = page_size;
         self.clamp_page_index();
         self.bump_revision();
