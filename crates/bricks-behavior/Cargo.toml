@@ -1,0 +1,55 @@
+[package]
+name = "bricks-behavior"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# 完整執行期維持原預設。可攜模式只編譯元件需要的固定容量引擎。
+default = ["full"]
+full = [
+    "calendar", "carousel", "combobox", "command", "controls",
+    "dropzone", "gesture", "layout", "manipulation", "navigation",
+    "number_flow", "otp", "overlay", "seatmap", "sonner",
+    "sortable", "tree",
+]
+calendar = []
+carousel = []
+combobox = []
+command = []
+controls = ["segmented_control", "stepper", "pagination", "rate", "time_picker", "range_slider", "transfer", "tag_input"]
+segmented_control = []
+stepper = []
+pagination = []
+rate = []
+time_picker = []
+range_slider = ["slider"]
+slider = []
+transfer = []
+tag_input = []
+dropzone = []
+gesture = ["pull_refresh", "swipe_cell", "infinite_scroll"]
+pull_refresh = []
+swipe_cell = []
+infinite_scroll = []
+layout = []
+manipulation = ["slider"]
+navigation = ["tabs", "accordion", "menu", "toast", "orientation"]
+tabs = ["orientation"]
+accordion = []
+menu = []
+toast = []
+orientation = []
+number_flow = []
+otp = []
+overlay = []
+seatmap = []
+sonner = []
+sortable = ["overlay"]
+tree = []
+
+[dependencies]
+bricks-tokens = { path = "../bricks-tokens" }
+
+[lints]
+workspace = true
