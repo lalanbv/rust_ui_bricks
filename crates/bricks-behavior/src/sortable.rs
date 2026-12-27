@@ -182,6 +182,22 @@ impl<const MAX_ITEMS: usize> SortableEngine<MAX_ITEMS> {
         &self.preview[..self.len]
     }
 
+    /// <summary>只在預覽實際改變順序時繪製，方向取自移除來源前的兩個索引，鍵盤和指標共用。</summary>
+    #[cfg(feature = "manipulation")]
+    pub fn vertical_indicator(
+        &self,
+        bounds: crate::DropBounds,
+    ) -> Option<crate::IndicatorGeometry> {
+        if self.phase != SortablePhase::Dragging || self.current_index == self.origin_index {
+            return None;
+        }
+        bounds.indicator(if self.current_index < self.origin_index {
+            crate::DropPosition::Before
+        } else {
+            crate::DropPosition::After
+        })
+    }
+
     /// 發布受控項目識別清單（拒絕重複鍵與超額容量；同步重設預覽陣列）。
     pub fn set_items(&mut self, ids: &[u64]) -> Result<(), BricksError> {
         if ids.len() > MAX_ITEMS {

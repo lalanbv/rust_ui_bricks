@@ -141,10 +141,11 @@ pub use history::UndoRedoStack;
 pub use layout::{BlockKind, BlockRecord, LayoutPreset, ZoneLayoutEngine, ZoneRecord, ZoneSlot};
 #[cfg(feature = "manipulation")]
 pub use manipulation::{
-    Capture, DragAxis, DragPolicy, DropPosition, DropProposal, DropTarget, ManipulationEngine,
-    ManipulationKind, ManipulationPhase, ManipulationTerminal, NormalizedPointer, PaneGroup,
-    PaneKey, PaneSpec, PointerKind, PointerStep, ScrollRoom, Separator, SeparatorKey,
-    SplitConstraints, SplitMode, SplitPreview, scroll_velocity, solve_split_pane,
+    Capture, CoordinateSpace, DragAxis, DragFrame, DragPoint, DragPolicy, DropBounds, DropPosition,
+    DropProposal, DropTarget, IndicatorGeometry, ManipulationEngine, ManipulationKind,
+    ManipulationPhase, ManipulationTerminal, NormalizedPointer, PaneGroup, PaneKey, PaneSpec,
+    PointerKind, PointerStep, ScrollRoom, Separator, SeparatorKey, SplitConstraints, SplitMode,
+    SplitPreview, scroll_velocity, solve_split_pane,
 };
 #[cfg(feature = "full")]
 pub use motion::{MotionPhase, MotionTimeline};

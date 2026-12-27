@@ -3,8 +3,10 @@
 use bricks_tokens::{
     BricksError, GeometryRevision, IdAllocator, InputId, ManipulationId, PointerSerial,
 };
+mod geometry;
 mod panes;
 mod pointer;
+pub use geometry::{CoordinateSpace, DragFrame, DragPoint, DropBounds, IndicatorGeometry};
 pub use panes::{PaneGroup, PaneKey, PaneSpec, Separator, SeparatorKey, SplitMode, SplitPreview};
 pub use pointer::{
     Capture, DragAxis, DragPolicy, DropTarget, NormalizedPointer, PointerKind, PointerStep,
