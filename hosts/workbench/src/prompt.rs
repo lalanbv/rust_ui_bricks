@@ -4,7 +4,10 @@ use super::*;
 use bricks_behavior::{
     DismissPolicy, DismissReason, FocusScope, LayerClass, Modality, OpenOverlayRequest,
     OverlayKind, ScrollPolicy,
-    overlay::dialog::{DialogDismiss, DialogStack, DialogTicket, DismissOutcome, ReleaseRoute},
+    overlay::dialog::{
+        Content, DialogDismiss, DialogTicket, DismissOutcome, FocusChoices, Origin, OverlayStack,
+        ReleaseRoute, Restore,
+    },
 };
 use bricks_tokens::{GeometryRevision, MountId, OverlayId};
 
@@ -47,7 +50,7 @@ impl PromptTarget {
 
 #[derive(Debug)]
 pub(super) struct Prompts {
-    stack: DialogStack<bool, 1>,
+    stack: OverlayStack<bool, 1>,
     handoff: Option<(PromptId, MountId)>,
     positive: bool,
     generation: u64,
@@ -57,7 +60,7 @@ impl Prompts {
     /// <summary>每個工作台擁有獨立的單一提問位置，禁止拿另一扇視窗的同號票來回覆。</summary>
     pub(super) fn new() -> Result<Self, BricksError> {
         Ok(Self {
-            stack: DialogStack::new()?,
+            stack: OverlayStack::new()?,
             handoff: None,
             positive: false,
             generation: 0,
@@ -71,23 +74,29 @@ impl Prompts {
         origin: u64,
     ) -> Result<PromptId, BricksError> {
         let geometry = GeometryRevision::try_from(1)?;
-        let ticket = self.stack.prepare(OpenOverlayRequest {
-            overlay_id,
-            trigger_mount: Some(MountId::try_from(origin)?),
-            source_scope: None,
-            kind: OverlayKind::Dialog,
-            modality: Modality::Modal,
-            focus_scope: FocusScope::Trap,
-            dismiss: DismissPolicy {
-                escape: true,
-                outside_pointer: false,
-                interceptable: false,
+        let source = MountId::try_from(origin)?;
+        // 提問在來源控制項所在的原生範圍內呈現，不另建第二個互動堆疊。
+        let ticket = self.stack.prepare_overlay(
+            OpenOverlayRequest {
+                overlay_id,
+                trigger_mount: Some(source),
+                source_scope: None,
+                kind: OverlayKind::Dialog,
+                modality: Modality::Modal,
+                focus_scope: FocusScope::Trap,
+                dismiss: DismissPolicy {
+                    escape: true,
+                    outside_pointer: false,
+                    interceptable: false,
+                },
+                scroll: ScrollPolicy::Ignore,
+                layer: LayerClass::Dialog,
+                opening_input: None,
+                geometry_revision: geometry,
             },
-            scroll: ScrollPolicy::Ignore,
-            layer: LayerClass::Dialog,
-            opening_input: None,
-            geometry_revision: geometry,
-        })?;
+            Origin::native(source, source),
+            Content::Interactive,
+        )?;
         if !self.stack.positioned(ticket, geometry) || !self.stack.activate(ticket) {
             self.stack.force(ticket);
             self.stack.released(ticket, ReleaseRoute::Forced);
@@ -118,11 +127,13 @@ impl Prompts {
         {
             return Err(BricksError::stale("prompt.stale"));
         }
-        self.handoff = self
+        self.handoff = match self
             .stack
-            .take_focus(key, true)
-            .and_then(|f| f.trigger)
-            .map(|target| (id, target));
+            .restore_focus(key, true, true, FocusChoices::default())
+        {
+            Restore::Target(target) => Some((id, target)),
+            _ => None,
+        };
         self.stack.released(key, ReleaseRoute::Exit);
         self.positive = false;
         Ok(())

@@ -107,6 +107,8 @@ pub use surface::CardStyle;
 mod view;
 mod widgets;
 pub use bricks_behavior as behavior;
+/// <summary>五類浮層共用的身分、開關、捲動與交接。一般控制項仍可直接使用 View 的自動排版方法。</summary>
+pub use bricks_behavior::overlay::dialog as overlays;
 pub use bricks_components as components;
 pub use bricks_egui as controls;
 pub use bricks_list_data as list;
