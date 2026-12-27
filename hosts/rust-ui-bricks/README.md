@@ -230,6 +230,12 @@ cargo run --manifest-path ../my-gallery/Cargo.toml
 
 分欄回呼都接收原始索引與該欄的 `&mut View`。請為同一頁的各個區塊使用不同且穩定的識別。頁籤可以加上 `.commands()` 與 `.account("工作室")`，由應用決定收到命令、帳戶與首頁事件後的動作。[空間預約](../consumers/dashboard/src/main.rs)示範如何切換整頁內容、保留輸入並用 `page.scroll_to_top()` 回到開頭。
 
+### 捲動時維持穩定欄數
+
+設定中心使用 `weighted_grid_in`（保留排版狀態的自訂比例分欄）。從同一個套件取得 `rust_ui_bricks::behavior::ResponsiveGrid`，在建立頁面時為每個容器各保存一份 `ResponsiveGrid::default()`。進入垂直捲動區前，先記下父層可用寬度。繪製時呼叫 `page.weighted_grid_in("preferences", &[1, 1], 280, parent_width, &mut grid, content)`。內容回呼的三個參數依序是原始索引、這一輪的欄數和欄介面。
+
+例如兩欄各需 280 點，間隔 16 點。當父層寬度為 576 點，捲軸占用 15 點時會改成單欄。捲軸消失後仍呈現單欄，直到父層寬度、最小欄寬、間距或欄數上限改變。若分欄後子介面右側溢出超過 1 點，下一幀會改成單欄。單欄仍放不下時，內容需自行提供換行或捲動。設定中心以同一個欄數決定色票位置，切換排列時不會重新執行同一幀的按鍵回呼。
+
 ## 拖動卡片組成自己的工作台
 
 用 `cargo run --locked --example catalog -- --new bricks.block_widget ../my-board` 建立可獨立執行的[雙欄工作台](examples/catalog_ui/samples/blocks.rs)。應用只引用本套件，可關閉預設功能。也可執行完整展廳並點「範例工作台」，查看[七張卡片](examples/bento/board.rs)如何沿用首頁資料。執行 `cargo run --locked --example egui_bento -- --capture-board board.png` 可以擷取初始版面。

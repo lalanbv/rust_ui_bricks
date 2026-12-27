@@ -19,6 +19,7 @@ use egui::{Context, Frame, Id, Key, Modifiers};
 
 pub struct App {
     data: Workbench,
+    settings_grid: bricks_behavior::ResponsiveGrid,
     embedded: bool,
     record_palette: Option<RowPalette>,
     go_back: bool,
@@ -67,6 +68,7 @@ impl App {
             buffer: data.text().into(),
             composition: Default::default(),
             data,
+            settings_grid: Default::default(),
             embedded: false,
             record_palette: None,
             go_back: false,
@@ -163,6 +165,7 @@ impl App {
             // 兩個入口只共用這一份繪製。編輯、驗證、組字、對話框與寫入仍統一交給同一回合處理。
             let result = settings::draw(
                 ctx,
+                &mut self.settings_grid,
                 settings::Page {
                     data: &self.data,
                     view: &view,
