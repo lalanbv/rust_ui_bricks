@@ -1,0 +1,21 @@
+[package]
+name = "bricks-gpui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+bricks-resolve.workspace = true
+bricks-tokens.workspace = true
+bricks-components.workspace = true
+bricks-adapters.workspace = true
+gpui = "=0.3.0"
+unicode-segmentation = "1"
+
+[dev-dependencies]
+bricks-workbench.workspace = true
+gpui_platform = { version = "=0.3.0", default-features = false, features = ["font-kit", "runtime_shaders", "wayland", "x11"] }
