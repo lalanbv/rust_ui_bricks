@@ -3,6 +3,27 @@ use crate::{Checked, View, behavior::TagInputEngine, controls::Composition};
 use egui::{Key, Modifiers, RichText, Stroke, TextEdit, vec2};
 use std::hash::Hash;
 
+/// <summary>回饋借用當前已確認的原文。只在明確驗證或提交時要求通知，避免每個按鍵都插播。</summary>
+#[derive(Clone, Copy, Default)]
+pub struct FieldFeedback<'a> {
+    pub required: bool,
+    pub help: &'a str,
+    pub warning: &'a str,
+    pub error: &'a str,
+    pub announce: bool,
+}
+
+impl std::fmt::Debug for FieldFeedback<'_> {
+    /// <summary>診斷只記錄是否存在，不把可能含有個人資料的回饋文字輸出。</summary>
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FieldFeedback")
+            .field("required", &self.required)
+            .field("warning", &!self.warning.is_empty())
+            .field("error", &!self.error.is_empty())
+            .finish_non_exhaustive()
+    }
+}
+
 /// <summary>固定上限的標籤編輯器。核心負責重複檢查和容量，顯示層保留原始大小寫。</summary>
 pub struct TagEditor<const N: usize> {
     values: Vec<String>,
@@ -75,6 +96,67 @@ pub(crate) fn choice_skin(ui: &mut egui::Ui, t: crate::skin::Palette, selected: 
     }
 }
 impl View<'_> {
+    /// <summary>沿用同一個編輯器與標題。使用這一幀實際建立的節點連結說明與回饋，未提供內容就不保留關聯。</summary>
+    pub fn validated_input(
+        &mut self,
+        id: egui::Id,
+        title: &str,
+        hint: &str,
+        value: &mut String,
+        feedback: FieldFeedback<'_>,
+    ) -> egui::Response {
+        use egui::accesskit::{Live, NodeId, Role};
+        let response = self.labeled_input(id, title, hint, value, !feedback.error.is_empty());
+        let mut descriptions = Vec::new();
+        for (prefix, message, color, notice) in [
+            ("", feedback.help, self.t.dim, None),
+            (
+                "警告",
+                feedback.warning,
+                crate::feedback::tone_ink(self.t, crate::SemanticTone::Warning),
+                Some((Role::Status, Live::Polite)),
+            ),
+            (
+                "錯誤",
+                feedback.error,
+                self.t.danger,
+                Some((Role::Alert, Live::Assertive)),
+            ),
+        ] {
+            if message.is_empty() {
+                continue;
+            }
+            let text = if prefix.is_empty() {
+                message.to_owned()
+            } else {
+                format!("{prefix} · {message}")
+            };
+            let label = self
+                .ui
+                .add(egui::Label::new(RichText::new(&text).color(color).size(13.)).wrap());
+            self.ui.ctx().accesskit_node_builder(label.id, |n| {
+                if feedback.announce
+                    && let Some((role, live)) = notice
+                {
+                    n.set_role(role);
+                    n.set_live(live);
+                    n.set_label(format!("{title} · {text}"));
+                }
+                descriptions.push(NodeId(label.id.value()));
+            });
+        }
+        self.ui.ctx().accesskit_node_builder(response.id, |n| {
+            n.set_label(title);
+            if feedback.required {
+                n.set_required();
+            }
+            if !descriptions.is_empty() {
+                n.set_described_by(descriptions);
+            }
+        });
+        response
+    }
+
     /// <summary>多行輸入。行數決定初始高度，長度限制依 Unicode 字元數計算。</summary>
     pub fn textarea(
         &mut self,

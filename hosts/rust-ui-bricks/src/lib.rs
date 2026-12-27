@@ -86,7 +86,7 @@ mod fields;
 mod numeric;
 mod picker;
 pub use bricks_components::Checked;
-pub use fields::TagEditor;
+pub use fields::{FieldFeedback, TagEditor};
 pub use picker::Picker;
 mod documents;
 pub use documents::{Document, DocumentError, DocumentSource, Documents, DropEvent};

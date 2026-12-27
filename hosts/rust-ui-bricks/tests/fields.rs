@@ -569,3 +569,76 @@ fn cancel_range_drag() -> Result<()> {
     assert_eq!(s.range.range(), (25, 80));
     Ok(())
 }
+
+/// <summary>FORM-18。由公開套件傳入多國文字、說明、警告與錯誤，再從同一編輯器移除，逐個核對實際節點。</summary>
+#[test]
+fn related_messages_only_point_to_current_nodes() -> Result<()> {
+    use egui::accesskit::{Live, Role};
+    use rust_ui_bricks::FieldFeedback;
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let mut text = "0".to_owned();
+    for show_messages in [true, false, true, false] {
+        let out = ctx.run(
+            egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(360., 780.))),
+                ..Default::default()
+            },
+            |ctx| {
+                show(ctx, &mut Theme::Frost, |ui| {
+                    let feedback = if show_messages {
+                        FieldFeedback {
+                            required: true,
+                            help: "説明 · مساعدة",
+                            warning: "請核對單位",
+                            error: "請填入正整數",
+                            announce: true,
+                        }
+                    } else {
+                        FieldFeedback::default()
+                    };
+                    ui.validated_input(
+                        egui::Id::new("amount"),
+                        "數量",
+                        "件數",
+                        &mut text,
+                        feedback,
+                    );
+                });
+            },
+        );
+        let tree = out.platform_output.accesskit_update.ok_or("沒有輔助節點")?;
+        let n = &tree
+            .nodes
+            .iter()
+            .find(|(_, n)| n.role() == Role::TextInput && n.label() == Some("數量"))
+            .ok_or("沒有數量")?
+            .1;
+        assert_eq!(n.described_by().len(), if show_messages { 3 } else { 0 });
+        assert_eq!(n.is_required(), show_messages);
+        assert_eq!(n.invalid().is_some(), show_messages);
+        for (i, k) in n.described_by().iter().enumerate() {
+            let msg = &tree
+                .nodes
+                .iter()
+                .find(|(id, _)| id == k)
+                .ok_or("懸空節點")?
+                .1;
+            match i {
+                0 => assert_eq!(msg.value().or(msg.label()), Some("説明 · مساعدة")),
+                1 => {
+                    assert_eq!((msg.role(), msg.live()), (Role::Status, Some(Live::Polite)));
+                    assert_eq!(msg.label(), Some("數量 · 警告 · 請核對單位"));
+                }
+                _ => {
+                    assert_eq!(
+                        (msg.role(), msg.live()),
+                        (Role::Alert, Some(Live::Assertive))
+                    );
+                    assert_eq!(msg.label(), Some("數量 · 錯誤 · 請填入正整數"));
+                }
+            }
+        }
+    }
+    Ok(())
+}
