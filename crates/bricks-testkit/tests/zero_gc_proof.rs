@@ -867,6 +867,7 @@ fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
                 .unwrap()
         );
     });
+    let mut contact = 8_u64;
     measure_zero_gc("overlay_manipulation_motion", 2_000, || {
         if let Ok(ticket) = arbiter.open(OpenOverlayRequest {
             overlay_id: ov_id,
@@ -914,6 +915,50 @@ fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
             let _ = manip.commit(mid);
             let _ = manip.should_suppress_click(in1, ser1);
         }
+        // MAN-36。量測包含正規化、命中去重、放開與受控應答。斷言阻止失敗的空操作冒充熱路徑。
+        use bricks_behavior::{
+            DropPosition, DropTarget, NormalizedPointer, PointerKind, PointerStep, ScrollRoom,
+        };
+        contact += 1;
+        let down = NormalizedPointer {
+            kind: PointerKind::Pen,
+            x: 0,
+            y: 0,
+            primary_down: true,
+            serial: PointerSerial::try_from(contact).unwrap(),
+        };
+        let id = manip
+            .begin_drag(1, in1, down, Default::default(), g1, 0)
+            .unwrap();
+        let moved = NormalizedPointer { y: 12, ..down };
+        let room = ScrollRoom::default();
+        assert!(matches!(
+            manip.drag_sample(id, moved, room),
+            PointerStep::Started(_)
+        ));
+        let target = Some(DropTarget {
+            key: 3,
+            position: DropPosition::After,
+            can_drop: true,
+            related: false,
+            previous: None,
+            next: None,
+        });
+        assert!(manip.retarget(id, g1, target));
+        assert!(!manip.retarget(id, g1, target));
+        assert!(matches!(
+            manip.drag_sample(
+                id,
+                NormalizedPointer {
+                    primary_down: false,
+                    ..moved
+                },
+                room
+            ),
+            PointerStep::Released(Some(_))
+        ));
+        manip.commit(id).unwrap();
+        assert!(manip.should_suppress_click(in1, down.serial));
         let split = solve_split_pane(
             SplitConstraints {
                 total: 1000,
@@ -1397,10 +1442,18 @@ fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
             height: 60,
         },
     ];
+    // 同一路徑交替重播取消、延遲同意與反向復原，避免第二輪起只量到同位置放下。
     measure_zero_gc("v6_dnd_kit_sortable_cycle", 2_000, || {
         let _ = sortable.pointer_arm(1, true, 40, 20, 6);
         let _ = sortable.pointer_move(40, 160, &s_rects);
         let _ = sortable.cancel();
+        sortable.keyboard_pickup(1).unwrap();
+        assert_eq!(sortable.keyboard_step(2), Some(2));
+        let proposal = sortable.propose_drop().unwrap().unwrap();
+        assert!(sortable.resolve_drop(&proposal, true).unwrap());
+        sortable.keyboard_pickup(1).unwrap();
+        sortable.keyboard_step(-2);
+        assert!(sortable.drop_commit().unwrap());
         core::hint::black_box(sortable.committed_slice()[0]);
     });
 

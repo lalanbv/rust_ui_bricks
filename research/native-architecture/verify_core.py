@@ -91,6 +91,25 @@ def counters(log):
 
 # 逐項比對執行名稱，防止只用無關的新增測試補足總數。
 LIFECYCLE = {
+    "manipulation_contract": {
+        "collision_uses_locked_axis_and_half_open_bounds",
+        "continuous_operations_cannot_issue_reorder_tickets",
+        "controlled_and_direct_orders_agree_with_remove_then_insert",
+        "every_active_exit_absorbs_the_trailing_click",
+        "exhaustion_still_allows_detach_and_ignores_stale_callbacks",
+        "keyboard_navigation_saturates_before_indexing",
+        "lost_release_finishes_at_last_valid_target",
+        "missing_geometry_cannot_commit_the_last_hover",
+        "only_fresh_geometry_retires_a_proposal",
+        "only_one_contact_per_window_can_take_capture",
+        "policy_is_captured_once_per_pointer",
+        "publication_is_bound_to_the_original_order",
+        "scroll_speed_is_bounded_and_symmetric",
+        "scrolling_competes_only_before_capture",
+        "stable_hit_testing_rejects_cycles_and_revokes_old_geometry",
+        "terminal_history_never_reopens",
+        "threshold_is_exclusive_in_both_directions",
+    },
     "bricks_behavior": {"motion::tests::exhausted_motion_preserves_the_last_timeline"},
     "runtime_ledger": {"rewound_allocator_cannot_resurrect_a_mount", "switching_mount_allocators_preserves_the_root_quota"},
     "activation": {"rejected_input_preserves_the_last_request", "pointer_keyboard_and_assistive_share_one_delivery"},
@@ -202,7 +221,7 @@ def verify(target, binaries, runner):
         if name == "zero_gc_proof":
             counters(log)
     probes = len(DEATHS) if target == WASI else 0
-    if total + probes < 239:
+    if total + probes < 256:
         raise ValueError("核心測試缺漏")
     print(target, "測試檔", len(binaries), "一般通過", total, "獨立預期中止", probes)
 
