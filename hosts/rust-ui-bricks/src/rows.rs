@@ -18,6 +18,7 @@ pub struct ListRow<'a> {
     action: &'a str,
     selected: bool,
     selectable: bool,
+    semantics: Option<crate::list::RowSemantics>,
 }
 
 impl<'a> ListRow<'a> {
@@ -30,6 +31,7 @@ impl<'a> ListRow<'a> {
             status: "",
             action: "明細",
             selectable: true,
+            semantics: None,
         }
     }
     /// <summary>補充可搜尋的編號、聯絡人或時間。</summary>
@@ -50,6 +52,14 @@ impl<'a> ListRow<'a> {
     /// <summary>停用時維持原有的受控值和明細按鈕。</summary>
     pub fn selectable(mut self, value: bool) -> Self {
         self.selectable = value;
+        self
+    }
+
+    /// <summary>把列表核心的完整位置、勾選與焦點同時交給繪製和輔助樹。停用不會清掉既有勾選。</summary>
+    pub fn semantics(mut self, state: crate::list::RowSemantics) -> Self {
+        self.selected = state.selected;
+        self.selectable = !state.disabled;
+        self.semantics = Some(state);
         self
     }
 
@@ -78,7 +88,20 @@ impl<'a> ListRow<'a> {
             format!("{} · {}", self.status, self.caption).into()
         };
         let two_lines = !inline && !subtitle.is_empty();
-        let h = if two_lines { 54 } else { 34 };
+        let h = if two_lines {
+            54
+        } else {
+            (ui.spacing().interact_size.y.ceil() as i32).max(34)
+        };
+        let rtl = ui.layout().prefer_right_to_left();
+        let mirror = |(x, y, width, height): Box2| {
+            if rtl {
+                (w - x - width, y, width, height)
+            } else {
+                (x, y, width, height)
+            }
+        };
+        let point = |x: i32| if rtl { w - x } else { x };
         let (rect, _) = ui.allocate_exact_size(vec2(w as f32, h as f32), Sense::hover());
         let s = Sheet {
             ui,
@@ -87,8 +110,8 @@ impl<'a> ListRow<'a> {
             zoom: 1.,
             key: "list-row",
         };
-        let main = (0, 0, (w - action_w - 5).max(1), h);
-        let button = (w - action_w, (h - 30) / 2, action_w, 30);
+        let main = mirror((0, 0, (w - action_w - 5).max(1), h));
+        let button = mirror((w - action_w, (h - 30) / 2, action_w, 30));
         // 兩個點擊區域使用資料鍵。排序後仍是同一列，文字相同的另一列不會取走焦點。
         let check = if self.selectable {
             s.ui.interact(s.rect(main), key, Sense::click())
@@ -125,17 +148,58 @@ impl<'a> ListRow<'a> {
                 format!("{} · {}", self.action, label()),
             )
         });
+        let focused = check.has_focus() || self.semantics.is_some_and(|s| s.focused);
+        let mixed = self.semantics.is_some_and(|s| s.mixed);
+        if let Some(state) = self.semantics {
+            s.ui.ctx().accesskit_node_builder(key, |node| {
+                if state.position > 0 && state.position <= state.total {
+                    node.set_position_in_set(state.position);
+                    node.set_size_of_set(state.total);
+                }
+                if mixed {
+                    node.set_toggled(egui::accesskit::Toggled::Mixed);
+                }
+                if state.loading {
+                    node.set_busy();
+                }
+                let mut description = String::new();
+                for (enabled, name) in [
+                    (state.active, "目前操作列"),
+                    (state.focused, "導覽焦點"),
+                    (state.incomplete, "資料未完整"),
+                    (state.loading, "載入中"),
+                    (state.error, "載入失敗"),
+                ] {
+                    if enabled {
+                        if !description.is_empty() {
+                            description.push('，');
+                        }
+                        description.push_str(name);
+                    }
+                }
+                if !description.is_empty() {
+                    node.set_description(description);
+                }
+            });
+        }
         let active = check.enabled();
         let radius = t.cards.control_radius(10);
-        if check.hovered() || check.has_focus() {
+        if check.hovered() || focused || self.semantics.is_some_and(|s| s.selected) {
             s.tile(
                 main,
                 radius,
-                t.faint,
-                if check.has_focus() { t.blue } else { CLEAR },
+                if self.semantics.is_some_and(|s| s.selected) {
+                    t.chosen
+                } else {
+                    t.faint
+                },
+                if focused { t.blue } else { CLEAR },
             );
         }
         let mid = h / 2;
+        if self.semantics.is_some_and(|state| state.active) {
+            s.path(&[(point(2), mid - 6), (point(2), mid + 6)], 2., t.marked);
+        }
         let box_color = if !active {
             t.neutral
         } else if self.selected {
@@ -150,14 +214,24 @@ impl<'a> ListRow<'a> {
         };
         if w >= 68 {
             s.tile(
-                (4, mid - 8, 16, 16),
+                mirror((4, mid - 8, 16, 16)),
                 t.cards.control_radius(5),
                 box_color,
                 edge,
             );
-            if self.selected {
+            if mixed {
                 s.path(
-                    &[(8, mid), (11, mid + 3), (16, mid - 3)],
+                    &[(point(8), mid), (point(16), mid)],
+                    2.,
+                    if self.selected && active {
+                        t.on
+                    } else {
+                        t.text
+                    },
+                );
+            } else if self.selected {
+                s.path(
+                    &[(point(8), mid), (point(11), mid + 3), (point(16), mid - 3)],
                     1.7,
                     if active { t.on } else { t.dim },
                 );
@@ -166,17 +240,23 @@ impl<'a> ListRow<'a> {
         let end = main.2 - if badge { 74 } else { 6 };
         let ink = if active { t.text } else { t.dim };
         if two_lines {
-            s.leading((30, 4, end - 30, 23), self.title, 13.5, true, ink);
-            s.leading((30, 27, end - 30, 22), &subtitle, 12., false, t.dim);
+            s.leading(mirror((30, 4, end - 30, 23)), self.title, 13.5, true, ink);
+            s.leading(mirror((30, 27, end - 30, 22)), &subtitle, 12., false, t.dim);
         } else if inline && !subtitle.is_empty() {
             let split = (end + 30) / 2;
-            s.leading((30, 0, split - 38, h), self.title, 13.5, true, ink);
-            s.leading((split, 0, end - split, h), &subtitle, 12.5, false, t.dim);
+            s.leading(mirror((30, 0, split - 38, h)), self.title, 13.5, true, ink);
+            s.leading(
+                mirror((split, 0, end - split, h)),
+                &subtitle,
+                12.5,
+                false,
+                t.dim,
+            );
         } else {
-            s.leading((30, 0, end - 30, h), self.title, 13.5, true, ink);
+            s.leading(mirror((30, 0, end - 30, h)), self.title, 13.5, true, ink);
         }
         if badge {
-            let b = (end, mid - 11, 64, 22);
+            let b = mirror((end, mid - 11, 64, 22));
             s.tile(
                 b,
                 t.cards.control_radius(10),

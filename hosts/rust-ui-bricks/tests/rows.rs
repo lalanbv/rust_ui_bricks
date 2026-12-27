@@ -152,3 +152,127 @@ fn list_layout_fits_and_recovers() -> Result<()> {
     }
     Ok(())
 }
+
+/// <summary>LIST-O、LIST-27。已選且停用的列在密度、縮放、反向版面和高對比色盤中保有焦點框、勾號及完整讀屏資訊。</summary>
+#[test]
+fn disabled_check_keeps_focus_and_global_position() -> Result<()> {
+    use rust_ui_bricks::list::{ListFocus, ListStore};
+    use rust_ui_bricks::tokens::CollectionId;
+    let mut store = ListStore::<u32, 3>::new(CollectionId::try_from(1).map_err(|e| e.code)?);
+    store
+        .publish_collection(&[(2, true), (5, true), (7, true)])
+        .map_err(|e| e.code)?;
+    store.publish_order(&[7, 2, 5]).map_err(|e| e.code)?;
+    assert!(store.toggle_row(2, false));
+    store
+        .publish_collection(&[(2, false), (5, true), (7, true)])
+        .map_err(|e| e.code)?;
+    store.publish_order(&[7, 2, 5]).map_err(|e| e.code)?;
+    store.set_focus(ListFocus::Row(2)).map_err(|e| e.code)?;
+    let before = (
+        store.selection_revision(),
+        store.condition_revision(),
+        store.prepare_action_ticket(&[2]),
+    );
+    let state = store.row_semantics(2).ok_or("缺少列語義")?;
+    assert!(state.selected && state.disabled && state.focused);
+    let ctx = egui::Context::default();
+    skin::fonts(&ctx);
+    ctx.enable_accesskit();
+    for pass in 0..6 {
+        let rtl = pass >= 3;
+        let mut palette = skin::Palette::new(if pass == 0 { 0 } else { 2 });
+        if pass >= 4 {
+            palette.dim = egui::Color32::WHITE;
+            palette.neutral = egui::Color32::BLACK;
+            palette.blue = egui::Color32::YELLOW;
+            palette.chosen = egui::Color32::BLACK;
+        }
+        if pass == 2 {
+            ctx.set_pixels_per_point(1.75);
+        }
+        let mut semantic = state;
+        if pass == 5 {
+            semantic.mixed = true;
+            semantic.incomplete = true;
+            semantic.error = true;
+            semantic.loading = true;
+        }
+        let draw = || {
+            ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(420., 160.))),
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        if pass >= 1 {
+                            ui.spacing_mut().interact_size.y = 46.;
+                        }
+                        let layout = if rtl {
+                            egui::Layout::right_to_left(egui::Align::Min)
+                        } else {
+                            egui::Layout::left_to_right(egui::Align::Min)
+                        };
+                        ui.with_layout(layout, |ui| {
+                            let (check, open) = ListRow::new("國際交運紀錄 · ביקורת", false)
+                                .caption("範圍外選取仍會保留，不得自動送出")
+                                .semantics(semantic)
+                                .show(ui, egui::Id::new("record"), palette);
+                            assert!(!check.enabled() && open.enabled());
+                            assert_eq!(open.rect.left() < check.rect.left(), rtl);
+                            assert!(!check.rect.intersects(open.rect));
+                        });
+                    });
+                },
+            )
+        };
+        draw();
+        let output = draw();
+        let nodes = output
+            .platform_output
+            .accesskit_update
+            .ok_or("缺輔助樹")?
+            .nodes;
+        let (_, node) = nodes
+            .iter()
+            .find(|(_, n)| n.role() == Role::CheckBox)
+            .ok_or("缺核取")?;
+        assert!(node.is_disabled());
+        assert_eq!(
+            (node.position_in_set(), node.size_of_set()),
+            (Some(2), Some(3))
+        );
+        assert!(
+            node.label()
+                .is_some_and(|s| s.contains("ביקורת") && s.ends_with("自動送出"))
+        );
+        assert!(node.description().is_some_and(|s| s.contains("導覽焦點")));
+        assert_eq!(node.is_busy(), semantic.loading);
+        assert_eq!(
+            node.toggled(),
+            Some(if pass == 5 {
+                egui::accesskit::Toggled::Mixed
+            } else {
+                egui::accesskit::Toggled::True
+            })
+        );
+        if pass == 5 {
+            assert!(
+                node.description()
+                    .is_some_and(|d| d.contains("未完整") && d.contains("載入失敗"))
+            );
+        }
+        assert!(output.shapes.iter().any(|shape|matches!(&shape.shape,egui::Shape::Rect(r) if r.stroke.color==palette.blue && r.rect.width()>120.)));
+        assert!(output.shapes.iter().any(|shape|matches!(&shape.shape,egui::Shape::Path(p) if p.points.len()==if semantic.mixed{2}else{3})));
+        assert_eq!(
+            (
+                store.selection_revision(),
+                store.condition_revision(),
+                store.prepare_action_ticket(&[2])
+            ),
+            before
+        );
+    }
+    Ok(())
+}
