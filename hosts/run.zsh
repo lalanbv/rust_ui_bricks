@@ -102,6 +102,12 @@ function verify_bricks_portable() {
 }
 
 case ${1:-} in
+    pairs)
+        configure_bricks_gtk
+        cargo build --manifest-path hosts/Cargo.toml --locked -p rust-ui-bricks --all-features --example pair_egui --example pair_gtk --example pair_iced --example pair_gpui -q
+        cargo build --manifest-path hosts/bricks-tauri/Cargo.toml --locked --example pair_tauri -q
+        BRICKS_TEST_LIBS="${DYLD_LIBRARY_PATH:-}" python3 -B hosts/pairs.py "$CARGO_TARGET_DIR/debug/examples"
+        ;;
     portable-kit)
         python3 -B hosts/portable_kit.py
         ;;
@@ -118,32 +124,31 @@ case ${1:-} in
             verify_bricks_windows
         fi
         ;;
-    bento|settings|records|workspace|board|surfaces|preferences|dates|catalog|quick-start|bento-start)
-        example=egui_bento
-        if [[ $1 == settings || $1 == records || $1 == workspace || $1 == board || $1 == surfaces || $1 == preferences || $1 == dates || $1 == catalog ]]; then
-            example=$1
-        elif [[ $1 == quick-start ]]; then
-            example=quick_start
-        elif [[ $1 == bento-start ]]; then
-            example=bento_start
+    ""|app|home|bento|settings|records|workspace|board|surfaces|preferences|dates|catalog|dashboard|templates|studio|quick-start|bento-start)
+        page=${1:-home}
+        if (( $# > 0 )); then
+            shift
         fi
-        cargo run --manifest-path hosts/Cargo.toml --locked -p rust-ui-bricks --example "$example" -q -- "${@:2}"
-        ;;
-    dashboard)
-        cargo run --manifest-path hosts/consumers/dashboard/Cargo.toml --locked -q -- "${@:2}"
+        example=egui_bento
+        if [[ $page == catalog && ( ${1:-} == --new || ${1:-} == --check || ${1:-} == --export ) ]]; then
+            example=catalog
+        elif [[ $page == dashboard && ${1:-} == --check ]]; then
+            cargo run --manifest-path hosts/consumers/dashboard/Cargo.toml --locked -q -- "$@"
+            exit
+        elif [[ $page == quick-start || $page == bento-start ]]; then
+            example=${page/-/_}
+        elif [[ ${1:-} == --capture && $page != bento && $page != app && $page != home ]]; then
+            set -- --capture-page "${3:-$page}" "$2"
+        elif (( $# == 0 )) && [[ $page != app ]]; then
+            set -- --page "$page"
+        fi
+        cargo run --manifest-path hosts/Cargo.toml --locked -p rust-ui-bricks --features catalog --example "$example" -q -- "$@"
         ;;
     kit)
         python3 -B hosts/kit.py
         ;;
-    mac-kit)
-        cargo build --manifest-path hosts/Cargo.toml --locked -p bricks-egui --example egui_settings -q
-        cargo build --manifest-path hosts/Cargo.toml --locked -p rust-ui-bricks --examples -q
-        cargo build --manifest-path hosts/consumers/dashboard/Cargo.toml --locked -q
-        python3 -B hosts/mac_preview.py "$CARGO_TARGET_DIR/debug/examples" --kit
-        ;;
-    mac-preview)
-        cargo build --manifest-path hosts/Cargo.toml --locked -p bricks-egui -p rust-ui-bricks --examples -q
-        cargo build --manifest-path hosts/consumers/dashboard/Cargo.toml --locked -q
+    mac-kit|mac-preview)
+        cargo build --manifest-path hosts/Cargo.toml --locked -p rust-ui-bricks --features catalog --example egui_bento -q
         python3 -B hosts/mac_preview.py "$CARGO_TARGET_DIR/debug/examples"
         ;;
     package)
@@ -179,7 +184,7 @@ case ${1:-} in
         cargo run --locked --manifest-path "$manifest" -p "bricks-$1" --example "${1}_${2}"
         ;;
     *)
-        print -u2 '用法  hosts/run.zsh {egui|gtk4|iced|gpui|tauri} {settings|records} 或 hosts/run.zsh {quick-start|bento-start|bento|settings|records|workspace|board|surfaces|preferences|dates|catalog|dashboard|kit|relm4|core|portable|portable-kit|test|check|windows|latency|package|mac-kit|mac-preview}'
+        print -u2 '用法  hosts/run.zsh {egui|gtk4|iced|gpui|tauri} {settings|records} 或 hosts/run.zsh {app|pairs|quick-start|bento-start|bento|settings|records|workspace|board|surfaces|preferences|dates|catalog|dashboard|kit|relm4|core|portable|portable-kit|test|check|windows|latency|package|mac-kit|mac-preview}'
         exit 2
         ;;
 esac

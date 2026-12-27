@@ -100,6 +100,26 @@ fn example(kind: ComponentKind, host: HostKind) -> Option<&'static str> {
 
 /// <summary>列出規格角色和玻璃材質的預期降級，保留每個未驗收項目供後續按編號核對。</summary>
 fn main() -> io::Result<()> {
+    // 只採用本機實測記錄，獨立的核心開發包沒有圖形工作區時保留原始覆蓋率。
+    let path = std::env::args_os()
+        .nth(1)
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| {
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../hosts/evidence/bricks-pairs.tsv")
+        });
+    let evidence = if path.try_exists()? {
+        std::fs::read_to_string(path)?
+    } else {
+        String::new()
+    };
+    let mut pairs = evidence.lines().skip(1);
+    let invalid = || {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            "元件實測記錄缺少、重複或不符合登錄順序",
+        )
+    };
     let mut out = io::BufWriter::new(io::stdout().lock());
     writeln!(
         out,
@@ -119,10 +139,34 @@ fn main() -> io::Result<()> {
                 SurfaceStyle::Glass,
                 false,
             );
-            let trace = example(item.kind, host);
+            let paired = if evidence.is_empty() {
+                None
+            } else {
+                let fields = pairs
+                    .next()
+                    .ok_or_else(invalid)?
+                    .split('\t')
+                    .collect::<Vec<_>>();
+                if fields.len() != 9
+                    || fields[0] != item.id
+                    || fields[1] != format!("{host:?}")
+                    || fields[2].parse::<usize>().unwrap_or_default() == 0
+                    || fields[3] == fields[4]
+                    || fields[5] == fields[6]
+                    || fields[3..7]
+                        .iter()
+                        .any(|x| x.len() != 16 || u64::from_str_radix(x, 16).is_err())
+                    || fields[7].is_empty()
+                    || fields[8].is_empty()
+                {
+                    return Err(invalid());
+                }
+                Some(format!("共用畫布 · {} → {}", fields[7], fields[8]))
+            };
+            let trace = example(item.kind, host).or(paired.as_deref());
             writeln!(
                 out,
-                "{}\t{}\t{:?}\t{:?}\t{}\t{}\t{:?}\t{:?}\t{:?}\t{}\t{}\t待驗收",
+                "{}\t{}\t{:?}\t{:?}\t{}\t{}\t{:?}\t{:?}\t{:?}\t{}\t{}\t{}",
                 item.id,
                 item.display_name,
                 item.category,
@@ -137,9 +181,17 @@ fn main() -> io::Result<()> {
                 } else {
                     "待補證據"
                 },
-                trace.unwrap_or("—")
+                trace.unwrap_or("—"),
+                if paired.is_some() {
+                    "明暗操作通過"
+                } else {
+                    "待驗收"
+                }
             )?;
         }
+    }
+    if pairs.next().is_some() {
+        return Err(invalid());
     }
     out.flush()
 }

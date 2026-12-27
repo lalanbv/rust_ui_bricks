@@ -301,6 +301,8 @@ def test_pressure_evidence():
 def verify_coverage(rows):
     """<summary>逐組檢查應用流程欄與操作，能力預測不得替代逐項驗收結果。</summary>"""
     hosts = {"Egui", "Gtk4", "Iced", "Gpui", "Tauri"}
+    import pairs
+    proof = pairs.read(pairs.FILE.read_text(encoding="utf-8"))
     seen, components, tooltip_hosts, page_hosts = set(), set(), set(), set()
     count = 0
     for row in rows:
@@ -313,7 +315,8 @@ def verify_coverage(rows):
         has_steps = row["可重跑操作"] not in (None, "", "—")
         if trace not in ("有對應流程", "待補證據") or (trace == "有對應流程") != has_steps:
             raise ValueError(f"步驟與流程不符 {key} {host}")
-        if row["獨立元件驗收"] != "待驗收":
+        if (row["獨立元件驗收"] != "明暗操作通過" or not has_steps or (key, host) not in proof
+                or (row["可重跑操作"].startswith("共用畫布") and row["可重跑操作"] != proof[key, host])):
             raise ValueError(f"獨立驗收需另附實測依據 {key} {host}")
         if key == "bricks.number_stepper" and has_steps:
             page_hosts.add(host.lower() + "_records")
@@ -349,7 +352,7 @@ def verify_gallery(kit, rows):
 
 
 def verify_catalog(log):
-    """<summary>分開計算本輪圖形工作區與開發包測試，避免把子集合重複計入，也不把視窗逾時算成已通過。</summary>"""
+    """<summary>分開計算歷史日誌中的圖形工作區與開發包測試，避免把子集合重複計入，也不把視窗逾時算成已通過。</summary>"""
     commands = ["check", "catalog --check", "kit", "mac-kit", "mac-preview"]
     blocks = re.split(r"^hosts/run\.zsh (.+)\n", log, flags=re.MULTILINE)
     if blocks[1::2] != commands or blocks[0] or "FAILED" in log or "逾時" in log:
@@ -428,7 +431,7 @@ def verify():
                   f"| 上一輪完整圖形工作區 | {tests} 項通過", f"共 {traces} 個組合", f"其餘 {combinations-traces} 個待補"):
         if claim not in document:
             raise ValueError(f"驗收記錄與報告不符 {claim}")
-    print(f"既有報告一致。配置量測 {paths} 條，圖形工作區 {latest} 項，含開發包 {kit} 項，上輪完整桌面測試 {tests} 項，含對應流程 {traces}/{combinations} 個組合。")
+    print(f"歷史報告一致。配置量測 {paths} 條，圖形工作區 {latest} 項，含開發包 {kit} 項，上輪完整桌面測試 {tests} 項，現版含對應流程 {traces}/{combinations} 個組合。")
 
 
 if __name__ == "__main__":

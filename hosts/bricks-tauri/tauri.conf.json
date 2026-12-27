@@ -1,5 +1,5 @@
 {
-  "productName": "Rust UI Bricks",
+  "productName": "Rust UI Bricks（鏽磚）",
   "identifier": "dev.rust-ui-bricks.workbench",
   "version": "0.1.0",
   "build": { "frontendDist": "frontend" },
@@ -13,5 +13,5 @@
       ]
     }
   },
-  "bundle": { "active": false, "icon": [] }
+  "bundle": { "active": false, "icon": ["../../assets/logo/native/mark-app.png"] }
 }
