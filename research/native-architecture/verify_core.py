@@ -114,6 +114,27 @@ def verify(target, binaries, runner):
     """<summary>逐檔核對全部結果及隔離清單，最後重啟相同模組，確認可回報錯誤仍能正常結案。</summary>"""
     if not LIFECYCLE.keys() <= binaries.keys():
         raise ValueError("生命週期測試檔缺漏")
+    required_list = {
+        "background_publication_retires_an_older_query",
+        "cursor_progress_is_bound_to_the_accepted_chain",
+        "detached_items_do_not_pay_for_a_new_selection",
+        "exact_ranges_use_the_actual_page_length",
+        "failed_empty_cancelled_and_closed_are_distinct",
+        "matching_identifiers_are_not_authority",
+        "optional_and_controlled_rows_wait_for_the_owner",
+        "ranges_use_one_publication_and_current_anchors",
+        "removal_cannot_reanimate_navigation_or_selection",
+        "replacement_and_reconciliation_never_revive_old_tickets",
+        "republication_retires_input_without_reordering",
+        "same_page_rules_drive_the_header_and_targets",
+        "scope_replay_matches_an_independent_bitset",
+        "scoped_actions_check_their_own_basis",
+        "scrolling_preserves_logical_keys_and_saturates_extremes",
+        "semantic_noops_leave_revisions_and_tickets_unchanged",
+        "three_queries_finish_in_every_order",
+    }
+    if not {"list_contract", "bricks_list_data"} <= binaries.keys():
+        raise ValueError("列表回歸測試檔缺漏")
     total = 0
     for name, binary in sorted(binaries.items()):
         log = execute([*runner, binary, "--test-threads=1", "--nocapture", "--color=never"])
@@ -132,6 +153,12 @@ def verify(target, binaries, runner):
             if missing:
                 raise ValueError(f"生命週期回歸測試缺漏 {name} {sorted(missing)}")
             print("生命週期", name, *sorted(LIFECYCLE[name]))
+        if name == "list_contract":
+            if not required_list.issubset(cases):
+                raise ValueError(f"選取與查詢測試缺漏 {sorted(required_list.difference(cases))}")
+            print("資料列表", *sorted(required_list))
+        if name == "bricks_list_data" and "query::tests::exhausted_list_keeps_cancellation_and_close" not in cases:
+            raise ValueError("列表滿載關閉測試缺漏")
         total += passed
         print(name, "通過", passed, "另行隔離", ignored)
         if name == "combobox_delivery" and not {"bounded_page_checks_identity_before_touching_scratch",
@@ -175,7 +202,7 @@ def verify(target, binaries, runner):
         if name == "zero_gc_proof":
             counters(log)
     probes = len(DEATHS) if target == WASI else 0
-    if total + probes < 221:
+    if total + probes < 239:
         raise ValueError("核心測試缺漏")
     print(target, "測試檔", len(binaries), "一般通過", total, "獨立預期中止", probes)
 

@@ -754,12 +754,13 @@ fn list_data_tombstone_floor_viewport_boundaries_and_table_sync() {
     // 重加最初被選過的鍵 1：其新世代必 > 1，絕不復活舊選取！
     store.publish_collection(&[(1, true), (9, true)]).unwrap();
     assert!(!store.is_selected(1));
-    // 選取容量滿載時自動清理已分離項目，不會默默丟棄新選取
+    // 尚有空位時新選取不會驅逐分離項。滿載須由應用明確清除後再重試。
     store.publish_order(&[1, 9]).unwrap();
     assert_eq!(store.handle_key(ListNavKey::Home), Some(1));
     assert_eq!(store.handle_key(ListNavKey::Down), Some(9));
     assert_eq!(store.handle_key(ListNavKey::ToggleCurrent), Some(9));
     assert!(store.is_selected(9));
+    assert_eq!(store.prepare_action_ticket(&[9]).excluded_detached_count, 1);
 
     // 2. compute_virtual_range 超過底端絕不反轉；compensate_scroll_on_remove 精準補償
     let vr_past = compute_virtual_range(10, 40, 9_999, 400, 2);
