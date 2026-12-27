@@ -23,6 +23,23 @@ from verify_preview import BASE, EVIDENCE, verify_core, verify_gallery
 class IntegratedEvidenceTest(unittest.TestCase):
     """<summary>確定本輪驗收器會拒絕偽造的零配置或重複視窗結案。</summary>"""
 
+    def test_catalog_round_trip_rejects_stale_or_incomplete_proofs(self):
+        """<summary>兩輪各十張、建置數與搬移案例須同時相符，不能只看集合或總數。</summary>"""
+        read = verify_integrated.read
+        for key, fragment, replacement in (
+                ("consumer", "比對通過 bricks-home-1180.png", "比對通過 bricks-board-1180.png"),
+                ("consumer", "118 份圖鑑", "63 份圖鑑"),
+                ("consumer", "展廳通過 vector_preview_and_motion", "展廳通過 studio_uses_shared_controls"),
+                ("catalog", "check::controlled_station_in_catalog", "check::embedded_routes"),
+                ("catalog", "0 failed", "1 failed")):
+            old = read(key)
+            damaged = old.replace(fragment, replacement, 1)
+            self.assertNotEqual(old, damaged)
+            with self.subTest(fragment=fragment), patch.object(
+                verify_integrated, "read", side_effect=lambda name: damaged if name == key else read(name)
+            ), self.assertRaises(ValueError):
+                verify_integrated.comparison()
+
     def test_nested_delivery_keeps_references(self):
         """<summary>交付位置的上層目錄可以叫 target，只有工程內部的同名重建目錄才排除。</summary>"""
         spec = spec_from_file_location("review", package.ROOT / "research/acceptance-review/build.py")

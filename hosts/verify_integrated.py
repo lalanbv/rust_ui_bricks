@@ -144,9 +144,30 @@ def comparison():
     check(len(checksums) == len(expected) and set(checksums) == expected, "畫面或配對資料已變更")
     data = read("consumer")
     check("新專案已用單一相依完成表單凍結、交付和結案" in data, "缺少表單範例執行紀錄")
-    check(set(re.findall(r"^比對通過 (.+)$", data, re.M)) == shots, "起始工程畫面不完整")
-    check("暫停後圖示逐像素一致" in data and re.search(r"區域 [1-9]\d* 個像素改變", data), "動畫驗收缺漏")
-    check(len(set(re.findall(r"^展廳通過 (\w+)$", data, re.M))) == 14, "起始工程驗收不完整")
+    sequence = re.findall(r"^比對通過 (.+)$", data, re.M)
+    check(len(sequence) == 2 * len(shots) and set(sequence[:len(shots)]) == shots
+          and sequence[:len(shots)] == sequence[len(shots):], "封裝和起始工程畫面不完整或次序不符")
+    check(data.splitlines()[:2] == read("import").splitlines()[4:6], "應用動畫與同輪實測不符")
+    check([line for line in data.splitlines() if line.startswith("解壓後視窗 ")] == [
+        f"解壓後視窗 {width} 點，14 個入口通過" for width in (1180, 450)], "桌面入口不完整")
+    check(data.splitlines().count("外部專案僅依賴原生元件庫，118 份圖鑑範例全部完成建置") == 1,
+          "外部工程缺少 118 份獨立建置")
+    catalog = read("catalog").splitlines()
+    check(catalog[:2] == ["圖鑑 89 個登錄項目，118 項複製內容一致",
+                          "圖鑑排版 118 份原生範例，360、700、1120 點"], "圖鑑複製或排版未驗證")
+    reports = [line for line in catalog if line.startswith("test result:")]
+    passes = [re.fullmatch(r"test result: ok[.] (\d+) passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in [0-9.]+s", row)
+              for row in reports]
+    check(all(passes), "整合測試報告有失敗、略過、過濾或格式錯誤")
+    counts = [int(m[1]) for m in passes]
+    check(counts[:2] == [11, 14] and sum(counts[2:]) == 200, "圖鑑、展廳或程式庫測試缺漏")
+    tests = [line[5:-7] for line in catalog if line.startswith("test ") and line.endswith(" ... ok")]
+    check(len(tests) == len(set(tests)) == 25 and {"check::controlled_station_in_catalog",
+          "check::every_preview_uses_workspace_colors", "check::gallery_source_and_links",
+          "check::vector_pixels_follow_focus"}.issubset(tests), "圖鑑重播缺少具名案例")
+    replayed = re.findall(r"^展廳通過 (\w+)$", data, re.M)
+    original = [name.removeprefix("bento::tests::") for name in tests if name.startswith("bento::tests::")]
+    check(len(original) == 14 and sorted(replayed) == sorted(original), "搬移後展廳重播未逐項對應")
     variants = {f"{host} {mode} 通過 89 項" for host in ("Egui", "Gtk4", "Iced", "Gpui", "Tauri")
                 for mode in ("light", "dark")}
     check(variants.issubset(read("pairs").splitlines()), "明暗配對紀錄缺漏")
@@ -171,7 +192,7 @@ def verify():
     verify_windows.verify(RUN / "windows.csv")
     verify_gtk_memory.verify()
     verify_pressure.verify()
-    print("鏽磚本輪驗收紀錄一致，含 205 項桌面測試、13 個視窗、23 項生命週期重播、83 條核心路徑、動態取樣、換圖 1,000 次及 10 張反向比對")
+    print("鏽磚整合紀錄一致。200 項程式庫及整合測試、11 項圖鑑、14 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次。另核對先前 205 項桌面測試、13 個視窗、23 項生命週期及 83 條核心路徑")
 
 
 if __name__ == "__main__":
