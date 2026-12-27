@@ -482,6 +482,44 @@ fn measure_form_controls() {
             .update(field.stamp().propose(Action::Confirm), &rows)
             .unwrap();
         assert_eq!(black_box(field.confirmed()), 4);
+        // 在同一計量範圍驗證受控清除、目錄索引、提議核准及凍結交付。
+        use bricks_components::{ComboboxCatalog, ControlledCombobox, apps::STATIONS};
+        use bricks_tokens::{CollectionId, RowIncarnation};
+        let generations = [RowIncarnation::from_raw(1).unwrap(); 4];
+        let mut index = [0; 4];
+        let catalog = ComboboxCatalog::indexed(
+            CollectionId::from_raw(1).unwrap(),
+            black_box(&STATIONS),
+            &generations,
+            &mut index,
+        )
+        .unwrap();
+        let mut selection =
+            ControlledCombobox::<&str>::new(mount, catalog, catalog.identity(0)).unwrap();
+        let old = selection.freeze(true).unwrap();
+        let clear = selection.clear(selection.field().stamp()).unwrap();
+        assert!(selection.accept(clear).unwrap());
+        assert!(selection.deliver(old).is_err());
+        selection
+            .update(
+                selection
+                    .field()
+                    .stamp()
+                    .propose(Action::Input(black_box("北"))),
+            )
+            .unwrap();
+        let choice = selection
+            .update(
+                selection
+                    .field()
+                    .stamp()
+                    .propose(Action::Choose(black_box(8))),
+            )
+            .unwrap()
+            .unwrap();
+        assert!(selection.accept(choice).unwrap());
+        let frozen = selection.freeze(true).unwrap();
+        assert_eq!(selection.deliver(frozen).unwrap(), catalog.identity(8));
     });
 }
 

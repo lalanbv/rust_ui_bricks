@@ -108,6 +108,16 @@ def verify(target, binaries, runner):
         if name == "combobox_delivery" and not {"bounded_page_checks_identity_before_touching_scratch",
                 "bounded_page_rejects_a_whole_bad_reply_and_retries_once"}.issubset(cases):
             raise ValueError("搜尋整頁交付測試缺漏")
+        if name == "combobox_selection" and not {
+                "empty_text_clear_reject_and_reset_are_distinct",
+                "authoritative_removal_and_readd_require_new_selection",
+                "translated_summary_and_same_choice_do_not_edit_value",
+                "proposal_is_bound_to_the_field_and_formal_basis",
+                "composing_and_rollback_retire_undelivered_reviews",
+                "exhausted_worker_and_unmount_publish_nothing",
+                "completion_and_exit_are_independent",
+                "catalog_rejects_broken_indexes_and_untrusted_pages"}.issubset(cases):
+            raise ValueError("受控選取、表單或搜尋工作測試缺漏")
         if name == "window_cleanup":
             if not RECOVERABLE.union(DEATHS).issubset(cases):
                 raise ValueError("回呼故障案例缺漏")
@@ -136,7 +146,7 @@ def verify(target, binaries, runner):
         if name == "zero_gc_proof":
             counters(log)
     probes = len(DEATHS) if target == WASI else 0
-    if total + probes < 203:
+    if total + probes < 211:
         raise ValueError("核心測試缺漏")
     print(target, "測試檔", len(binaries), "一般通過", total, "獨立預期中止", probes)
 
