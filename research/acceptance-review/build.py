@@ -150,7 +150,13 @@ def requirements(tasks):
                 for key in set(reference.findall(text)):
                     tests.setdefault(key, []).append(str(path.relative_to(ROOT)) + "#" + str(line))
     # 單元測試也可能內嵌在套件入口。僅索引緊鄰測試標記的文件註解，避免計入一般產品說明。
-    for path in sorted((ROOT / "research").glob("*-contract-lab/src/lib.rs")):
+    # 桌面編輯器和儲存流程需要直接存取內部狀態，故放在套件內的單元測試檔。
+    # 只掃描各套件的原始碼目錄，避免把產物、測試副本或第三方相依一併列入。
+    unit_files = set((ROOT / "research").glob("*-contract-lab/src/lib.rs"))
+    for dirname in ("hosts", "crates"):
+        for pattern in ("*/src/**/tests.rs", "*/src/**/*_tests.rs"):
+            unit_files.update((ROOT / dirname).glob(pattern))
+    for path in sorted(unit_files):
         lines = path.read_text(encoding="utf-8").splitlines()
         for line, (text, attribute) in enumerate(zip(lines, lines[1:]), 1):
             if attribute.strip() == "#[test]" and text.lstrip().startswith("///"):

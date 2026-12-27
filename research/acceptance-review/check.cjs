@@ -305,6 +305,21 @@ async function inspect(browser, width, scheme) {
         }
         await page.click('#reset');
     }
+    // 逐列核對來源與行號。內部單元測試只從緊貼測試標記的文件註解取得。
+    await page.selectOption('#category','表單驗證');
+    assert.match(await page.textContent('#count'), /共 26 筆/);
+    for (const [id, source] of [
+        ...['03','07','09','10','11','21','26'].map(n=>['FORM-'+n,/bricks-testkit\/tests\/form_contract[.]rs#\d+/]),
+        ['FORM-18',/rust-ui-bricks\/tests\/fields[.]rs#\d+/],
+        ['FORM-24',/workbench\/src\/save\/tests[.]rs#\d+/],
+        ['FORM-25',/desktop\/layout_tests[.]rs#\d+/],
+    ]) {
+        await page.fill('#query',id);
+        await page.locator('summary').filter({hasText:id}).first().press('Enter');
+        assert.match(await page.textContent('details[open]'),source);
+        await checkWidth(page);
+    }
+    await page.click('#reset');
     await page.selectOption('#category','搜尋單選');
     assert.match(await page.textContent('#count'), /共 24 筆/);
     for(const [id, source] of [['CMB-06', /combobox_delivery\.rs/], ['CMB-15', /combobox-contract-lab\/src\/lib\.rs/],
