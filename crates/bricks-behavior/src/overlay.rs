@@ -68,12 +68,17 @@ pub enum DismissReason {
     OutsidePointer,
     Programmatic,
     ForceUnmount,
+    Back,
+    ScrollThreshold,
 }
 
 impl DismissReason {
     /// 僅依賴幾何命中／遮擋的關閉原因會因幾何版次過期而拒收（INV-40）。
     pub const fn is_geometry_dependent(self) -> bool {
-        matches!(self, Self::BackdropClick | Self::OutsidePointer)
+        matches!(
+            self,
+            Self::BackdropClick | Self::OutsidePointer | Self::ScrollThreshold
+        )
     }
 
     pub const fn code(self) -> u8 {
@@ -83,6 +88,8 @@ impl DismissReason {
             Self::OutsidePointer => 3,
             Self::Programmatic => 4,
             Self::ForceUnmount => 5,
+            Self::Back => 6,
+            Self::ScrollThreshold => 7,
         }
     }
 }
@@ -126,6 +133,14 @@ pub struct OverlayRecord {
     pub backdrop_down_serial: Option<PointerSerial>,
 }
 
+/// <summary>保留跨輪回覆與幾何依賴。欄位與公開紀錄分開，舊呼叫端仍可照原結構讀取。</summary>
+#[derive(Clone, Copy, Debug, Default)]
+struct DecisionState {
+    first_sent: bool,
+    needs_generation: bool,
+    geometric: bool,
+}
+
 /// <summary>單一視窗彈層堆疊與輸入仲裁器（固定陣列 0GC，滿載不影響既有讀取與關閉，INV-47）。</summary>
 #[derive(Debug)]
 pub struct OverlayArbiter<const MAX_OVERLAYS: usize> {
@@ -134,6 +149,7 @@ pub struct OverlayArbiter<const MAX_OVERLAYS: usize> {
     stack: [Option<OverlayRecord>; MAX_OVERLAYS],
     // 只在定位器掛接時發號。與堆疊並排以維持公開紀錄的欄位相容性。
     anchor_bindings: [u64; MAX_OVERLAYS],
+    decisions: [DecisionState; MAX_OVERLAYS],
     len: usize,
     scroll_lock_count: u32,
     last_escape: Option<InputId>,
@@ -146,6 +162,11 @@ impl<const MAX_OVERLAYS: usize> OverlayArbiter<MAX_OVERLAYS> {
             dismiss_alloc: IdAllocator::new(),
             stack: [None; MAX_OVERLAYS],
             anchor_bindings: [0; MAX_OVERLAYS],
+            decisions: [DecisionState {
+                first_sent: false,
+                needs_generation: false,
+                geometric: false,
+            }; MAX_OVERLAYS],
             len: 0,
             scroll_lock_count: 0,
             last_escape: None,
@@ -194,6 +215,14 @@ impl<const MAX_OVERLAYS: usize> OverlayArbiter<MAX_OVERLAYS> {
 
     /// <summary>預留開啟世代及首次關閉編號。量測完成前不進入互動堆疊。</summary>
     fn make_record(&mut self, req: OpenOverlayRequest) -> Result<OverlayRecord, BricksError> {
+        if !req.overlay_id.is_valid()
+            || !req.geometry_revision.is_valid()
+            || req.trigger_mount.is_some_and(|id| !id.is_valid())
+            || req.source_scope.is_some_and(|id| !id.is_valid())
+            || req.opening_input.is_some_and(|id| !id.is_valid())
+        {
+            return Err(BricksError::invalid("overlay.identity"));
+        }
         let incarnation = OpenIncarnation::from_raw(self.incarnation_alloc.next_raw()?)
             .ok_or_else(|| BricksError::quota("overlay.incarnation_exhausted"))?;
         let dismiss_gen = DismissGeneration::from_raw(self.dismiss_alloc.next_raw()?)
@@ -256,13 +285,20 @@ impl<const MAX_OVERLAYS: usize> OverlayArbiter<MAX_OVERLAYS> {
 
     /// 推進單一彈層的幾何版次（純換色不應呼叫本方法）。
     pub fn advance_geometry(&mut self, ticket: OpenTicket, next_rev: GeometryRevision) -> bool {
-        let Some(rec) = self.find_mut(ticket) else {
+        let Some(idx) = self.find_index(ticket) else {
+            return false;
+        };
+        let Some(rec) = self.stack[idx].as_mut() else {
             return false;
         };
         if !next_rev.is_valid() || next_rev <= rec.geometry_revision {
             return false;
         }
         rec.backdrop_down_serial = None;
+        // 依賴命中區的判斷不能跨重排。退出和明確命令仍可等待原應用回覆。
+        if self.decisions[idx].geometric {
+            rec.close_pending = false;
+        }
         rec.geometry_revision = next_rev;
         true
     }
@@ -296,7 +332,7 @@ impl<const MAX_OVERLAYS: usize> OverlayArbiter<MAX_OVERLAYS> {
             .any(|r| r.modality == Modality::Modal)
     }
 
-    /// 捲動發生時套用 `ScrollPolicy`：自動關閉所有 `CloseOnScroll` 彈層並回報 `(closed, reposition_needed)`。
+    /// <summary>已確認的背景捲動套用捲動政策。可攔截者只進入等待，不跳過應用回覆。回報實際移除與需要重排的數量。</summary>
     pub fn on_scroll(&mut self) -> (usize, usize) {
         let mut closed = 0usize;
         let mut reposition = 0usize;
@@ -304,6 +340,17 @@ impl<const MAX_OVERLAYS: usize> OverlayArbiter<MAX_OVERLAYS> {
         while i < self.len {
             match self.stack[i].map(|r| r.scroll) {
                 Some(ScrollPolicy::CloseOnScroll) => {
+                    let Some(record) = self.stack[i] else {
+                        break;
+                    };
+                    if record.close_pending || record.dismiss.interceptable {
+                        if !record.close_pending && !self.blocked_by_higher_modal(i) {
+                            // 舊入口沒有錯誤通道。取號用盡仍保留互動及既有的清理資格。
+                            let _ = self.pending(i, true);
+                        }
+                        i += 1;
+                        continue;
+                    }
                     self.remove_at(i);
                     closed += 1;
                 }
@@ -393,7 +440,8 @@ impl<const MAX_OVERLAYS: usize> OverlayArbiter<MAX_OVERLAYS> {
 
         // 中文組字期間的 Escape 交給輸入法，不視為關閉彈層
         // 先確認最上層資格。提示退出後仍須攔住同一次按鍵向父層冒泡。
-        if reason == DismissReason::Escape
+        let exit_key = matches!(reason, DismissReason::Escape | DismissReason::Back);
+        if exit_key
             && (composing
                 || idx + 1 != self.len
                 || input_id.is_some_and(|id| {
@@ -404,12 +452,18 @@ impl<const MAX_OVERLAYS: usize> OverlayArbiter<MAX_OVERLAYS> {
         }
 
         // 同一個開啟輸入不得自我關閉（INV-39）
-        if input_id.is_some() && rec.opening_input == input_id {
+        if input_id.is_some_and(|id| !id.is_valid())
+            || (input_id.is_some() && rec.opening_input == input_id)
+        {
             return Ok(false);
         }
 
         // 檢查政策資格
         match reason {
+            DismissReason::Back if input_id.is_none() => return Ok(false),
+            DismissReason::ScrollThreshold if rec.scroll != ScrollPolicy::CloseOnScroll => {
+                return Ok(false);
+            }
             DismissReason::Escape if !rec.dismiss.escape => return Ok(false),
             DismissReason::BackdropClick | DismissReason::OutsidePointer
                 if !rec.dismiss.outside_pointer =>
@@ -437,22 +491,33 @@ impl<const MAX_OVERLAYS: usize> OverlayArbiter<MAX_OVERLAYS> {
         }
 
         // 配額耗盡尚未受理，不先消費輸入。進入攔截時就要消費，否則延後批准會穿透父層。
-        let pending = if rec.dismiss.interceptable && reason != DismissReason::Programmatic {
-            Some(self.dismiss_alloc.next_id::<DismissGeneration>()?)
-        } else {
-            None
-        };
-        if reason == DismissReason::Escape && input_id.is_some() {
+        let pending = rec.dismiss.interceptable && reason != DismissReason::Programmatic;
+        if pending {
+            self.pending(idx, reason.is_geometry_dependent())?;
+        }
+        if exit_key && input_id.is_some() {
             self.last_escape = input_id;
         }
-        if let Some(next_gen) = pending {
-            rec.backdrop_down_serial = None;
-            rec.dismiss_generation = next_gen;
-            rec.close_pending = true;
-            return Ok(false);
-        }
+        Ok(!pending)
+    }
 
-        Ok(true)
+    /// <summary>在唯一的判斷槽登記一次關閉。從第二次起，缺少判斷世代的回覆無法確定來源。</summary>
+    fn pending(&mut self, idx: usize, geometric: bool) -> Result<(), BricksError> {
+        let rec = self.stack[idx]
+            .as_mut()
+            .ok_or_else(|| BricksError::stale("overlay.closed"))?;
+        if rec.close_pending {
+            return Err(BricksError::action_busy("overlay.pending"));
+        }
+        let next = self.dismiss_alloc.next_id::<DismissGeneration>()?;
+        let state = &mut self.decisions[idx];
+        state.needs_generation = state.first_sent;
+        state.first_sent = true;
+        state.geometric = geometric;
+        rec.backdrop_down_serial = None;
+        rec.dismiss_generation = next;
+        rec.close_pending = true;
+        Ok(())
     }
 
     /// 應用回覆可攔截關閉的決定（核對最新 `DismissGeneration` 防跨輪重放，INV-39）。
@@ -479,11 +544,14 @@ impl<const MAX_OVERLAYS: usize> OverlayArbiter<MAX_OVERLAYS> {
         true
     }
 
-    /// 應用回覆可攔截關閉的決定（允許或拒絕），重複回覆零效果（INV-39）。
+    /// <summary>相容首次關閉決定（允許或拒絕），重複回覆零效果（INV-39）。重試必須交回帶世代的原判斷。</summary>
     pub fn resolve_pending_dismiss(&mut self, ticket: OpenTicket, allow: bool) -> bool {
         let Some(idx) = self.find_index(ticket) else {
             return false;
         };
+        if self.decisions[idx].needs_generation {
+            return false;
+        }
         let Some(rec) = self.stack[idx].as_mut() else {
             return false;
         };
@@ -532,10 +600,12 @@ impl<const MAX_OVERLAYS: usize> OverlayArbiter<MAX_OVERLAYS> {
         for i in idx..self.len.saturating_sub(1) {
             self.stack[i] = self.stack[i + 1];
             self.anchor_bindings[i] = self.anchor_bindings[i + 1];
+            self.decisions[i] = self.decisions[i + 1];
         }
         self.len = self.len.saturating_sub(1);
         self.stack[self.len] = None;
         self.anchor_bindings[self.len] = 0;
+        self.decisions[self.len] = DecisionState::default();
     }
 }
 
@@ -869,6 +939,25 @@ pub struct FloatingPlan {
     pub hide: HideStatus,
     pub flipped: bool,
     pub shifted: bool,
+}
+
+impl FloatingPlan {
+    /// <summary>動畫原點採用最終投影後的箭頭中心，座標相對面板左上角。翻轉與平移後不再使用原偏好方向。</summary>
+    pub fn origin(&self, arrow_size: i32) -> [i32; 2] {
+        let offset = self
+            .arrow
+            .offset_px
+            .saturating_add(arrow_size.max(0) / 2)
+            .max(0);
+        let w = self.rect.width.max(0);
+        let h = self.rect.height.max(0);
+        match self.arrow.attached_side {
+            FloatingSide::Top => [offset.min(w), 0],
+            FloatingSide::Bottom => [offset.min(w), h],
+            FloatingSide::Left => [0, offset.min(h)],
+            FloatingSide::Right => [w, offset.min(h)],
+        }
+    }
 }
 
 /// <summary>執行 Floating UI 完整中介軟體管線（offset → flip → shift → size → arrow → hide），嚴格 0GC。</summary>
