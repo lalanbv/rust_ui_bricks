@@ -9,6 +9,7 @@ import sys
 import verify_gtk_memory
 import verify_latency
 import verify_pressure
+import verify_scenarios
 import verify_windows
 
 ROOT = Path(__file__).resolve().parent
@@ -236,6 +237,8 @@ def comparison():
 
 def verify():
     """<summary>從逐筆事件重新計算報告，再核對視窗世代、動態圖示、外部程式與擷取結果。</summary>"""
+    scenarios = verify_scenarios.verify()
+    print(f"核心案例 {len(scenarios)} 項的來源、具名重播與四種呈現軌跡核對相符")
     lifecycle(read("lifecycle"))
     desktop(read("desktop"))
     allocations(read("allocations"))

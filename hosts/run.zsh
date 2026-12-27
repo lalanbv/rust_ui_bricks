@@ -117,6 +117,9 @@ case ${1:-} in
     lifecycle)
         python3 -B hosts/verify_integrated.py --lifecycle
         ;;
+    scenarios)
+        python3 -B hosts/verify_scenarios.py "${@:2}"
+        ;;
     core)
         verify_bricks_core
         ;;

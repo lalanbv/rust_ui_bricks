@@ -1,0 +1,41 @@
+rustc 1.100.1 (20ddd0171 2026-11-25)
+host: aarch64-apple-darwin
+來源 d89f45a9f65b09660551f49d4eef14652c7c1a097742903019a0bcf300e6df28
+presentation test bindings_notify_once_then_detach ... ok
+presentation test four_presentations_preserve_one_frozen_write ... ok
+presentation test passive_view_does_not_replay_focus ... ok
+presentation test records_out_of_order_responses_keep_current_selection ... ok
+presentation test two_views_and_deferred_close_never_mix_rounds ... ok
+list_contract test three_queries_finish_in_every_order ... ok
+window_cleanup test construction_failure_leaves_no_new_window ... ok
+activation test cancelled_press_or_full_queue_never_leaves_a_busy_slot ... ok
+activation test one_input_one_intent_and_one_terminal ... ok
+activation test pointer_keyboard_and_assistive_share_one_delivery ... ok
+activation test rejected_input_preserves_the_last_request ... ok
+activation test tickets_belong_to_runtime_window_and_mount ... ok
+fixed_text test independent_text_owners_cannot_settle_matching_stamps ... ok
+fixed_text test local_duplicates_and_stale_mounts_are_inert ... ok
+fixed_text test only_latest_proposal_can_settle ... ok
+fixed_text test oversized_utf8_and_full_queue_can_recover ... ok
+fixed_text test reversed_validation_replies_are_stale ... ok
+fixed_text test unchanged_reset_revokes_without_user_intent ... ok
+submission test cancelled_review_never_revives_on_repeated_identifiers ... ok
+submission test completion_and_cleanup_have_separate_lifetimes ... ok
+submission test independent_windows_cannot_consume_each_others_validation ... ok
+submission test independent_windows_cannot_settle_each_others_save ... ok
+submission test post_dispatch_late_result_does_not_touch_new_form ... ok
+submission test pre_dispatch_changes_invalidate_candidate ... ok
+submission test submission_diagnostics_omit_values ... ok
+submission test transient_edits_retire_undelivered_reviews ... ok
+submission test warning_review_keeps_navigation_separate ... ok
+runtime_ledger test diagnostic_boundaries_and_shutdown ... ok
+runtime_ledger test every_id_rejects_sentinel_and_wraparound ... ok
+runtime_ledger test failed_reuse_preserves_old_window_until_shutdown ... ok
+snapshot_pool test failed_freeze_never_consumes_a_slot_or_discloses_text ... ok
+snapshot_pool test full_snapshot_pool_preserves_values_and_reclaims_each_lease ... ok
+snapshot_pool test production_capacity_edges_and_shutdown ... ok
+theme_format_and_fuzz test adversarial_fuzz_binary_snapshot_and_strict_json_never_panic_th10_th20 ... ok
+invariants test id_quota_never_wraps_and_theme_publisher_is_atomic ... ok
+invariants test strict_bricks_json_rejects_malformed_and_accepts_valid ... ok
+replay test reduce_missing_accounting_to_two_commands ... ok
+replay test reentrant_session_and_completion_history ... ok
