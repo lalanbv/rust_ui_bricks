@@ -114,6 +114,9 @@ case ${1:-} in
     portable)
         verify_bricks_portable "${@:2}"
         ;;
+    lifecycle)
+        python3 -B hosts/verify_integrated.py --lifecycle
+        ;;
     core)
         verify_bricks_core
         ;;
@@ -187,7 +190,7 @@ case ${1:-} in
         cargo run --locked --manifest-path "$manifest" -p "bricks-$1" --example "${1}_${2}"
         ;;
     *)
-        print -u2 '用法  hosts/run.zsh {egui|gtk4|iced|gpui|tauri} {settings|records} 或 hosts/run.zsh {app|pairs|quick-start|bento-start|bento|settings|records|workspace|board|surfaces|preferences|dates|catalog|dashboard|kit|relm4|core|portable|portable-kit|test|check|windows|latency|package|mac-kit|mac-preview|verify-svg}'
+        print -u2 '用法  hosts/run.zsh {egui|gtk4|iced|gpui|tauri} {settings|records} 或 hosts/run.zsh {app|pairs|quick-start|bento-start|bento|settings|records|workspace|board|surfaces|preferences|dates|catalog|dashboard|kit|relm4|core|lifecycle|portable|portable-kit|test|check|windows|latency|package|mac-kit|mac-preview|verify-svg}'
         exit 2
         ;;
 esac

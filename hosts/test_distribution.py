@@ -43,6 +43,20 @@ class IntegratedEvidenceTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify_integrated.allocations(sample)
 
+    def test_lifecycle(self):
+        """<summary>拒絕漏項、重複、提前發布、資源未退出與快照大小低報的紀錄。</summary>"""
+        data = verify_integrated.read("lifecycle")
+        verify_integrated.lifecycle(data)
+        for before, after in (("... ok", "... FAILED"), ("峰值=4", "峰值=3"), ("可發布=0", "可發布=1"),
+                              ("剩餘位置=0", "剩餘位置=1"), ("剩餘工作=0", "剩餘工作=1"),
+                              ("歸還後=0", "歸還後=1"), ("池大小=", "池大小=0 "), ("容量 掛載=128", "容量 掛載=127")):
+            with self.subTest(before=before), self.assertRaises(ValueError):
+                verify_integrated.lifecycle(data.replace(before, after, 1))
+        with self.assertRaises(ValueError):
+            verify_integrated.lifecycle(data + data.splitlines()[0])
+        with self.assertRaises(ValueError):
+            verify_integrated.allocations(verify_integrated.read("allocations").replace("snapshot_32x256_handoff", "unknown"))
+
     def test_vector_sources(self):
         """<summary>兩個來源、三種匯入、靜態對照及配置量測缺一不可。</summary>"""
         data = verify_integrated.read("import")

@@ -4,6 +4,7 @@ from hashlib import sha256
 from io import StringIO
 from pathlib import Path
 import re
+import sys
 
 import verify_latency
 import verify_windows
@@ -28,7 +29,7 @@ def read(name):
 def allocations(data):
     """<summary>每條路徑各自核對迭代次數、配置、釋放、位元組以及百分位數順序。</summary>"""
     rows = data.splitlines()
-    check(len(rows) == 80, "配置量測缺列")
+    check(len(rows) == 84, "配置量測缺列")
     seen = set()
     for row in rows[:-1]:
         match = re.fullmatch(
@@ -37,7 +38,9 @@ def allocations(data):
         check(match and match[1] not in seen, row)
         seen.add(match[1])
         timings = list(map(int, match.groups()[1:]))
-        check(timings == sorted(timings), row)
+        check(timings == sorted(timings) and timings[2] <= 2_000_000, row)
+    check({"snapshot_32x256_handoff", "snapshot_32x256_stale", "snapshot_reused_request",
+           "text_cross_window_rejection"}.issubset(seen), "跨視窗或快照路徑未量測")
     check(re.fullmatch(
         r"十萬幀時間軸及全圖層取樣 [\d.]+ms Stats \{ allocations: 0, deallocations: 0, "
         r"reallocations: 0, bytes_allocated: 0, bytes_deallocated: 0, bytes_reallocated: 0 \}", rows[-1]),
@@ -70,11 +73,54 @@ def vectors(text):
         position += 1
 
 
+def lifecycle(text):
+    """<summary>逐項核對指定案例、四種仲裁次序、真實容量與歸還結果。大小由目標平台決定。</summary>"""
+    rows = text.splitlines()
+    cases = [line for line in rows if line.startswith("test ")]
+    expected = {f"test {name} ... ok" for name in (
+        "independent_text_owners_cannot_settle_matching_stamps", "local_duplicates_and_stale_mounts_are_inert",
+        "only_latest_proposal_can_settle", "oversized_utf8_and_full_queue_can_recover",
+        "reversed_validation_replies_are_stale", "sustained_overload_drains_in_order",
+        "unchanged_reset_revokes_without_user_intent", "cancelled_review_never_revives_on_repeated_identifiers",
+        "completion_and_cleanup_have_separate_lifetimes", "empty_form_has_no_successful_submission",
+        "independent_windows_cannot_consume_each_others_validation", "independent_windows_cannot_settle_each_others_save",
+        "post_dispatch_late_result_does_not_touch_new_form", "pre_dispatch_changes_invalidate_candidate",
+        "submission_diagnostics_omit_values", "transient_edits_retire_undelivered_reviews",
+        "warning_review_keeps_navigation_separate", "failed_freeze_never_consumes_a_slot_or_discloses_text",
+        "full_snapshot_pool_preserves_values_and_reclaims_each_lease", "production_capacity_edges_and_shutdown",
+        "save::tests::close_abandons_undelivered_write", "save::tests::independent_writer_settles_once_and_exits_before_cleanup",
+        "save::tests::pending_validation_never_autosaves")}
+    check(len(cases) == len(expected) and set(cases) == expected, "生命週期案例缺漏或重複")
+    evidence = [line for line in rows if not line.startswith("test ")]
+    expected_order = [f"儲存順序 取消先到={cancel} 寫入衝突={conflict} 可發布={1-cancel} 峰值=1 剩餘工作=0 剩餘位置=0"
+                      for cancel in range(2) for conflict in range(2)]
+    check(len(evidence) == 6 and evidence[2:] == expected_order, "儲存順序或資源歸還不符")
+    values = re.fullmatch(r"快照 峰值=4 欄數=32 每欄=256 資料=32768 池大小=(\d+) 租約=(\d+) 交付值=(\d+) 歸還後=0", evidence[0])
+    check(values and int(values[1]) >= 4 * int(values[3]) >= 32768 and int(values[2]) > 0, "快照容量與歸還不符")
+    sizes = re.fullmatch(r"容量 掛載=128 意圖=1024 完成=1024 文字=64 診斷=512 完成池大小=(\d+) 文字佇列大小=(\d+)", evidence[1])
+    check(sizes and int(sizes[1]) >= 1024 * 8 and int(sizes[2]) >= 64 * 256, "池容量不符")
+
+
+def replay_lifecycle():
+    """<summary>依序執行純核心與工作台測試，只傳回指定格式的逐筆證據，不改寫原檔。</summary>"""
+    import subprocess
+    results = []
+    for args in (("-p", "bricks-testkit", "--test", "fixed_text", "--test", "snapshot_pool", "--test", "submission"),
+                 ("--manifest-path", "hosts/Cargo.toml", "-p", "bricks-workbench", "--lib", "save::tests")):
+        log = subprocess.check_output(["cargo", "test", "--offline", "--locked", *args,
+                                       "--", "--test-threads=1", "--show-output"], cwd=ROOT.parent, text=True)
+        results.extend(row for row in log.splitlines() if row.startswith(("test ", "快照 ", "容量 ", "儲存順序 "))
+                       and not row.startswith("test result:"))
+    text = "\n".join(results)
+    lifecycle(text)
+    print(text)
+
+
 def desktop(text):
     """<summary>依程式獨立拆分，防止同一個正常結案掩蓋另一個視窗未釋放。</summary>"""
     results = [line for line in text.splitlines() if line.startswith("test result:")]
     tests = [re.match(r"test result: ok\. (\d+) passed; 0 failed; 0 ignored;", row) for row in results]
-    check(all(tests) and sum(int(test[1]) for test in tests) == 202, "桌面測試數或結果不符")
+    check(all(tests) and sum(int(test[1]) for test in tests) == 205, "桌面測試數或結果不符")
     expected = {f"{host}_{view}" for host in HOSTS for view in ("settings", "records")}
     parts = re.split(r"^檢查 (\w+)$", text, flags=re.M)
     check(len(parts) == 27 and set(parts[1::2]) == expected | {
@@ -95,6 +141,7 @@ def comparison():
     expected = {sha256((EVIDENCE / name).read_bytes()).hexdigest() + "  " + name for name in names}
     check(len(checksums) == len(expected) and set(checksums) == expected, "畫面或配對資料已變更")
     data = read("consumer")
+    check("新專案已用單一相依完成表單凍結、交付和結案" in data, "缺少表單範例執行紀錄")
     check(set(re.findall(r"^比對通過 (.+)$", data, re.M)) == shots, "起始工程畫面不完整")
     check("暫停後圖示逐像素一致" in data and re.search(r"區域 [1-9]\d* 個像素改變", data), "動畫驗收缺漏")
     check(len(set(re.findall(r"^展廳通過 (\w+)$", data, re.M))) == 14, "起始工程驗收不完整")
@@ -105,8 +152,12 @@ def comparison():
 
 def verify():
     """<summary>從逐筆事件重新計算報告，再核對視窗世代、動態圖示、外部程式與擷取結果。</summary>"""
+    lifecycle(read("lifecycle"))
     desktop(read("desktop"))
     allocations(read("allocations"))
+    probes = (EVIDENCE / "core-macos-arm64.txt").read_text(encoding="utf-8").splitlines()
+    check([row for row in probes if row.startswith("[0GC PROOF] ")] == read("allocations").splitlines()[:-1],
+          "配置與原始計數不是同一輪")
     vectors(read("import"))
     check(read("allocations").splitlines()[-1] == read("import").splitlines()[2],
           "內嵌動畫取樣不是同一輪")
@@ -116,8 +167,13 @@ def verify():
         verify_latency.verify(RUN)
     check(report.getvalue() == read("latency"), "延遲報告與實測原始檔不符")
     verify_windows.verify(RUN / "windows.csv")
-    print("鏽磚本輪驗收紀錄一致，含 202 項測試、13 個視窗、79 條核心路徑、動態取樣、換圖 1,000 次及 10 張反向比對")
+    print("鏽磚本輪驗收紀錄一致，含 205 項桌面測試、13 個視窗、23 項生命週期重播、83 條核心路徑、動態取樣、換圖 1,000 次及 10 張反向比對")
 
 
 if __name__ == "__main__":
-    verify()
+    if sys.argv[1:] == ["--lifecycle"]:
+        replay_lifecycle()
+    elif len(sys.argv) == 1:
+        verify()
+    else:
+        raise SystemExit("用法 python3 -B hosts/verify_integrated.py [--lifecycle]")

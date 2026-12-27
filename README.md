@@ -8,9 +8,11 @@
 
 # Rust UI Bricks（鏽磚）
 
-執行 `hosts/run.zsh` 即可啟動[整合應用](hosts/evidence/egui/bricks-home-1180.png)。工作台、紀錄、設定、元件圖鑑、工坊和範本都在同一個視窗切換，窄窗使用品牌旁的選單。淺色、深色和應用圖示取自[既有標誌目錄](assets/logo/README.md)。舊工程名稱、套件識別和設定目錄保留以相容現有專案。
+執行 `hosts/run.zsh` 即可啟動[整合應用](hosts/evidence/egui/bricks-home-1180.png)。工作台、紀錄、設定、元件圖鑑、工坊和範本都在同一個視窗切換，窄窗使用品牌旁的選單。淺色、深色和應用圖示取自[既有標誌目錄](assets/logo/README.md)。應用和公開套件共用 `rust-ui-bricks` 識別，沿用原設定目錄以讀取既有資料。
 
 新專案只要引用 [rust-ui-bricks（鏽磚元件庫）](hosts/原生元件入門.md)。想直接試用可執行 `hosts/run.zsh catalog --open bricks.carousel`，或以 `hosts/run.zsh catalog --new bento target/my-gallery` 產生完整應用。圖鑑內 89 種元件可預覽或複製，合計 63 份可編譯程式。
+
+需要多視窗編輯與延後儲存時，可用[表單快照與回覆範例](hosts/rust-ui-bricks/README.md#表單凍結與跨視窗回覆)。執行 `hosts/run.zsh lifecycle` 可重播 23 項[文字、表單、持久化和關窗測試](hosts/驗收記錄.md#儲存重掛與容量)。
 
 在「自定義工坊」拖入本機 SVG（向量圖形），切換主題、暫停或拖曳時間。也可直接執行 `hosts/run.zsh app --svg hosts/rust-ui-bricks/examples/orbit.svg`。開發者可用 [原生 SVG（向量圖）範例](hosts/rust-ui-bricks/README.md#原生向量動畫)載入自己的循環動效。
 
@@ -152,7 +154,7 @@ hosts/run.zsh egui records
 
 GTK4 的設定中心和紀錄瀏覽器共用[原生對話框與焦點交接](hosts/README.md#原生對話框與焦點交接)。在設定中心儲存名稱後再編輯，取消還原會保留草稿，確認還原會回到上次儲存的內容。換色時若部分控制項已改變，工作台會以新編號重裝最後正常的主題。[故障測試](hosts/驗收記錄.md#原生發布失敗與回復)列出準備失敗、部分安裝及無法回復時的實際行為。
 
-## 純 Rust 核心與宿主適配工作區（79 條指定路徑零堆積配置）
+## 純 Rust 核心與宿主適配工作區（83 條指定路徑零堆積配置）
 
 [V8 全鏈路加固與 89 組件 0GC 統一架構規格](research/interface-design/V8-全鏈路加固無障礙焦點響應式與0GC統一架構規格.md) · [V7 89 種組件完整分類與跨宿主總架構](research/interface-design/V7-Rust原生組件庫完整分類整合與跨宿主架構總覽.md) · [V6 十庫精粹與 Bento 美學架構規格](research/interface-design/V6-十庫精粹與Bento美學架構規格.md) · [十三庫全元件原生 Rust 復刻總體架構與實作方案](research/web-ui-component-libraries/Rust-UI-Bricks-十三庫全元件原生Rust復刻總體架構與實作方案.md) · [V5 多元風格與自定義架構規格](research/interface-design/V5-多元風格與自定義架構設計規格.md) · [工作區配置](Cargo.toml)
 
@@ -162,7 +164,7 @@ GTK4 的設定中心和紀錄瀏覽器共用[原生對話框與焦點交接](hos
 - [`bricks-list-data`](crates/bricks-list-data/src/lib.rs)：泛型 `ListStore<K, N>`（含滿載單調下界 `tombstone_floor` 嚴守 INV-31、自動分離選取清理與 `ListNavKey` 鍵盤導覽）、跨頁 `SelectionActionTicket`、`QueryTicket`、**Fenwick Tree O(log N) 可變列高虛擬視口 `VariableVirtualViewport`**（支援動態 `insert_row`/`remove_row` 保留實測高度）、`ColumnLayoutEngine` 與 **TanStack 風格 `TableEngine<C, S>`**（支援 `sync_pins_to_layout` 雙向同步）。
 - [`bricks-components`](crates/bricks-components/src/lib.rs)：**89 種零孤兒、零堆積借用優先純 Rust 組件規格**（補齊 `InfiniteScrollSpec`）、**編譯期靜態 10 領域 × 4 分級註冊表 `COMPONENT_REGISTRY`**（`CorePrimitive=20`/`StatefulEngine=41`/`CompositePattern=14`/`DomainShowcase=14`）、**0GC `A11yNodeSnapshot` 無障礙節點投影（相容 AccessKit / AT-SPI / WAI-ARIA）**、無矛盾 12 宿主能力矩陣，以及純 Rust 無頭參考應用。[設定中心呈現接法](crates/bricks-components/src/presentation.rs)可用四種模式對照[八步軌跡](hosts/evidence/presentations.csv)。
 - [`bricks-adapters`](crates/bricks-adapters/src/lib.rs)：密封 `HostAdapter` 五類官方適配引擎契約（`EguiAdapter`、`Gtk4Adapter`/`Relm4ControllerGuard`、`IcedAdapter`、`GpuiAdapter`、`TauriBridge`——全數完成 V8 協議與邊界加固），以及 **跨宿主統一 0GC 投影 `UniversalFrameTokens`、`project_a11y_node`、`ComponentHostPlan` 與 `EcosystemBridge`**（此套件只含純 Rust 協議與投影層，圖形框架接入見 [hosts](hosts/README.md)）。
-- [`bricks-testkit`](crates/bricks-testkit/src/lib.rs)：[V8 全鏈路安全加固與新引擎驗收](crates/bricks-testkit/tests/v8_hardening_and_contracts.rs)、[全域不變量驗收](crates/bricks-testkit/tests/invariants.rs)、[V7/V8 89 組件註冊表／控制引擎與跨宿主統一投影驗收](crates/bricks-testkit/tests/v7_unified_library.rs)、[V6 十庫精粹與 Bento 驗收](crates/bricks-testkit/tests/v6_ten_libs_and_bento.rs)、[V5 多元風格與分區區塊驗收](crates/bricks-testkit/tests/custom_themes_and_layout.rs)、[主題格式與 2,500 次模糊測試](crates/bricks-testkit/tests/theme_format_and_fuzz.rs)、[擴展元件與五類宿主適配驗收](crates/bricks-testkit/tests/adapters_and_widgets.rs)與[全域計數配置器 0GC 證明](crates/bricks-testkit/tests/zero_gc_proof.rs)。另見[跨視窗、重掛、容量及隨機重播回歸測試](crates/bricks-testkit/tests/host_regressions.rs)、[視窗計數與識別上限](crates/bricks-testkit/tests/runtime_ledger.rs)及[混合操作與失敗縮減](crates/bricks-testkit/tests/replay.rs)。本機重跑通過 **186 項核心測試、195 項宿主測試、24 項獨立實驗室測試**，另行執行一項預設略過的組合框計時。配置計數涵蓋 79 條指定路徑，宿主繪製與檔案操作另計。
+- [`bricks-testkit`](crates/bricks-testkit/src/lib.rs)：[V8 全鏈路安全加固與新引擎驗收](crates/bricks-testkit/tests/v8_hardening_and_contracts.rs)、[全域不變量驗收](crates/bricks-testkit/tests/invariants.rs)、[V7/V8 89 組件註冊表／控制引擎與跨宿主統一投影驗收](crates/bricks-testkit/tests/v7_unified_library.rs)、[V6 十庫精粹與 Bento 驗收](crates/bricks-testkit/tests/v6_ten_libs_and_bento.rs)、[V5 多元風格與分區區塊驗收](crates/bricks-testkit/tests/custom_themes_and_layout.rs)、[主題格式與 2,500 次模糊測試](crates/bricks-testkit/tests/theme_format_and_fuzz.rs)、[擴展元件與五類宿主適配驗收](crates/bricks-testkit/tests/adapters_and_widgets.rs)與[全域計數配置器 0GC 證明](crates/bricks-testkit/tests/zero_gc_proof.rs)。另見[跨視窗、重掛、容量及隨機重播回歸測試](crates/bricks-testkit/tests/host_regressions.rs)、[視窗計數與識別上限](crates/bricks-testkit/tests/runtime_ledger.rs)及[混合操作與失敗縮減](crates/bricks-testkit/tests/replay.rs)。本機重跑通過 **196 項核心測試、205 項宿主測試、24 項獨立實驗室測試**，另行執行一項預設略過的組合框計時。配置計數涵蓋 83 條指定路徑，宿主繪製與檔案操作另計。
 
 ```sh
 cargo clippy --workspace --all-targets -- -D warnings

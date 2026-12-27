@@ -452,12 +452,79 @@ fn measure_form_controls() {
     });
 }
 
+/// <summary>四條路徑獨立計數。成功情境凍結全部 32 欄，拒絕情境保留原表單及所有已借出位置。</summary>
+fn measure_submission_paths() {
+    use bricks_behavior::{SnapshotPool, TextField, TextQueue};
+    let pool = SnapshotPool::<4, 32>::default();
+    let mount = MountId::try_from(1).unwrap();
+    let request = RequestId::try_from(1).unwrap();
+    let action = ActionId::try_from(1).unwrap();
+    let mut form = FormEngine::<32>::new(mount);
+    let text = format!("{}磚", "a".repeat(253));
+    let mut values = [(FieldKey::INVALID, ""); 32];
+    for (i, value) in values.iter_mut().enumerate() {
+        let key = FieldKey::try_from((i + 1) as u64).unwrap();
+        form.register_field(
+            key,
+            MountId::try_from((i + 2) as u64).unwrap(),
+            FieldOwnership::Local,
+            true,
+        )
+        .unwrap();
+        *value = (key, text.as_str());
+    }
+    measure_zero_gc("snapshot_32x256_handoff", 10_000, || {
+        let owned = pool
+            .freeze(&mut form, action, request, core::hint::black_box(&values))
+            .unwrap()
+            .deliver(false)
+            .unwrap();
+        assert_eq!(
+            core::hint::black_box(&owned).get(values[31].0),
+            Some(text.as_str())
+        );
+        assert!(form.complete_review(owned.key()).unwrap());
+    });
+    measure_zero_gc("snapshot_32x256_stale", 10_000, || {
+        let mut candidate = pool
+            .freeze(&mut form, action, request, core::hint::black_box(&values))
+            .unwrap();
+        candidate.form_mut().bump_rules();
+        assert!(candidate.deliver(true).is_err());
+        assert_eq!(pool.occupied(), 0);
+    });
+    let old = form.freeze(action, request).unwrap();
+    assert!(form.abort_review(old.key()));
+    let live = form.freeze(action, request).unwrap();
+    measure_zero_gc("snapshot_reused_request", 10_000, || {
+        assert!(
+            form.complete_review(core::hint::black_box(old.key()))
+                .is_err()
+        );
+        assert!(!form.abort_review(core::hint::black_box(old.key())));
+        assert!(form.check_review(&live).is_ok());
+    });
+    let mut q = TextQueue::<1>::default();
+    let mut first = TextField::new(mount, FieldOwnership::Controlled, "甲").unwrap();
+    let mut second = TextField::new(mount, FieldOwnership::Controlled, "甲").unwrap();
+    first.edit(first.stamp(), "乙", &mut q).unwrap();
+    let stale = q.pop().unwrap().stamp;
+    second.edit(second.stamp(), "丙", &mut q).unwrap();
+    let active = q.pop().unwrap().stamp;
+    measure_zero_gc("text_cross_window_rejection", 10_000, || {
+        assert!(second.resolve(core::hint::black_box(stale), true).is_err());
+        assert_eq!(second.stamp(), active);
+    });
+    assert!(second.resolve(active, true).unwrap());
+}
+
 /// <summary>校準後逐項量測純核心，宿主程序另記。</summary>
 #[test]
 fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
     verify_counts();
     measure_portable_styles();
     measure_form_controls();
+    measure_submission_paths();
     measure_mixed_turn();
     // 比例、換算、定點格式與互換方向都屬核心路徑。文字排版及框架繪圖另計。
     measure_zero_gc("currency_convert_and_swap", 10_000, || {

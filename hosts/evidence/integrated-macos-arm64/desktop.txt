@@ -2,13 +2,13 @@ running 0 tests
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 running 1 test
 .
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 running 9 tests
 .........
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 running 1 test
 .
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 running 1 test
 .
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
@@ -29,15 +29,15 @@ running 0 tests
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 running 3 tests
 ...
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
 running 0 tests
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 running 3 tests
 ...
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-running 2 tests
-..
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 5 tests
+.....
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
 running 19 tests
 ...................
 test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
@@ -55,7 +55,7 @@ running 4 tests
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 running 6 tests
 ......
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 running 4 tests
 ....
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
@@ -67,10 +67,10 @@ running 3 tests
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 running 19 tests
 ...................
-test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.06s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.25s
 running 4 tests
 ....
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
 running 8 tests
 ........
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
@@ -79,40 +79,40 @@ running 5 tests
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
 running 5 tests
 .....
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
 running 4 tests
 ....
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
 running 12 tests
 ............
-test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.48s
 running 5 tests
 .....
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
 running 13 tests
 .............
 test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
 running 8 tests
 ........
-test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
 running 2 tests
 ..
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
 running 2 tests
 ..
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
 running 1 test
 .
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
 running 7 tests
 .......
-test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.95s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.02s
 running 7 tests
 .......
-test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.04s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.97s
 running 14 tests
 ..............
-test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.03s
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.17s
 running 0 tests
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 running 0 tests
@@ -130,10 +130,10 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 1 test
 .
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-all doctests ran in 0.68s; merged doctests compilation took 0.40s
+all doctests ran in 0.91s; merged doctests compilation took 0.64s
 running 12 tests
 ............
-test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
 running 0 tests
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 主題增補相容通過，已知色值一致，完整目錄拒絕未知項
@@ -143,7 +143,6 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 附件增刪、定位提示、命令切換場地與議程重排通過
 單一相依的空間預約面板通過三種視窗檢查、座位聯動、提交與紀錄搜尋
 檢查 egui_settings
-2026-12-27 17:27:36.580 egui_settings[66421:29429136] error messaging the mach port for IMKCFRunLoopWakeUpReliable
 提問復焦 egui 取消 掛載 40
 提問復焦 egui 確認 主欄位
 快速命令 Settings 分組返回與執行通過
@@ -151,7 +150,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 視窗結案 事件迴圈返回 世代 1 資源 1 訂閱 0 未結案 0
 已讀回港區設定、直角及緊湊間距
 檢查 egui_records
-2026-12-27 17:27:38.260 egui_records[66447:29429536] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+2026-12-27 18:09:24.650 egui_records[9165:29838044] error messaging the mach port for IMKCFRunLoopWakeUpReliable
 工具提示 egui 複製按鈕提示位置核對通過，退出後明細保留
 紀錄明細 egui PK-2414 停用列查閱、隔離複製與復焦通過
 部分選取一筆
@@ -168,7 +167,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 視窗結案 事件迴圈返回 世代 1 資源 1 訂閱 0 未結案 0
 已讀回單一匯出檔，共六筆，預約時間及狀態逐筆相符
 檢查 gtk4_settings
-(<unknown>:66629): Gdk-WARNING **: 17:27:39.593: gdk_frame_timings_presented() called on skipped frame.
+(<unknown>:9174): Gdk-WARNING **: 18:09:25.933: gdk_frame_timings_presented() called on skipped frame.
 GTK4 兩組單選各自保留
 視窗換色與輸入 Dark 海 樣式正常 Some(true)
 取件站 8
@@ -180,7 +179,7 @@ GTK4 確認還原已儲存設定且釋放對話框
 視窗結案 原生銷毀 世代 1 資源 2 訂閱 3 未結案 0
 已讀回港區設定、直角及緊湊間距
 檢查 gtk4_records
-(<unknown>:66785): Gdk-WARNING **: 17:27:40.893: gdk_frame_timings_presented() called on skipped frame.
+(<unknown>:9179): Gdk-WARNING **: 18:09:27.041: gdk_frame_timings_presented() called on skipped frame.
 工具提示 gtk4 複製按鈕提示位置核對通過，退出後明細保留
 紀錄明細 gtk4 PK-2414 停用列查閱、隔離複製與復焦通過
 視窗換色與輸入 Dark 海 樣式正常 Some(true)
@@ -196,7 +195,7 @@ GTK4 部分選取與舊回呼隔離
 視窗結案 原生銷毀 世代 1 資源 2 訂閱 2 未結案 0
 已讀回單一匯出檔，共六筆，預約時間及狀態逐筆相符
 檢查 iced_settings
-2026-12-27 17:27:43.318 iced_settings[66907:29437450] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+2026-12-27 18:09:28.984 iced_settings[9187:29838384] error messaging the mach port for IMKCFRunLoopWakeUpReliable
 提問復焦 iced 取消 掛載 40
 提問復焦 iced 確認 主欄位
 快速命令 Settings 分組返回與執行通過
@@ -204,7 +203,7 @@ GTK4 部分選取與舊回呼隔離
 視窗結案 事件迴圈返回 世代 1 資源 1 訂閱 1 未結案 0
 已讀回港區設定、直角及緊湊間距
 檢查 iced_records
-2026-12-27 17:27:45.447 iced_records[67062:29440279] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+2026-12-27 18:09:31.292 iced_records[9197:29838481] error messaging the mach port for IMKCFRunLoopWakeUpReliable
 工具提示 iced 複製按鈕提示位置核對通過，退出後明細保留
 紀錄明細 iced PK-2414 停用列查閱、隔離複製與復焦通過
 部分選取一筆
@@ -262,7 +261,7 @@ Tauri 頁面已握手，等待兩個掛載確認
 已讀回港區設定、直角及緊湊間距
 檢查 tauri_records
 Tauri 頁面已握手，等待兩個掛載確認
-2026-12-27 17:27:51.186 tauri_records[67306:29444492] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+2026-12-27 18:09:37.638 tauri_records[9231:29838867] error messaging the mach port for IMKCFRunLoopWakeUpReliable
 Tauri 頁面已握手，等待兩個掛載確認
 數字步進器 tauri 每頁 3→4→3 筆，六筆選取與排序保留
 條件外六筆確認通過
@@ -299,9 +298,9 @@ GTK4 回復失敗 部分寫入 2 再寫入 3 視窗隔離 後續輸入 0
 GTK4 正常換色 發布 2 兩個目標僅通知 2 仍可互動
 完成 1000 輪 GTK4 樣式安裝、替換、釋放
 檢查 gtk4_windows
-完成 3 輪，Rust 最大增量 0，末輪增量 0，程序常駐量取樣峰值 70144 KiB
+完成 3 輪，Rust 最大增量 0，末輪增量 0，程序常駐量取樣峰值 70336 KiB
 cycle,paint_callbacks,save,late_rejected,subscriptions,live_widgets,live_rust_bytes,delta_rust_bytes,rss_kib,elapsed_us,close_count,route,close_generation,last_pending,transferred,accepted,callbacks,delivered,abandoned,unconfirmed_hosts,unconfirmed_workers,unconfirmed_subscriptions,unconfirmed_resources,runtime_closed
-0,2,completed,1,0,0,1700,0,70112,48595,1,explicit,1,host,0,1,1,1,0,0,0,0,0,1
-1,2,cancelled,1,0,0,1700,0,,25719,1,transfer,1,host,1,1,1,1,0,0,0,0,0,1
-2,2,completed,1,0,0,1700,0,,34466,1,continue,1,host,1,1,1,1,0,0,0,0,0,1
-3,2,cancelled,1,0,0,1700,0,70144,45607,1,stopped,0,unconfirmed,0,1,0,0,1,1,1,4,1,0
+0,2,completed,1,0,0,1700,0,70320,27802,1,explicit,1,host,0,1,1,1,0,0,0,0,0,1
+1,2,cancelled,1,0,0,1700,0,,22183,1,transfer,1,host,1,1,1,1,0,0,0,0,0,1
+2,2,completed,1,0,0,1700,0,,25517,1,continue,1,host,1,1,1,1,0,0,0,0,0,1
+3,2,cancelled,1,0,0,1700,0,70336,27907,1,stopped,0,unconfirmed,0,1,0,0,1,1,1,4,1,0
