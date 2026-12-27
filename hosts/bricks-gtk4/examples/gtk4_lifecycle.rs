@@ -1,6 +1,8 @@
 //! 使用顯示裝置與原生控制項驗證註冊回收。此測試不映射一千個視窗。
 #[path = "gtk4_lifecycle/dialogs.rs"]
 mod dialogs;
+#[path = "gtk4_lifecycle/markers.rs"]
+mod markers;
 #[path = "gtk4_lifecycle/publication.rs"]
 mod publication;
 #[path = "gtk4_lifecycle/workers.rs"]
@@ -18,6 +20,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     workers::verify()?;
     dialogs::verify()?;
     publication::verify()?;
+    markers::verify()?;
     let a = ThemePublisher::new(&ThemeSpec::default())?;
     let b = ThemePublisher::new(&ThemeSpec::default())?;
     let owner: Widget = button("保留", ComponentVariant::Primary, true).upcast();
@@ -29,6 +32,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .install(std::slice::from_ref(&owner), &mut outer)?;
     let installed = owner.css_classes();
     assert_eq!(installed.len(), original.len() + 1);
+    let mut observed = std::collections::BTreeSet::new();
     for _ in 0..1000 {
         let label = Label::new(Some("名稱"));
         let editor = entry("保留文字", &label);
@@ -42,6 +46,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             assert_eq!(editor.css_classes().len(), before.len() + 1);
             assert!(editor.css_classes().iter().all(|c| !installed.contains(c)));
             assert_eq!(editor.text(), "保留文字");
+            for class in editor.css_classes() {
+                if !before.contains(&class) {
+                    observed.insert(class.to_string());
+                }
+            }
         }
         drop(current);
         assert_eq!(editor.css_classes(), before);
@@ -50,6 +59,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         assert!(weak.upgrade().is_none());
         assert_eq!(owner.css_classes(), installed);
     }
+    let retained = observed
+        .iter()
+        .filter(|name| gtk4::glib::Quark::try_from_str(name).is_some())
+        .count();
+    let bytes: usize = observed
+        .iter()
+        .filter(|name| gtk4::glib::Quark::try_from_str(name).is_some())
+        .map(|name| name.len() + 1)
+        .sum();
+    println!(
+        "安裝 2000 樣式名稱 {} 原生表仍可讀回 {} 名稱位元組含結尾 {}",
+        observed.len(),
+        retained,
+        bytes
+    );
+    assert_eq!((observed.len(), retained), (2, 2));
     drop(outer);
     assert_eq!(owner.css_classes(), original);
     println!("完成 1000 輪 GTK4 樣式安裝、替換、釋放");
