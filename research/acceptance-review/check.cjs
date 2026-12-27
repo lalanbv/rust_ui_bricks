@@ -333,6 +333,17 @@ async function inspect(browser, width, scheme) {
         await checkWidth(page);
     }
     await page.click('#reset');
+    await page.selectOption('#category','浮層');
+    assert.match(await page.textContent('#count'), /共 54 筆/);
+    for (const [id,source] of [
+            ...['01','02','05','06','10','12','14','16','17','18','22','27','29','30','31','32','33','34','35','A','E','F','H','L','M','P','Q','R'].map(n=>['OVL-'+n,/overlay_session[.]rs#\d+/]),
+            ...['20','23','24','26'].map(n=>['OVL-'+n,/anchored_geometry[.]rs#\d+/])]) {
+        await page.fill('#query',id);
+        await page.locator('summary').filter({hasText:id}).first().press('Enter');
+        assert.match(await page.textContent('details[open]'),source);
+        await checkWidth(page);
+    }
+    await page.click('#reset');
     await page.selectOption('#category','資料列表');
     assert.match(await page.textContent('#count'), /共 51 筆/);
     for (const [id, source] of [
