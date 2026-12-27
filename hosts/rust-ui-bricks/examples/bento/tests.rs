@@ -125,7 +125,7 @@ fn quote_and_seat() -> Result<(), Box<dyn Error>> {
     assert!(f.app.modal.is_none());
     Ok(())
 }
-/// <summary>驗證欄完整貼上、預算拖動、深淺切換及命令搜尋。</summary>
+/// <summary>驗證欄完整貼上、預算拖動、摘要與命令搜尋。</summary>
 #[test]
 fn controls_and_commands() -> Result<(), Box<dyn Error>> {
     let mut f = Fixture::new()?;
@@ -140,10 +140,9 @@ fn controls_and_commands() -> Result<(), Box<dyn Error>> {
     assert_eq!(f.app.budget, 12000);
     f.click(155., 748.);
     assert!(f.app.currency.swapped);
-    for (i, x) in [(2, 1040.), (3, 1120.), (1, 950.), (0, 873.)] {
-        f.click(x, 190.);
-        assert_eq!(f.app.theme, i);
-    }
+    f.click_label("行程摘要")?;
+    assert!(f.app.modal == Some(Panel::Summary));
+    f.press(Key::Escape);
     f.click(389., 253.);
     assert!(f.app.modal == Some(Panel::Commands));
     f.frame(vec![Event::Text("沖繩".into())]);
@@ -287,7 +286,7 @@ fn settings_round_trip() -> Result<(), Box<dyn Error>> {
     f.app.settings = Some(Box::new(SettingsCenter::at(dir.path())?));
     f.click(1129., 390.);
     let quote = f.app.total();
-    f.click(510., 33.);
+    f.click_label("設定中心")?;
     assert!(f.app.route == Route::Settings);
     f.viewport = vec2(760., 785.);
     f.frame(vec![]);
@@ -345,7 +344,7 @@ fn settings_round_trip() -> Result<(), Box<dyn Error>> {
         BrandPreset::Sage
     );
     press(&mut f, "返回上一頁")?;
-    assert!(f.app.route != Route::Settings && f.app.workspace_theme);
+    assert_eq!(f.app.route, Route::Home);
     assert_eq!(f.app.total(), quote);
     assert_eq!(
         f.app.settings.as_ref().ok_or("無設定")?.palette().blue,
@@ -355,12 +354,18 @@ fn settings_round_trip() -> Result<(), Box<dyn Error>> {
     f.frame(vec![]);
     f.frame(vec![]);
     f.click(866., 190.);
-    assert!(!f.app.workspace_theme);
+    assert_eq!(
+        f.app.settings.as_ref().ok_or("設定")?.palette(),
+        other.palette()
+    );
 
     // 新視窗毋須先進設定頁。核對真實繪製位置、玻璃底色與點擊範圍一起移動。
     let mut fresh = Fixture::new()?;
     fresh.app.restore(Ok(other));
-    assert!(fresh.app.workspace_theme);
+    assert_eq!(
+        fresh.app.settings.as_ref().ok_or("設定")?.palette(),
+        f.app.settings.as_ref().ok_or("設定")?.palette()
+    );
     fresh.frame(vec![]);
     let frame = fresh.frame(vec![]);
     let mut cards = vec![];
@@ -387,52 +392,60 @@ fn settings_round_trip() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// <summary>核對頂部紀錄入口、原生返回、獨立航班比較命令和嵌入頁的選取保留。</summary>
+/// <summary>頂部移除工坊、紀錄與帳戶入口。舊連結定位元件，獨立航班比較命令仍保留行程。</summary>
 #[test]
 fn records_and_flights_are_distinct_destinations() -> Result<(), Box<dyn Error>> {
     let dir = rust_ui_bricks::desktop::PreviewDirectory::new()?;
     let mut f = Fixture::new()?;
     f.app
-        .restore(Ok(rust_ui_bricks::SettingsCenter::at(dir.path())?));
+        .restore(rust_ui_bricks::SettingsCenter::at(dir.path()));
     f.click(1129., 390.);
     let quote = f.app.total();
-    f.click(397., 33.);
-    assert!(f.app.route == Route::Records);
-    f.click_label("全選本頁")?;
-    f.click_label("查閱 PK-2414 明細")?;
-    f.frame(vec![]);
-    let frame = f.frame(vec![]);
-    assert!(
-        frame
+    for page in [
+        "home",
+        "catalog",
+        "board",
+        "dashboard",
+        "preferences",
+        "dates",
+        "surfaces",
+        "settings",
+    ] {
+        f.app.start_at(page)?;
+        let tree = f
+            .frame(vec![])
             .platform_output
             .accesskit_update
-            .ok_or("無明細")?
-            .nodes
-            .iter()
-            .any(|(_, n)| n.label() == Some("印件明細") && n.is_modal())
-    );
-    f.press(Key::Escape);
-    f.click_label("返回上一頁")?;
-    assert!(f.app.route != Route::Records);
+            .ok_or("缺少節點")?;
+        for (_, node) in tree.nodes {
+            assert!(
+                !matches!(
+                    node.label(),
+                    Some(
+                        "自定義工坊"
+                            | "紀錄瀏覽器"
+                            | "海岸設計室"
+                            | "深空冰川"
+                            | "冰川清透"
+                            | "範本"
+                    )
+                ),
+                "{page} {:?}",
+                node.label()
+            );
+        }
+    }
+    for (page, key) in [
+        ("studio", "bricks.vector_preview"),
+        ("records", "bricks.data_table"),
+        ("bricks.account", "bricks.account"),
+    ] {
+        f.app.start_at(page)?;
+        assert_eq!(f.app.catalog.as_ref().and_then(|c| c.current()), Some(key));
+    }
+    f.click_label("元件展廳")?;
     assert_eq!(f.app.total(), quote);
     f.viewport = vec2(1180., 920.);
-    f.frame(vec![]);
-    f.frame(vec![]);
-    f.click(389., 253.);
-    f.frame(vec![Event::Text("紀錄瀏覽器".into())]);
-    f.press(Key::Enter);
-    assert!(f.app.route == Route::Records);
-    assert_eq!(
-        f.app
-            .records
-            .as_ref()
-            .ok_or("紀錄未掛載")?
-            .model()
-            .store
-            .selected_count(),
-        5
-    );
-    f.click_label("返回上一頁")?;
     f.frame(vec![]);
     f.frame(vec![]);
     f.click(389., 253.);
@@ -451,7 +464,7 @@ fn records_and_flights_are_distinct_destinations() -> Result<(), Box<dyn Error>>
         })
         .ok_or("航班標題未進入視窗")?;
     assert!((65.0..220.).contains(&y), "航班標題在 {y}");
-    assert!(f.app.route != Route::Records);
+    assert_eq!(f.app.route, Route::Home);
     assert_eq!(std::fs::read_dir(dir.path())?.count(), 0);
     Ok(())
 }
@@ -461,40 +474,47 @@ fn records_and_flights_are_distinct_destinations() -> Result<(), Box<dyn Error>>
 fn catalog_routes() -> Result<(), Box<dyn Error>> {
     let mut f = Fixture::new()?;
     f.click(1129., 390.);
-    let initial = (
-        f.app.total(),
-        f.app.selected,
-        rust_ui_bricks::Theme::Midnight as usize,
-    );
-    f.click(610., 32.);
-    assert!(f.app.route == Route::Catalog);
-    f.click_label("深空冰川")?;
-    assert_eq!(f.app.catalog_theme, Some(rust_ui_bricks::Theme::Midnight));
+    let initial = (f.app.total(), f.app.selected);
+    let dir = rust_ui_bricks::desktop::PreviewDirectory::new()?;
+    f.app
+        .restore(rust_ui_bricks::SettingsCenter::at(dir.path()));
+    f.click_label("元件圖鑑")?;
+    assert_eq!(f.app.route, Route::Catalog);
+    f.click_label("收藏雪山行程")?;
+    f.click_label("設定中心")?;
+    f.click_label("外觀與品牌 · 二次元")?;
+    f.click_label("深色模式")?;
+    f.click_label("表面材質 · 賽璐璐")?;
+    f.click_label("儲存設定")?;
     f.click_label("返回上一頁")?;
-    assert!(f.app.route != Route::Catalog);
-    assert_eq!((f.app.total(), f.app.selected, f.app.theme), initial);
-    f.frame(vec![]);
+    assert_eq!(f.app.route, Route::Catalog);
+    f.click_label("取消收藏")?;
+    let style = f.app.settings.as_ref().ok_or("無設定")?.palette();
+    assert_eq!(style.brand, bricks_tokens::BrandPreset::Anime);
+    assert_eq!(style.mode, bricks_tokens::ThemeMode::Dark);
+    assert_eq!(style.cards.material, bricks_tokens::SurfaceStyle::Cel);
+    f.click_label("元件展廳")?;
+    assert_eq!((f.app.total(), f.app.selected), initial);
     f.click(389., 253.);
     f.frame(vec![Event::Text("元件圖鑑".into())]);
     f.press(Key::Enter);
-    assert!(f.app.route == Route::Catalog);
-    assert_eq!(
-        f.app.catalog_theme,
-        Some(rust_ui_bricks::Theme::ALL[initial.2])
-    );
+    assert_eq!(f.app.route, Route::Catalog);
     f.click_label("展廳快速定位")?;
     f.click_label("輪播、行程與趨勢")?;
-    assert!(f.app.route != Route::Catalog);
-    assert_eq!((f.app.total(), f.app.selected, f.app.theme), initial);
+    assert_eq!(f.app.route, Route::Home);
+    assert_eq!((f.app.total(), f.app.selected), initial);
     Ok(())
 }
 
-/// <summary>以共用開關和主題選項操作工坊，關閉後展廳會沿用修改。</summary>
+/// <summary>向量元件接收拖曳與播放，行程頁獨立持有票價動畫偏好。</summary>
 #[test]
-fn studio_uses_shared_controls() -> Result<(), Box<dyn Error>> {
+fn vector_preview_and_motion() -> Result<(), Box<dyn Error>> {
     let mut f = Fixture::new()?;
-    f.click(731., 32.);
-    assert!(f.app.modal == Some(Panel::Studio));
+    f.click_label("票價數字平滑過渡")?;
+    assert!(!f.app.motion);
+    f.app.start_at("vector")?;
+    f.frame(vec![]);
+    f.frame(vec![]);
     // 使用真的視窗拖曳事件，確定錯誤回復、還原和退場都不損及下方的附件清單。
     let svg = egui::DroppedFile {
         name:"pulse.svg".into(),
@@ -515,24 +535,40 @@ fn studio_uses_shared_controls() -> Result<(), Box<dyn Error>> {
     offer(&mut f, svg.clone());
     let digest = f
         .app
+        .catalog
+        .as_ref()
+        .ok_or("未建立圖鑑")?
         .vector
+        .image
         .as_ref()
         .ok_or("向量拖曳未載入")?
         .sha256()
         .to_owned();
-    assert!(f.app.vector_rect.is_some());
+    assert!(
+        f.app
+            .catalog
+            .as_ref()
+            .ok_or("未建立圖鑑")?
+            .vector
+            .rect
+            .is_some()
+    );
     let period = f
         .app
+        .catalog
+        .as_ref()
+        .ok_or("未建立圖鑑")?
         .vector
+        .image
         .as_ref()
         .and_then(|i| i.longest_cycle())
         .ok_or("動畫週期遺失")?;
     assert_eq!(
-        nav::preview_range(Duration::from_micros(69_456_123), period),
+        rust_ui_bricks::preview_range(Duration::from_micros(69_456_123), period),
         (Duration::from_secs(69), 456, 999)
     );
     assert_eq!(
-        nav::preview_range(Duration::from_millis(4_680), Duration::from_secs(66)),
+        rust_ui_bricks::preview_range(Duration::from_millis(4_680), Duration::from_secs(66)),
         (Duration::ZERO, 4_680, 65_999)
     );
     offer(
@@ -543,16 +579,47 @@ fn studio_uses_shared_controls() -> Result<(), Box<dyn Error>> {
             ..Default::default()
         },
     );
-    assert!(f.app.vector_error.is_some());
+    assert!(
+        f.app
+            .catalog
+            .as_ref()
+            .ok_or("未建立圖鑑")?
+            .vector
+            .error
+            .is_some()
+    );
     assert_eq!(
-        f.app.vector.as_ref().ok_or("錯誤取代已載入圖形")?.sha256(),
+        f.app
+            .catalog
+            .as_ref()
+            .ok_or("未建立圖鑑")?
+            .vector
+            .image
+            .as_ref()
+            .ok_or("錯誤取代已載入圖形")?
+            .sha256(),
         digest
     );
     assert_eq!(count, f.app.tools.files.len());
     f.frame(vec![]);
     f.frame(vec![]);
     f.click_label("還原鏽磚標誌")?;
-    assert!(f.app.vector.is_none() && f.app.vector_error.is_none());
+    assert!(
+        f.app
+            .catalog
+            .as_ref()
+            .ok_or("未建立圖鑑")?
+            .vector
+            .image
+            .is_none()
+            && f.app
+                .catalog
+                .as_ref()
+                .ok_or("未建立圖鑑")?
+                .vector
+                .error
+                .is_none()
+    );
     f.frame(vec![]);
     // 未提供系統偏好的平台首幀預設暫停，先明確選擇播放再驗證切換。
     rust_ui_bricks::svg::set_paused(&f.ctx, false);
@@ -567,13 +634,27 @@ fn studio_uses_shared_controls() -> Result<(), Box<dyn Error>> {
     );
     f.click_label("播放標誌動畫")?;
     assert!(!rust_ui_bricks::svg::paused(&f.ctx));
-    f.click_label("票價數字平滑過渡")?;
-    assert!(!f.app.motion);
     offer(&mut f, svg);
-    assert!(f.app.vector.is_some());
-    f.press(Key::Escape);
+    assert!(
+        f.app
+            .catalog
+            .as_ref()
+            .ok_or("未建立圖鑑")?
+            .vector
+            .image
+            .is_some()
+    );
+    f.click_label("元件展廳")?;
     assert!(f.app.modal.is_none());
-    assert!(f.app.vector.is_none());
+    assert!(
+        f.app
+            .catalog
+            .as_ref()
+            .ok_or("未建立圖鑑")?
+            .vector
+            .image
+            .is_none()
+    );
     assert!(!f.app.motion);
     Ok(())
 }
@@ -585,7 +666,7 @@ fn workbench_keeps_live_state() -> Result<(), Box<dyn Error>> {
     let original = f.app.board.layout();
     let total = f.app.total();
     let selected = f.app.selected;
-    f.click_label("工作台")?;
+    f.click_label("範例工作台")?;
     assert!(f.app.route == Route::Board);
     f.click_label("只看直飛")?;
     assert_eq!(f.app.total(), total - 200);
@@ -605,7 +686,7 @@ fn workbench_keeps_live_state() -> Result<(), Box<dyn Error>> {
     assert!(f.app.route != Route::Board);
     assert_eq!(f.app.total(), total - 200);
     assert_eq!(f.app.selected, selected);
-    f.click_label("工作台")?;
+    f.click_label("範例工作台")?;
     assert_eq!(f.app.board.layout(), moved);
     f.click_label("還原版面")?;
     assert_eq!(f.app.board.layout(), original);
@@ -623,7 +704,7 @@ fn board_window_round_trip() -> Result<(), Box<dyn Error>> {
         let mut f = Fixture::new()?;
         f.app
             .restore(rust_ui_bricks::SettingsCenter::at(dir.path()));
-        f.click_label("工作台")?;
+        f.click_label("範例工作台")?;
         Ok(f)
     };
     let mut f = open()?;
@@ -673,7 +754,7 @@ fn board_stale_window() -> Result<(), Box<dyn Error>> {
     for f in [&mut a, &mut b] {
         f.app
             .restore(rust_ui_bricks::SettingsCenter::at(dir.path()));
-        f.click_label("工作台")?;
+        f.click_label("範例工作台")?;
     }
     a.click_label("置頂 往返日期")?;
     a.click_label("儲存版面")?;
@@ -735,10 +816,10 @@ fn unified_narrow_routes() -> Result<(), Box<dyn Error>> {
     assert_eq!(f.app.route, Route::Settings);
     f.press(Key::Escape);
     f.click_label("導覽選單，設定中心")?;
-    f.click_label("範本")?;
-    assert_eq!(f.app.route, Route::Templates);
+    f.click_label("範例工作台")?;
+    assert_eq!(f.app.route, Route::Board);
     f.click_label("旅程偏好")?;
-    f.click_label("導覽選單，範本")?;
+    f.click_label("導覽選單，範例工作台")?;
     f.click_label("元件圖鑑")?;
     assert_eq!(f.app.route, Route::Catalog);
     assert_eq!(

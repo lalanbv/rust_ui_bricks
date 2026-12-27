@@ -91,15 +91,16 @@ impl Session {
 pub fn verify() -> Result<()> {
     let mut s = Session::new();
     let mut verified = Vec::new();
-    for d in COMPONENT_REGISTRY {
+    for d in entries() {
         s.search(d.id)?;
-        if evidence(d.id).is_none() {
+        if d.descriptor.is_some() && evidence(d.id).is_none() {
             return Err(format!("圖鑑缺少實測記錄 {}", d.id).into());
         }
-        if s.catalog.selected != d.kind {
+        if s.catalog.selected != d.id {
             return Err(format!("選取錯誤 {}", d.id).into());
         }
-        if let Some(item) = sample(d.kind) {
+        {
+            let item = d.example;
             let out = s.click("複製程式碼")?;
             let text = out
                 .platform_output
@@ -117,18 +118,19 @@ pub fn verify() -> Result<()> {
                 return Err(format!("複製不完整 {}", d.id).into());
             }
             verified.push(d.id);
-        } else if s.catalog.preview.is_some() || s.rect("複製程式碼").is_ok() {
-            return Err(format!("規格誤顯示範例 {}", d.id).into());
         }
     }
-    let registered = EXAMPLES.iter().map(|s| s.kinds.len()).sum::<usize>();
-    if registered != COMPONENT_REGISTRY.len() || verified.len() != registered {
+    verified.sort_unstable();
+    verified.dedup();
+    if verified.len() != EXAMPLES.len()
+        || entries().iter().filter(|e| e.descriptor.is_some()).count() != COMPONENT_REGISTRY.len()
+    {
         return Err("範例存在重複或未登錄的元件".into());
     }
     println!(
         "圖鑑 {} 個登錄項目，{} 項複製內容一致",
         COMPONENT_REGISTRY.len(),
-        registered
+        verified.len()
     );
     for width in [360., 700., 1120.] {
         s.width = width;
@@ -137,11 +139,7 @@ pub fn verify() -> Result<()> {
         } else {
             Theme::Frost
         };
-        for sample in EXAMPLES {
-            let d = COMPONENT_REGISTRY
-                .iter()
-                .find(|d| d.kind == sample.kinds[0])
-                .ok_or("無元件")?;
+        for d in entries() {
             s.search(d.id)?;
             let frame = s.frame(vec![]);
             let tree = frame.platform_output.accesskit_update.ok_or("沒有節點")?;
@@ -187,26 +185,18 @@ pub fn interactions() -> Result<()> {
         return Err("依識別定位失敗".into());
     }
     s.click("依評價")?;
+    assert!(s.rect("查看快捷鍵").is_err());
+    s.click("開啟 排序與快捷鍵")?;
+    assert_eq!(s.catalog.current(), Some("bricks.combo.actions"));
     s.click("查看快捷鍵")?;
     s.rect("收起快捷鍵")?;
     s.click("重設範例")?;
     s.rect("查看快捷鍵")?;
-    s.click("應用")?;
-    if s.catalog.matches().len()
-        != COMPONENT_REGISTRY
-            .iter()
-            .filter(|d| d.category != ComponentCategory::StylizedGame)
-            .count()
-    {
-        return Err("應用清單長度異常".into());
-    }
+    s.click("基礎件")?;
+    assert!(s.catalog.matches().iter().all(|d| d.level() == "基礎件"));
     s.search("bUtToN")?;
-    s.click("按鈕")?;
     s.click("收藏雪山行程")?;
-    s.click("深空冰川")?;
-    if s.theme != Theme::Midnight {
-        return Err("主題未切換".into());
-    }
+    s.theme = Theme::Midnight;
     s.rect("取消收藏")?;
     s.click("元件規格")?;
     if !s.catalog.meta {
@@ -217,9 +207,9 @@ pub fn interactions() -> Result<()> {
     if s.catalog.meta || s.catalog.mode != 1 || s.catalog.query != "bUtToN" {
         return Err("重設範圍不正確".into());
     }
-    s.click("遊戲")?;
+    s.click("場景件")?;
     s.search("bricks.minimap_radar")?;
-    if s.catalog.selected != ComponentKind::MinimapRadar || s.catalog.matches().len() != 1 {
+    if s.catalog.selected != "bricks.minimap_radar" || s.catalog.matches().len() != 1 {
         return Err("遊戲篩選異常".into());
     }
     s.search("沒有這個元件")?;
@@ -227,7 +217,7 @@ pub fn interactions() -> Result<()> {
         return Err("空清單仍可複製".into());
     }
     s.click("清除篩選")?;
-    if !s.catalog.query.is_empty() || s.catalog.matches().len() != COMPONENT_REGISTRY.len() {
+    if !s.catalog.query.is_empty() || s.catalog.matches().len() != entries().len() {
         return Err("無法還原清單".into());
     }
     s.search("摺疊手風琴")?;
@@ -240,28 +230,28 @@ pub fn interactions() -> Result<()> {
     Ok(())
 }
 
-/// <summary>在嵌入頁切換應用與遊戲分類，外部跳轉須揭示目標。無效鍵不得清空使用者搜尋或展開展廳捷徑。</summary>
+/// <summary>在嵌入頁切換互動與場景分類，外部跳轉須揭示目標。無效鍵不得清空使用者搜尋或展開展廳捷徑。</summary>
 #[test]
 fn embedded_routes() -> Result<()> {
     let mut s = Session::new();
     s.catalog = Catalog::new(true);
     s.rect("返回上一頁")?;
     assert!(s.rect("展廳快速定位").is_err());
-    s.click("遊戲")?;
+    s.click("場景件")?;
     s.search("雷達")?;
     assert_eq!(s.catalog.current(), Some("bricks.minimap_radar"));
     assert!(!s.catalog.focus("bricks.unknown"));
     assert_eq!(s.catalog.query, "雷達");
-    assert_eq!(s.catalog.mode, 2);
+    assert_eq!(s.catalog.mode, 4);
     assert!(s.catalog.focus("bricks.carousel"));
     s.frame(vec![]);
     assert!(s.catalog.query.is_empty() && s.catalog.mode == 0);
     assert_eq!(s.catalog.current(), Some("bricks.carousel"));
     s.rect("上一張")?;
-    s.click("應用")?;
+    s.click("互動件")?;
     s.search("agenda_card")?;
     assert!(s.catalog.focus("bricks.sortable_list"));
-    assert_eq!(s.catalog.mode, 1);
+    assert_eq!(s.catalog.mode, 2);
     assert_eq!(s.catalog.query, "agenda_card");
     s.rect("行程卡")?;
     s.search("不匹配")?;
@@ -296,5 +286,192 @@ fn embedded_programs() -> Result<()> {
             .iter()
             .any(|(_, n)| n.label() == Some("收藏雪山行程"))
     );
+    Ok(())
+}
+
+/// <summary>讓每份單件和組合實際繪製於每種品牌的明暗模式下，核對原生輸入及語義色。</summary>
+#[test]
+fn every_preview_uses_workspace_colors() -> Result<()> {
+    use rust_ui_bricks::tokens::SemanticPalette;
+    let ctx = Context::default();
+    rust_ui_bricks::skin::fonts(&ctx);
+    for e in entries() {
+        let mut demo = preview(e.id).ok_or("缺少元件預覽")?;
+        for brand in BrandPreset::ALL {
+            for mode in [ThemeMode::Light, ThemeMode::Dark] {
+                let palette = Palette::brand(brand, mode).with_surface(
+                    SurfaceStyle::Glass,
+                    RadiusScale::Rounded,
+                    Density::Normal,
+                );
+                assert_eq!(palette.semantic(), SemanticPalette::preset(brand, mode));
+                let frame = ctx.run(egui::RawInput::default(), |ctx| {
+                    show_styled(ctx, palette, &mut None, |page| {
+                        assert_eq!(page.palette(), palette);
+                        assert_eq!(page.native().visuals().selection.bg_fill, palette.chosen);
+                        demo(page);
+                        assert_eq!(page.palette(), palette);
+                        assert_eq!(page.native().visuals().window_fill, palette.paper);
+                    });
+                });
+                assert!(!frame.shapes.is_empty(), "{} {brand:?} {mode:?}", e.id);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// <summary>切換設定時同步更新複製結果，保留元件資料。從單件到組合的連結可以原路返回。</summary>
+#[test]
+fn gallery_source_and_links() -> Result<()> {
+    let mut s = Session::new();
+    s.catalog = Catalog::gallery();
+    s.click("收藏雪山行程")?;
+    for theme in [Theme::Frost, Theme::Midnight, Theme::Plum] {
+        s.theme = theme;
+        s.rect("取消收藏")?;
+        let content = program_styled("bricks.button", theme.palette()).ok_or("缺少範例")?;
+        assert!(content.contains("run_styled") && content.contains(&theme.palette().preset_code()));
+        let frame = s.click("複製程式碼")?;
+        assert!(
+            frame
+                .platform_output
+                .commands
+                .iter()
+                .any(|c| matches!(c,egui::OutputCommand::CopyText(t) if *t==content))
+        );
+    }
+    for item in entries() {
+        for link in item.related() {
+            assert!(link.related().any(|other| other.id == item.id));
+        }
+    }
+    assert!(s.catalog.focus("bricks.data_table"));
+    s.rect("票價")?;
+    assert!(s.rect("欄位顯隱").is_err());
+    s.click("開啟 可搜尋分頁表格")?;
+    s.rect("欄位顯隱")?;
+    s.click("下一頁")?;
+    assert!(s.catalog.focus("bricks.cover"));
+    assert!(entries().iter().any(|e|e.id=="bricks.carousel" && e.related().any(|part|part.id=="bricks.cover")));
+    s.search("海岸設計室")?;
+    assert_eq!(s.catalog.current(), Some("bricks.account"));
+    s.click("海岸設計室")?;
+    Ok(())
+}
+
+/// <summary>在獨立圖鑑的向量控制項逐幀送入焦點與時間，驗證失焦、恢復和手動暫停的實際繪製。</summary>
+#[test]
+fn vector_pixels_follow_focus() -> Result<()> {
+    use rust_ui_bricks::{Canvas, svg};
+    let ctx = Context::default();
+    rust_ui_bricks::skin::fonts(&ctx);
+    let mut panel = VectorPreview::default();
+    let bytes=br#"<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12"><animate attributeName="opacity" values="1;0;1" repeatCount="indefinite" dur="1s"/></circle></svg>"#;
+    panel.import_vector(&ctx, svg::Document::from_bytes(bytes, 96)?)?;
+    let mut canvas = Canvas::default();
+    let mut capture = |time: f64, focused: bool| -> Result<Vec<u8>> {
+        let mut raw = egui::RawInput {
+            time: Some(time),
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(448., 340.))),
+            ..Default::default()
+        };
+        raw.viewports
+            .entry(egui::ViewportId::ROOT)
+            .or_default()
+            .focused = Some(focused);
+        let output = ctx.run(raw, |ctx| {
+            show(ctx, &mut Theme::Midnight, |page| panel.show(page));
+        });
+        canvas.update(&output.textures_delta);
+        let area = panel.rect.ok_or("無預覽區")?;
+        let width = (448. * output.pixels_per_point).round() as usize;
+        let height = (340. * output.pixels_per_point).round() as usize;
+        let center = area.center() * output.pixels_per_point;
+        let pixels = canvas.paint(&ctx, output, [width, height])?;
+        let start = 4 * ((center.y as usize) * width + (center.x as usize));
+        Ok(pixels[start..start + 4].to_vec())
+    };
+    svg::set_paused(&ctx, false);
+    let initial = capture(0., true)?;
+    let running = capture(0.2, true)?;
+    assert_eq!(running, capture(0.4, false)?);
+    assert_eq!(running, capture(0.6, true)?);
+    let resumed = capture(0.8, true)?;
+    if cfg!(target_os = "macos") && svg::reduced_motion() {
+        assert_eq!(initial, resumed);
+    } else {
+        assert_ne!(running, initial);
+        assert_ne!(resumed, running);
+    }
+    svg::set_paused(&ctx, true);
+    assert_eq!(resumed, capture(1., true)?);
+    assert_eq!(resumed, capture(1.2, true)?);
+    Ok(())
+}
+
+/// <summary>在圖鑑中完成組字、略過停用站、確認、套用和清空。切換主題後仍保留正式結果。</summary>
+#[test]
+fn controlled_station_in_catalog() -> Result<()> {
+    use egui::{ImeEvent, Key};
+    let mut s = Session::new();
+    s.catalog = Catalog::gallery();
+    s.search("站點快選")?;
+    assert_eq!(s.catalog.current(), Some("bricks.combobox"));
+    let output = s.frame(vec![]);
+    let tree = output.platform_output.accesskit_update.ok_or("缺少欄位")?;
+    let b = tree
+        .nodes
+        .iter()
+        .find_map(|(_, node)| {
+            if node.role() == egui::accesskit::Role::EditableComboBox
+                && node.label() == Some("站點快選")
+            {
+                node.bounds()
+            } else {
+                None
+            }
+        })
+        .ok_or("缺少受控站點快選")?;
+    let pos = pos2(((b.x0 + b.x1) * 0.5) as f32, ((b.y0 + b.y1) * 0.5) as f32);
+    s.frame(vec![Event::PointerMoved(pos)]);
+    for pressed in [true, false] {
+        s.frame(vec![Event::PointerButton {
+            pos,
+            pressed,
+            modifiers: Modifiers::NONE,
+            button: PointerButton::Primary,
+        }]);
+    }
+    s.frame(vec![
+        Event::Ime(ImeEvent::Enabled),
+        Event::Ime(ImeEvent::Preedit("ㄅ".into())),
+    ]);
+    assert!(s.rect("套用站點").is_err());
+    s.frame(vec![
+        Event::Ime(ImeEvent::Commit("北".into())),
+        Event::Ime(ImeEvent::Disabled),
+    ]);
+    s.rect("北站  河東區")?;
+    s.rect("北站  港區")?;
+    assert!(s.rect("南站  南區").is_err());
+    for key in [Key::ArrowDown, Key::ArrowDown, Key::Enter] {
+        let press = |pressed| Event::Key {
+            key,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        s.frame(vec![press(true), press(false)]);
+    }
+    s.click("套用站點")?;
+    s.theme = Theme::Midnight;
+    s.click("清空草稿")?;
+    assert!(s.rect("套用站點").is_err());
+    let frame = s.frame(vec![]);
+    assert!(frame.shapes.iter().any(|part| matches!(&part.shape,egui::Shape::Text(text) if text.galley.text().contains("已套用　北站 · 港區"))));
+    s.click("重設範例")?;
+    assert!(s.rect("清空草稿").is_err());
     Ok(())
 }

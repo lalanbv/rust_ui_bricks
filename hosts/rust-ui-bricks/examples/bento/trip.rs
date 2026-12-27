@@ -108,8 +108,7 @@ impl Gallery {
     }
     /// <summary>中欄的搜尋、輪播與重新排列。圖片只接收水平拖曳。</summary>
     pub(super) fn journey(&mut self, s: &mut Sheet<'_>) {
-        if s.command_trigger((0, 0, 411, 48), "想去哪兒 · 搜尋目的地、主題或元件...")
-        {
+        if s.command_trigger((0, 0, 411, 48), "搜尋目的地、元件或頁面…") {
             self.open(Panel::Commands);
         }
         let slides: [Slide; 4] =

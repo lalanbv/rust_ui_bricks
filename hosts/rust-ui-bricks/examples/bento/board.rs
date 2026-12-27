@@ -132,16 +132,12 @@ impl Gallery {
             None if save && dirty && idle => self.save_board(&ctx),
             _ => {}
         }
-        let name = self
-            .settings
-            .as_ref()
-            .map_or("海岸設計室", |s| s.saved().name.as_str());
         let status = match &self.board_store {
             Some(store) if store.changed(&self.board) => " · 未儲存",
             None if self.settings.is_some() => " · 版面檔待修復",
             _ => "",
         };
-        page.heading(&format!("{name} · 行程工作台{status}"));
+        page.heading(&format!("行程編排{status}"));
         page.note("拖動標題跨欄排列，或用空白鍵取放、方向鍵定位。儲存版面後，下次開啟會沿用排列。");
         let total = self.total();
         let slides: [Slide; 4] =
@@ -207,7 +203,5 @@ impl Gallery {
                 card.currency_swap(&mut self.currency);
             }
         });
-        let t = page.palette();
-        self.toast.show(page.native().ctx(), t);
     }
 }

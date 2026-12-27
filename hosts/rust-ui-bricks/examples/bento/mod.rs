@@ -36,7 +36,6 @@ fn amount(value: i64, currency: &str) -> String {
 enum Panel {
     Commands,
     Summary,
-    Studio,
     Confirm,
     Refund,
     Columns,
@@ -47,22 +46,18 @@ enum Panel {
 enum Route {
     Home,
     Board,
-    Records,
     Settings,
     Catalog,
-    Templates,
 }
 pub struct Gallery {
     route: Route,
     templates: crate::catalog_ui::Templates,
     settings: Option<Box<rust_ui_bricks::SettingsCenter>>,
-    catalog: Option<crate::catalog_ui::Catalog>,
+    pub catalog: Option<crate::catalog_ui::Catalog>,
     board: board::TripBoard,
     board_store: Option<board::TripStore>,
-    catalog_theme: Option<rust_ui_bricks::Theme>,
-    records: Option<Box<rust_ui_bricks::RecordBrowser>>,
-    workspace_theme: bool,
-    theme: usize,
+    example: usize,
+    before_settings: Route,
     trip: usize,
     direct: bool,
     passengers: i32,
@@ -83,9 +78,6 @@ pub struct Gallery {
     jump: Option<usize>,
     toast: rust_ui_bricks::Notices,
     motion: bool,
-    vector: Option<rust_ui_bricks::svg::Image>,
-    vector_error: Option<String>,
-    pub vector_rect: Option<egui::Rect>,
 }
 impl Gallery {
     /// <summary>由固定範例資料建構視窗。旅程只在這次執行期間保留，擷取及互動測試不讀個人設定。</summary>
@@ -129,10 +121,8 @@ impl Gallery {
             catalog: None,
             board: board::create().map_err(|_| "工作台版面無效")?,
             board_store: None,
-            catalog_theme: None,
-            records: None,
-            workspace_theme: false,
-            theme: 0,
+            example: 0,
+            before_settings: Route::Catalog,
             trip: 0,
             direct: true,
             passengers: 1,
@@ -169,9 +159,6 @@ impl Gallery {
             jump: None,
             toast: Default::default(),
             motion: true,
-            vector: None,
-            vector_error: None,
-            vector_rect: None,
         })
     }
     /// <summary>一般開窗先載入正式設定。壞檔讓展廳維持原樣，稍後仍可重試，不建立空白替代檔。</summary>
@@ -181,7 +168,6 @@ impl Gallery {
     ) {
         match loaded {
             Ok(center) => {
-                self.workspace_theme = center.has_saved_settings();
                 self.board_store = match center.board_store("journey", &mut self.board) {
                     Ok(store) => Some(store),
                     Err(error) => {
@@ -241,9 +227,9 @@ impl Gallery {
                 2520.,
                 [
                     (20, 65),
-                    (86, 280),
+                    (86, 227),
                     (20, 1100),
-                    (452, 280),
+                    (452, 227),
                     (115, 2020),
                     (442, 1100),
                 ],
@@ -251,38 +237,24 @@ impl Gallery {
         } else {
             (
                 width / 500.,
-                4050.,
+                3941.,
                 [
                     (16, 65),
-                    (115, 336),
-                    (44, 1144),
-                    (36, 2060),
-                    (8, 2886),
-                    (20, 3278),
+                    (115, 227),
+                    (44, 1035),
+                    (36, 1951),
+                    (8, 2777),
+                    (20, 3169),
                 ],
             )
         }
     }
     /// <summary>導覽固定，內容以捲動視窗裁剪。重播時可指定捲動位置，不改動一般操作。</summary>
     pub fn draw(&mut self, ctx: &Context, capture: Option<f32>) -> f32 {
-        self.vector_rect = None;
-        if self.modal == Some(Panel::Studio) {
-            // 工坊優先取走本次拖曳，避免底下的行程憑證元件重複處理同一份檔案。
-            let files = ctx.input_mut(|i| std::mem::take(&mut i.raw.dropped_files));
-            if !files.is_empty() {
-                self.import_dropped(ctx, &files);
-            }
-        } else {
-            self.vector = None;
-            self.vector_error = None;
-        }
-        let t = if self.workspace_theme
-            && let Some(center) = self.settings.as_ref()
-        {
-            center.palette()
-        } else {
-            Palette::new(self.theme)
-        };
+        let t = self
+            .settings
+            .as_ref()
+            .map_or_else(|| Palette::new(0), |center| center.palette());
         if self.route != Route::Home {
             self.subpage(ctx, t);
             return 0.;
@@ -318,6 +290,7 @@ impl Gallery {
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(t.bg))
             .show(ctx, |ui| {
+                ui.style_mut().visuals = t.visuals();
                 ui.spacing_mut().item_spacing = vec2(0., 0.);
                 let top = (65. * z).round();
                 let (header, _) = ui.allocate_exact_size(vec2(width, top), Sense::hover());

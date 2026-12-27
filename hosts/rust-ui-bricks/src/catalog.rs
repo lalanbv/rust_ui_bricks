@@ -3,7 +3,9 @@
 #[path = "../examples/catalog_ui/samples/mod.rs"]
 mod samples;
 pub(crate) use rust_ui_bricks::{
-    components::{COMPONENT_REGISTRY, ComponentCategory, ComponentDescriptor, ComponentKind},
+    components::{
+        COMPONENT_REGISTRY, ComponentCategory, ComponentDescriptor, ComponentKind, ComponentTier,
+    },
     egui,
     prelude::*,
 };
@@ -25,20 +27,133 @@ fn category(category: ComponentCategory) -> &'static str {
         StylizedGame => "遊戲",
     }
 }
-/// <summary>對應已實作的示範。登錄項目和範例可以多對一。</summary>
+/// <summary>每個註冊鍵對應一份獨立程式，組合案例以另外的穩定名稱收錄。</summary>
 pub(crate) fn sample(kind: ComponentKind) -> Option<&'static Sample> {
-    EXAMPLES.iter().find(|item| item.kinds.contains(&kind))
+    EXAMPLES
+        .iter()
+        .find(|item| item.extra.is_none() && item.kinds == [kind])
+}
+
+const LEVELS: [&str; 5] = ["全部", "基礎件", "互動件", "組合件", "場景件"];
+
+/// <summary>圖鑑項目可以是核心註冊元件、獨立小元件或多元件組合。只有註冊元件具有跨宿主規格。</summary>
+#[derive(Clone, Copy)]
+pub struct Entry {
+    pub id: &'static str,
+    pub display_name: &'static str,
+    pub category: ComponentCategory,
+    pub descriptor: Option<ComponentDescriptor>,
+    pub tier: ComponentTier,
+    pub(crate) example: &'static Sample,
+}
+impl Entry {
+    /// <summary>回傳圖鑑顯示的元件層級。</summary>
+    pub fn level(self) -> &'static str {
+        match self.tier {
+            ComponentTier::CorePrimitive => LEVELS[1],
+            ComponentTier::StatefulEngine => LEVELS[2],
+            ComponentTier::CompositePattern => LEVELS[3],
+            ComponentTier::DomainShowcase => LEVELS[4],
+        }
+    }
+    /// <summary>除登錄元件外，將縮圖、數值與固定區塊連到使用它們的上層範例。</summary>
+    fn includes(self, part: &Entry) -> bool {
+        if let Some(d) = part.descriptor {
+            return self.descriptor.is_none() && self.example.kinds.contains(&d.kind);
+        }
+        matches!(
+            (self.example.name, part.example.name),
+            ("slides", "cover")
+                | ("blocks", "cover" | "metric" | "pinned")
+                | ("card" | "stat_card", "metric")
+        )
+    }
+    /// <summary>顯示組合由哪些元件構成。從單件也能返回相應的完整範例。</summary>
+    pub fn related(self) -> impl Iterator<Item = &'static Entry> {
+        entries()
+            .iter()
+            .filter(move |other| self.includes(other) || other.includes(&self))
+    }
+}
+/// <summary>按登錄順序建立索引一次。組合的主要分類取自第一個構成元件，搜尋仍涵蓋其餘部分。</summary>
+pub fn entries() -> &'static [Entry] {
+    static INDEX: std::sync::OnceLock<Vec<Entry>> = std::sync::OnceLock::new();
+    INDEX.get_or_init(|| {
+        let mut all = Vec::with_capacity(EXAMPLES.len());
+        for d in COMPONENT_REGISTRY {
+            if let Some(example) = sample(d.kind) {
+                // 圖鑑按使用者拿取的單位分類，技術登錄仍保留引擎層級。
+                use ComponentKind::*;
+                let tier = match d.kind {
+                    Button | Switch | Checkbox | Slider | TextField | Password | Textarea
+                    | NumberStepper | Progress | Link | Badge | Tag | Kbd | Divider | Avatar
+                    | Card | FilterChip => ComponentTier::CorePrimitive,
+                    DataTable => ComponentTier::StatefulEngine,
+                    _ => d.tier,
+                };
+                all.push(Entry {
+                    id: d.id,
+                    display_name: d.display_name,
+                    category: d.category,
+                    descriptor: Some(d),
+                    tier,
+                    example,
+                });
+            }
+        }
+        for example in EXAMPLES {
+            let Some((id, display_name)) = example.extra else {
+                continue;
+            };
+            let (category, tier) = if let Some(d) = COMPONENT_REGISTRY
+                .iter()
+                .find(|d| Some(&d.kind) == example.kinds.first())
+            {
+                (d.category, ComponentTier::CompositePattern)
+            } else {
+                use ComponentCategory::*;
+                use ComponentTier::*;
+                match id {
+                    "bricks.account" => (Navigation, CorePrimitive),
+                    "bricks.metric" | "bricks.cover" => (DataDisplay, CorePrimitive),
+                    "bricks.vector_preview" => (DataDisplay, StatefulEngine),
+                    "bricks.pinned" => (LayoutTheme, CompositePattern),
+                    _ => (LayoutTheme, CorePrimitive),
+                }
+            };
+            all.push(Entry {
+                id,
+                display_name,
+                category,
+                tier,
+                descriptor: None,
+                example,
+            });
+        }
+        all.sort_by_key(|e| e.category as usize);
+        all
+    })
 }
 /// <summary>以完整元件鍵取得可直接用作 src/main.rs 的原文，未知鍵不會自動選取第一項。</summary>
 pub fn program(id: &str) -> Option<String> {
-    let d = COMPONENT_REGISTRY.iter().find(|d| d.id == id)?;
-    sample(d.kind).map(Sample::program)
+    entries()
+        .iter()
+        .find(|e| e.id == id)
+        .map(|e| e.example.program())
 }
-
+/// <summary>用指定品牌與版面產生可貼到應用的完整範例。只包含選項，不讀寫設定檔。</summary>
+pub fn program_styled(id: &str, palette: Palette) -> Option<String> {
+    entries()
+        .iter()
+        .find(|e| e.id == id)
+        .map(|e| e.example.source(Some(palette)))
+}
 /// <summary>建立一份帶獨立狀態的原生示範，呼叫端應在繪製回合之間保留回傳的閉包。</summary>
 pub fn preview(id: &str) -> Option<impl FnMut(&mut View<'_>)> {
-    let d = COMPONENT_REGISTRY.iter().find(|d| d.id == id)?;
-    sample(d.kind).map(|item| (item.build)())
+    entries()
+        .iter()
+        .find(|e| e.id == id)
+        .map(|e| (e.example.build)())
 }
 
 /// <summary>用同一份編譯結果輸出完整原文。建立新的目錄，不覆蓋任何既有程式。</summary>
@@ -93,36 +208,42 @@ pub struct Catalog {
     gallery: bool,
     pub(crate) query: String,
     pub(crate) mode: usize,
-    pub(crate) selected: ComponentKind,
+    pub(crate) selected: &'static str,
+    pub(crate) domain: Option<ComponentCategory>,
     reveal: bool,
     pub(crate) preview: Option<(Draw, String)>,
     pub(crate) meta: bool,
     shortcuts: bool,
+    style: Option<Palette>,
+    pub vector: VectorPreview,
     notices: Notices,
 }
 impl Catalog {
-    /// <summary>先顯示與展廳相同的雪山輪播。其他範例只在選取時建立。</summary>
+    /// <summary>從可直接複製的基礎按鈕開始。其他範例只在選取時建立。</summary>
     pub fn new(embedded: bool) -> Self {
         let mut result = Self {
             embedded,
             gallery: false,
             query: String::new(),
             mode: 0,
-            selected: ComponentKind::Carousel,
+            selected: "bricks.button",
+            domain: None,
+            style: None,
+            vector: Default::default(),
             reveal: false,
             preview: None,
             meta: false,
             shortcuts: false,
             notices: Notices::default(),
         };
-        result.start(ComponentKind::Carousel);
+        result.focus("bricks.button");
         result
     }
     /// <summary>專供完整展廳使用。一般內嵌圖鑑只顯示返回鍵，避免把旅程捷徑帶入其他業務。</summary>
     pub fn gallery() -> Self {
         Self {
             gallery: true,
-            ..Self::new(true)
+            ..Self::new(false)
         }
     }
 
@@ -130,89 +251,124 @@ impl Catalog {
     pub fn current(&self) -> Option<&'static str> {
         self.matches()
             .into_iter()
-            .find(|d| d.kind == self.selected)
+            .find(|d| d.id == self.selected)
             .map(|d| d.id)
     }
-
     /// <summary>從外部應用或命令列用完整登錄鍵定位。盡量保留分類與搜尋，只有目標被篩掉時才清空。</summary>
     pub fn focus(&mut self, id: &str) -> bool {
-        let Some(item) = COMPONENT_REGISTRY.iter().find(|d| d.id == id) else {
+        let Some(&item) = entries().iter().find(|d| d.id == id) else {
             return false;
         };
         if !self.matches().iter().any(|d| d.id == id) {
-            self.query.clear();
-            self.mode = 0;
+            self.reset_filters();
         }
-        if self.selected != item.kind {
-            self.start(item.kind);
+        if self.selected != id || self.preview.is_none() {
+            self.start(item);
         }
         self.reveal = true;
         true
     }
-    /// <summary>切換範例時釋放上一個回呼。來源文字只在切換或重設時產生。</summary>
-    fn start(&mut self, kind: ComponentKind) {
-        self.selected = kind;
-        self.preview = sample(kind).map(|item| ((item.build)(), item.program()));
+    /// <summary>重設搜尋與兩種分類，不改動範例資料。</summary>
+    fn reset_filters(&mut self) {
+        self.query.clear();
+        self.mode = 0;
+        self.domain = None;
+    }
+    /// <summary>切換範例時釋放上一個回呼。來源文字只在切換、變更正式外觀或重設時產生。</summary>
+    fn start(&mut self, item: Entry) {
+        self.vector = Default::default();
+        self.selected = item.id;
+        self.preview = Some(((item.example.build)(), item.example.source(self.style)));
         self.meta = false;
     }
-    /// <summary>依中文、識別、分類、引擎和公開呼叫名稱搜尋。優先列出含範例的元件。</summary>
-    pub(crate) fn matches(&self) -> Vec<ComponentDescriptor> {
+    /// <summary>依中文、識別、分類、引擎和公開呼叫名稱搜尋。精確的名稱與鍵優先。</summary>
+    pub(crate) fn matches(&self) -> Vec<Entry> {
         let q = self.query.trim().to_lowercase();
-        let mut entries = Vec::new();
-        for d in COMPONENT_REGISTRY {
-            let example = sample(d.kind);
-            let game = d.category == ComponentCategory::StylizedGame;
-            if (self.mode == 1 && game) || (self.mode == 2 && !game) {
+        let mut result = Vec::new();
+        for &d in entries() {
+            if (self.mode != 0 && d.level() != LEVELS[self.mode])
+                || self.domain.is_some_and(|c| c != d.category)
+            {
                 continue;
             }
+            let aliases = match d.id {
+                "bricks.account" => "海岸設計室 帳戶 組織 工作區",
+                "bricks.vector_preview" => "向量圖 標誌動畫 圖片 SVG svg",
+                "bricks.combobox" => "站點快選 北站 搜尋站名或地區 取件站",
+                "bricks.data_table" => "紀錄 記錄 清單",
+                _ => "",
+            };
             if q.is_empty()
                 || [
                     d.display_name,
                     d.id,
                     category(d.category),
-                    d.engine.unwrap_or_default(),
-                    example.map_or("", |v| v.api),
+                    d.level(),
+                    d.example.api,
+                    aliases,
+                    d.descriptor.and_then(|v| v.engine).unwrap_or_default(),
                 ]
                 .iter()
-                .any(|s| s.to_lowercase().contains(&q))
+                .any(|v| v.to_lowercase().contains(&q))
+                || (d.descriptor.is_none()
+                    && d.related()
+                        .any(|v| v.display_name.to_lowercase().contains(&q)))
             {
-                entries.push(d);
+                result.push(d);
             }
         }
-        entries.sort_by_key(|d| {
-            (
-                d.id != q && !d.display_name.eq_ignore_ascii_case(&q),
-                EXAMPLES
-                    .iter()
-                    .position(|e| e.kinds.contains(&d.kind))
-                    .unwrap_or(usize::MAX),
-            )
-        });
-        entries
+        if !q.is_empty() {
+            result.sort_by_key(|d| {
+                (
+                    d.id != q && !d.display_name.eq_ignore_ascii_case(&q),
+                    d.descriptor.is_none(),
+                )
+            });
+        }
+        result
     }
     /// <summary>寬窗左側與窄窗頂部使用同一搜尋、列表和空結果處理。</summary>
-    fn index(&mut self, view: &mut View<'_>, narrow: bool) -> Option<ComponentDescriptor> {
+    fn index(&mut self, view: &mut View<'_>, narrow: bool) -> Option<Entry> {
         view.card("catalog-index", |ui| {
             let id = ui.native().make_persistent_id("catalog-search");
             let input = ui.input_response(id, "搜尋元件、分類或方法", &mut self.query, false);
             ui.native()
                 .ctx()
                 .accesskit_node_builder(input.id, |node| node.set_label("搜尋元件"));
-            let changed = ui.segments(&["全部", "應用", "遊戲"], &mut self.mode);
+            let mut changed = ui.segments(&LEVELS, &mut self.mode);
+            let previous = self.domain;
+            ui.native().horizontal_wrapped(|row| {
+                row.spacing_mut().interact_size.y = 32.;
+                row.spacing_mut().button_padding.x = 10.;
+                egui::ComboBox::from_id_salt("category")
+                    .selected_text(self.domain.map_or("全部分類", category))
+                    .width(128.)
+                    .show_ui(row, |menu| {
+                        menu.selectable_value(&mut self.domain, None, "全部分類");
+                        for item in ComponentCategory::ALL {
+                            menu.selectable_value(&mut self.domain, Some(item), category(item));
+                        }
+                    });
+                if row.button("清除條件").clicked() {
+                    self.reset_filters();
+                    changed = true;
+                }
+            });
+            changed |= self.domain != previous;
             let matches = self.matches();
             let Some(first) = matches.first() else {
+                self.vector = Default::default();
                 if ui.empty_state("沒有相符元件", "換個關鍵字，或顯示全部分類。", "清除篩選")
                 {
-                    self.query.clear();
-                    self.mode = 0;
+                    self.reset_filters();
                     input.request_focus();
                 }
                 return None;
             };
-            if (changed || input.changed() || !matches.iter().any(|d| d.kind == self.selected))
-                && first.kind != self.selected
+            if (changed || input.changed() || !matches.iter().any(|d| d.id == self.selected))
+                && first.id != self.selected
             {
-                self.start(first.kind);
+                self.start(*first);
             }
             let t = ui.palette();
             ui.native().spacing_mut().item_spacing.y = 6.;
@@ -221,22 +377,16 @@ impl Catalog {
                 (
                     "catalog-results",
                     self.mode,
+                    self.domain,
                     egui::Id::new(self.query.trim()),
                 ),
-                if narrow { 120. } else { 498. },
+                if narrow { 116. } else { 432. },
                 |rows| {
                     for d in &matches {
-                        let active = d.kind == self.selected;
-                        let text =
-                            egui::RichText::new(d.display_name)
-                                .size(13.5)
-                                .color(if active {
-                                    t.marked
-                                } else if sample(d.kind).is_some() {
-                                    t.text
-                                } else {
-                                    t.dim
-                                });
+                        let active = d.id == self.selected;
+                        let text = egui::RichText::new(d.display_name)
+                            .size(13.5)
+                            .color(if active { t.marked } else { t.text });
                         let slot = rows.native();
                         let button = slot
                             .push_id(d.id, |ui| {
@@ -297,12 +447,12 @@ impl Catalog {
                             self.reveal = false;
                         }
                         if button.clicked() && !active {
-                            self.start(d.kind);
+                            self.start(*d);
                         }
                     }
                 },
             );
-            matches.into_iter().find(|d| d.kind == self.selected)
+            matches.into_iter().find(|d| d.id == self.selected)
         })
     }
     /// <summary>回報展廳原有的六個跳轉位置。獨立圖鑑不產生不存在的導覽目標。</summary>
@@ -313,7 +463,7 @@ impl Catalog {
             &mut self.shortcuts,
             |menu| {
                 let items = [
-                    "標題與主題",
+                    "行程摘要與動畫",
                     "驗證碼、航程與滑桿",
                     "輪播、行程與趨勢",
                     "區間日曆、票價與選座",
@@ -327,54 +477,100 @@ impl Catalog {
         .flatten()
     }
     /// <summary>預覽使用與外部應用相同的公開介面。切換元件識別會隔離捲動與焦點。</summary>
-    fn detail(&mut self, ui: &mut View<'_>, d: ComponentDescriptor) {
-        let spec = sample(d.kind);
+    fn detail(&mut self, ui: &mut View<'_>, d: Entry) {
+        let item = d.example;
+        let style = self.gallery.then(|| ui.palette());
+        if style != self.style {
+            self.style = style;
+            if let Some((_, source)) = &mut self.preview {
+                *source = item.source(style);
+            }
+        }
+        let mut target = None;
         ui.card(("preview", d.id), |card| {
+            card.toolbar(|bar| {
+                bar.badge(d.level());
+                bar.note(&format!("{}  /  {}", category(d.category), d.id));
+            });
             card.section(Icon::Tiles, d.display_name);
-            if let Some(item) = spec {
-                card.note(item.hint);
-                if let Some((draw, _)) = self.preview.as_mut() {
-                    draw(card);
+            card.note(item.hint);
+            if d.id == "bricks.vector_preview" {
+                self.vector.show(card);
+            } else if let Some((draw, _)) = self.preview.as_mut() {
+                draw(card);
+            }
+            card.toolbar(|bar| {
+                if bar.toolbar_button("重設範例", 86., false, true).clicked() {
+                    self.start(d);
+                    bar.native().ctx().request_repaint();
                 }
+                bar.note(item.api);
+            });
+            if d.related().next().is_some() {
                 card.toolbar(|bar| {
-                    if bar.toolbar_button("重設範例", 86., false, true).clicked() {
-                        self.start(d.kind);
-                        bar.native().ctx().request_repaint();
+                    bar.note(
+                        match (
+                            d.related().any(|e| d.includes(e)),
+                            d.related().any(|e| e.includes(&d)),
+                        ) {
+                            (true, false) => "拆開使用",
+                            (false, true) => "查看組合",
+                            _ => "相關範例",
+                        },
+                    );
+                    for link in d.related() {
+                        let width =
+                            (link.display_name.chars().count() as f32 * 14. + 24.).clamp(68., 210.);
+                        let button = bar.toolbar_button(link.display_name, width, false, true);
+                        bar.native()
+                            .ctx()
+                            .accesskit_node_builder(button.id, |node| {
+                                node.set_label(format!("開啟 {}", link.display_name))
+                            });
+                        if button.clicked() {
+                            target = Some(link.id);
+                        }
                     }
-                    bar.badge(item.api);
                 });
-            } else {
-                card.badge("僅登錄規格");
-                card.label("此項尚未提供可複製的圖鑑範例。");
             }
-            let meta = |section: &mut View<'_>| {
-                section.label(&format!("{}  /  {}", category(d.category), d.id));
-                section.note(&format!(
-                    "語義角色  {}     ·     引擎  {}",
-                    d.aria_role,
-                    d.engine.unwrap_or("無獨立引擎")
-                ));
-                if let Some((script, check)) = evidence(d.id) {
-                    section.divider();
-                    section.badge("明暗操作通過 · 5 個宿主");
-                    section.note("macOS · egui、GTK4、iced、GPUI、Tauri");
-                    section.note("共用畫布，檢查操作前後的文字、位置和畫面變化。");
-                    section.note(&format!("操作　{}", script.replace('|', " → ")));
-                    section.note(&format!("判定　{}", check.replace('&', "、")));
+            card.accordion("spec", "元件規格", &mut self.meta, |section| {
+                if let Some(spec) = d.descriptor {
+                    section.note(&format!(
+                        "語義角色  {}     ·     引擎  {}",
+                        spec.aria_role,
+                        spec.engine.unwrap_or("無獨立引擎")
+                    ));
+                    if let Some((script, check)) = evidence(d.id) {
+                        section
+                            .note("原登錄案例的歷史驗收 · macOS · egui、GTK4、iced、GPUI、Tauri");
+                        section.note(&format!("操作　{}", script.replace('|', " → ")));
+                        section.note(&format!("判定　{}", check.replace('&', "、")));
+                    }
                 }
-            };
-            if spec.is_some() {
-                card.accordion("spec", "元件規格", &mut self.meta, meta);
-            } else {
-                meta(card);
-            }
+                section.note("目前程式使用的語義色");
+                section.palette_strip();
+            });
         });
         if let Some((_, program)) = &self.preview {
             ui.card(("code", d.id), |card| {
-                if card.source_code(d.id, "src/main.rs", program, 252.) {
+                if card.source_code(
+                    d.id,
+                    if self.gallery {
+                        "src/main.rs · 含目前配色"
+                    } else {
+                        "src/main.rs"
+                    },
+                    program,
+                    252.,
+                ) {
                     self.notices.push("已送出完整程式碼至剪貼簿");
                 }
             });
+        }
+        if let Some(id) = target {
+            self.focus(id);
+            ui.scroll_to_top();
+            ui.native().ctx().request_repaint();
         }
     }
     /// <summary>圖鑑可單獨開窗，也可在展廳裡返回。每幀最多繪製一個範例。</summary>
@@ -382,25 +578,21 @@ impl Catalog {
         let mut action = None;
         let width = ui.native().available_width();
         let narrow = width.floor() < 650. + ui.native().spacing().item_spacing.x.ceil();
-        let total = COMPONENT_REGISTRY.len();
-        let linked = EXAMPLES.iter().map(|e| e.kinds.len()).sum::<usize>();
+        let combinations = EXAMPLES.iter().filter(|e| e.kinds.len() > 1).count();
         let count = format!(
-            "{total} 個元件   ·   {linked} 項可複製   ·   {} 份程式",
-            EXAMPLES.len()
+            "{} 個單件   ·   {combinations} 組搭配   ·   {} 份程式",
+            entries().len() - combinations,
+            entries().len()
         );
-        let inline = width >= 744.;
         ui.toolbar(|bar| {
             if bar.page_title(
-                if inline { width - 340. } else { width },
+                width,
                 "元件圖鑑",
                 if narrow { "" } else { &count },
                 false,
                 self.embedded,
             ) {
                 action = Some(Action::Back);
-            }
-            if inline {
-                bar.themes();
             }
         });
         if narrow {
@@ -415,16 +607,11 @@ impl Catalog {
                 {
                     action = Some(jump);
                 }
-                if !narrow && !inline {
-                    col.themes();
-                }
             } else if let Some(d) = current {
                 self.detail(col, d);
             }
         });
-        if narrow {
-            ui.themes();
-        }
+
         ui.notices(&mut self.notices);
         action
     }
@@ -464,7 +651,14 @@ impl Templates {
     /// <summary>各頁擁有各自的編輯狀態與掛載識別，外觀由呼叫端統一提供。</summary>
     pub fn draw(&mut self, page: &mut View<'_>) {
         page.segments(&Self::TITLES, &mut self.index);
-        let slot = &mut self.pages[self.index];
+        self.draw_at(self.index, page);
+    }
+    /// <summary>外層已有範例選單時，只掛載內容，不再額外繪製第二套頁籤。</summary>
+    pub fn draw_at(&mut self, index: usize, page: &mut View<'_>) {
+        let Some(slot) = self.pages.get_mut(index) else {
+            return;
+        };
+        self.index = index;
         if slot.is_none() {
             *slot = match self.index {
                 0 => Some(Box::new(booking::workspace(true))),

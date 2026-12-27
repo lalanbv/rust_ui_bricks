@@ -45,8 +45,17 @@ pub fn workspace(embedded: bool) -> impl FnMut(&mut View<'_>) {
             .commands()
             .account("海岸設計室");
         let action = if embedded {
-            let labels = tabs.map(|tab| tab.label);
-            page.segments(&labels, &mut section);
+            page.toolbar(|bar| {
+                for (index, label) in ["預約表單", "會議準備", "預約紀錄"].iter().enumerate()
+                {
+                    if bar
+                        .toolbar_button(label, 88., section == index, true)
+                        .clicked()
+                    {
+                        section = index;
+                    }
+                }
+            });
             None
         } else {
             page.top_bar(bar)
@@ -71,7 +80,7 @@ pub fn workspace(embedded: bool) -> impl FnMut(&mut View<'_>) {
             ("會議準備", "排好議程，加入會議需要的本機資料。"),
             ("預約紀錄", "搜尋本次視窗中已確認的預約。"),
         ][section];
-        page.intro("鏽磚  ·  海岸設計室", title, description);
+        page.intro("", title, description);
         if section == 0 {
             page.bento("booking-cards", |index, col| match index {
                 0 => {

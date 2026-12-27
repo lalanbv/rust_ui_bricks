@@ -28,7 +28,12 @@ impl MotionProbe {
     /// <summary>以原生視窗截圖確認實際開合、暫停與重繪後的像素。沒有取得焦點時不得假報通過。</summary>
     fn update(&mut self, ctx: &Context, preview: Option<egui::Rect>) -> Result<bool, String> {
         if self.began.elapsed() > std::time::Duration::from_secs(12) {
-            return Err("標誌未在前景完成播放".into());
+            let focus = ctx.input(|i| i.viewport().focused);
+            let position = rust_ui_bricks::svg::position(ctx);
+            return Err(format!(
+                "標誌未在前景完成播放，焦點 {focus:?}，時間 {position:?}，已讀取 {} 幀",
+                self.frames.len()
+            ));
         }
         if rust_ui_bricks::svg::reduced_motion() {
             return Err("系統減少動作已開啟，未執行自動播放驗收".into());
@@ -41,7 +46,7 @@ impl MotionProbe {
             })
         }) {
             let scale = ctx.pixels_per_point();
-            // 使用提出截圖時的圖片位置，防止對話框在暫停後因新增時間滑桿而移動。
+            // 使用提出截圖時的圖片位置，防止預覽區在暫停後因新增時間滑桿而移動。
             let rect = self.crop.take().ok_or("截圖沒有對應的向量範圍")?;
             let x = (rect.min.x * scale).round() as usize;
             let y = (rect.min.y * scale).round() as usize;
@@ -85,7 +90,7 @@ impl MotionProbe {
                 return Ok(true);
             }
         }
-        // 第一幀避開模態視窗淡入。暫停後等待滑桿布局完成，再間隔 300 ms 比較兩張原生截圖。
+        // 第一幀避開視窗初始化。暫停後等待滑桿布局完成，再間隔 300 ms 比較兩張原生截圖。
         let ready = if let Some((at, frozen)) = self.paused_at {
             if frozen != ms {
                 return Err("暫停後時間軸仍前進".into());
@@ -195,7 +200,10 @@ impl eframe::App for Window {
         let Some(s) = &mut self.capture else {
             self.gallery.draw(ctx, None);
             if let Some(probe) = self.probe.as_mut() {
-                match probe.update(ctx, self.gallery.vector_rect) {
+                match probe.update(
+                    ctx,
+                    self.gallery.catalog.as_ref().and_then(|c| c.vector.rect),
+                ) {
                     Ok(false) => {}
                     other => {
                         let _ = probe.result.set(other.map(|_| ()));
@@ -252,8 +260,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let imported = vector.is_some();
     let (page, target, single, width) =
         match args.as_slice() {
-            [] => ("home", None, false, 1180.),
-            [_,_] if imported=>("studio",None,false,1180.),
+            [] => ("catalog", None, false, 1180.),
+            [_,_] if imported=>("vector",None,false,1180.),
             [_] if checking => ("home", None, false, 1180.),
             [flag, page] if flag == "--page" || flag == "--open" => (
                 page.to_str().ok_or("請指定頁面或元件鍵")?,
@@ -315,6 +323,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if saving {
                 rust_ui_bricks::svg::set_paused(&cc.egui_ctx, true);
             }
+            // 從終端啟動的驗收視窗可能未被系統啟用。只在啟動時請求一次焦點，仍以視窗實際狀態決定播放。
+            if checking {
+                cc.egui_ctx.send_viewport_cmd(ViewportCommand::Focus);
+            }
             let mut gallery = Gallery::new(&cc.egui_ctx)?;
             if let Some(path) = directory {
                 gallery.restore(rust_ui_bricks::SettingsCenter::at(path));
@@ -326,7 +338,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if checking && !doc.is_animated() {
                     return Err("此檔案沒有可播放的動畫".into());
                 }
-                gallery.import_vector(&cc.egui_ctx, doc)?;
+                gallery
+                    .catalog
+                    .as_mut()
+                    .ok_or("缺少圖片元件")?
+                    .vector
+                    .import_vector(&cc.egui_ctx, doc)?;
             }
             let probe = checking.then(|| MotionProbe {
                 began: std::time::Instant::now(),

@@ -1,5 +1,5 @@
 //! 新專案只引用目前的原生套件，與圖鑑複製、批次輸出共用同一份程式。
-use crate::catalog_ui::{COMPONENT_REGISTRY, sample};
+use crate::catalog_ui::program;
 use std::{
     fs,
     io::{self, ErrorKind, Write},
@@ -48,16 +48,11 @@ fn template(id: &str) -> io::Result<Template> {
             ", features = [\"catalog\"]",
         ),
         _ => {
-            let item = COMPONENT_REGISTRY
-                .iter()
-                .find(|item| item.id == id)
-                .ok_or_else(|| {
-                    io::Error::new(ErrorKind::InvalidInput, "找不到指定的範本或元件鍵")
-                })?;
-            let example = sample(item.kind)
-                .ok_or_else(|| io::Error::new(ErrorKind::Unsupported, "此元件目前僅有規格"))?;
+            let main = program(id).ok_or_else(|| {
+                io::Error::new(ErrorKind::InvalidInput, "找不到指定的範本或元件鍵")
+            })?;
             return Ok(Template {
-                main: example.program(),
+                main,
                 features: lean,
                 modules: &[],
             });

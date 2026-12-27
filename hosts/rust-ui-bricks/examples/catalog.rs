@@ -116,7 +116,7 @@ fn project_is_standalone() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(root.join(path).canonicalize()?, kit);
     assert_eq!(
         std::fs::read(root.join("src/main.rs"))?,
-        std::fs::read(bins.join("picker.rs"))?
+        std::fs::read(bins.join("combo.rs"))?
     );
     std::fs::write(root.join("src/main.rs"), "我的檔案")?;
     assert!(

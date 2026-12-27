@@ -13,7 +13,7 @@ pub(crate) fn demo() -> impl FnMut(&mut View<'_>) {
             ui.note("無效的工作台設定");
             return;
         };
-        let _ = board.set_palette(1, Some(Theme::Midnight.palette()));
+        // 未指定欄位色盤時，所有卡片跟隨所在視窗的正式外觀。
         if ui.board("trip", board, |key, card| match key {
             0 => {
                 card.metric(&format!("¥{}", 1924 * people));

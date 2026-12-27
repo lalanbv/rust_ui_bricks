@@ -87,7 +87,13 @@ impl Scene {
             .iter()
             .find(|item| item.id == id)
             .ok_or("找不到登錄鍵")?;
-        self.draw = Box::new(catalog::preview(entry.id).ok_or("找不到元件")?);
+        // 舊劇本會驗證相依控制項的連動，例如改變乘客人數後讀取總價。
+        // 這些操作對應圖鑑的公開組合範例，單件與組合另由圖鑑逐項驗證。
+        let scene = catalog::entries()
+            .iter()
+            .find(|e| e.example.kinds.len() > 1 && e.example.kinds.contains(&entry.kind));
+        let example_id = scene.map_or(entry.id, |e| e.id);
+        self.draw = Box::new(catalog::preview(example_id).ok_or("找不到元件")?);
         self.id = entry.id;
         self.title = entry.display_name;
         self.ctx.memory_mut(|m| m.data.clear());
