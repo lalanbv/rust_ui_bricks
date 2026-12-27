@@ -49,7 +49,12 @@ pub mod catalog;
 #[cfg(feature = "combobox")]
 mod combobox;
 #[cfg(feature = "combobox")]
-pub use combobox::{ComboboxAction, ComboboxPage, ComboboxState};
+pub use combobox::{
+    ChoiceIdentity, ChoiceIssue, ChoiceProposal, ChoiceReview, ComboboxAction, ComboboxCatalog,
+    ComboboxPage, ComboboxState, ControlledCombobox,
+};
+#[cfg(feature = "full")]
+pub use combobox::{ComboboxJobs, SearchJob};
 mod controlled;
 #[cfg(feature = "otp_input")]
 mod otp;

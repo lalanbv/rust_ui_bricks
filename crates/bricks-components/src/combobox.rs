@@ -3,6 +3,14 @@ use crate::{ComboboxSpec, Control, EditError, EditStamp, Proposal};
 use bricks_behavior::{ComboboxDecision, ComboboxEngine, ComboboxOption, ComboboxPhase};
 use bricks_tokens::{BricksError, MountId};
 use core::fmt;
+mod selection;
+pub use selection::{
+    ChoiceIdentity, ChoiceIssue, ChoiceProposal, ChoiceReview, ComboboxCatalog, ControlledCombobox,
+};
+#[cfg(feature = "full")]
+mod jobs;
+#[cfg(feature = "full")]
+pub use jobs::{ComboboxJobs, SearchJob};
 
 /// <summary>文字由應用選擇儲存型別。所有候選均傳資料鍵，不傳篩選後列號。</summary>
 #[derive(Clone, PartialEq, Eq)]
@@ -87,6 +95,9 @@ pub struct ComboboxState<T> {
     draft: T,
     remote: bool,
     page: ComboboxPage,
+    // 空值和失效值均不可反白。傳統必填入口在建立與重設時永遠有值。
+    selected: Option<u64>,
+    detached: bool,
 }
 
 impl<T> fmt::Debug for ComboboxState<T> {
@@ -123,6 +134,8 @@ impl<T: Default + AsRef<str>> ComboboxState<T> {
             draft: T::default(),
             remote: false,
             page: ComboboxPage::Idle,
+            selected: Some(confirmed),
+            detached: false,
         })
     }
 
@@ -144,6 +157,11 @@ impl<T: Default + AsRef<str>> ComboboxState<T> {
         self.model.value().confirmed_id()
     }
 
+    /// <summary>供兩種原生投影共用。可空欄位必須使用本入口，失效時原值僅留在受控摘要中。</summary>
+    pub const fn confirmed_key(&self) -> Option<u64> {
+        if self.detached { None } else { self.selected }
+    }
+
     /// <summary>查詢文字不包含輸入法的未確認文字。</summary>
     pub fn query(&self) -> &str {
         self.draft.as_ref()
@@ -162,6 +180,7 @@ impl<T: Default + AsRef<str>> ComboboxState<T> {
     /// <summary>提交時由應用另行比對完整資料的有效性，外部查詢結果可能只有部分清單。</summary>
     pub const fn can_submit(&self) -> bool {
         self.enabled()
+            && !self.detached
             && self.model.value().can_submit()
             && !matches!(self.page, ComboboxPage::Loading)
     }
@@ -185,6 +204,8 @@ impl<T: Default + AsRef<str>> ComboboxState<T> {
     /// <summary>權威資料回填，即使鍵相同也作廢未決輸入和外部請求。</summary>
     pub fn reset(&mut self, confirmed: u64) -> Result<(), EditError> {
         self.model.replace(ComboboxEngine::new(confirmed))?;
+        self.selected = Some(confirmed);
+        self.detached = false;
         self.draft = T::default();
         self.page = ComboboxPage::Idle;
         Ok(())
@@ -231,6 +252,16 @@ impl<T: Default + AsRef<str>> ComboboxState<T> {
         scratch: &mut [u64],
     ) -> Result<ComboboxPage, EditError> {
         let rows = self.checked_reply(reply)?;
+        self.publish_page(rows, current, scratch)
+    }
+
+    /// <summary>兩種入口都只在核對原票後發布。受控入口另檢查候選來自相同的權威目錄。</summary>
+    fn publish_page<'a, R: AsRef<[ComboboxOption<'a>]>>(
+        &mut self,
+        rows: Option<R>,
+        current: &mut R,
+        scratch: &mut [u64],
+    ) -> Result<ComboboxPage, EditError> {
         let page = match &rows {
             Some(rows) => ComboboxPage::inspect(rows.as_ref(), scratch),
             None => ComboboxPage::Failed,
@@ -279,8 +310,18 @@ impl<T: Default + AsRef<str>> ComboboxState<T> {
         proposal: Proposal<ComboboxAction<T>>,
         rows: &[ComboboxOption<'_>],
     ) -> Result<ComboboxDecision, EditError> {
-        use ComboboxAction as Action;
         let action = self.model.check(proposal)?;
+        self.apply(action, rows, false)
+    }
+
+    /// <summary>兩個入口共用鍵盤、點擊和整頁驗證。受控提議只收合並鎖住提交，等待應用核准。</summary>
+    fn apply(
+        &mut self,
+        action: ComboboxAction<T>,
+        rows: &[ComboboxOption<'_>],
+        defer: bool,
+    ) -> Result<ComboboxDecision, EditError> {
+        use ComboboxAction as Action;
         let mut next = *self.model.value();
         let mut page = self.page;
         let mut draft = None;
@@ -332,6 +373,19 @@ impl<T: Default + AsRef<str>> ComboboxState<T> {
             ComboboxDecision::BlockedDisabledOrEmpty | ComboboxDecision::Ignored
         ) {
             return Err(EditError::Invalid);
+        }
+        if let ComboboxDecision::Accepted { option_id } = decision {
+            if defer {
+                next = *self.model.value();
+                next.on_edit();
+                next.blur();
+            } else {
+                self.model.replace(next)?;
+                self.selected = Some(option_id);
+                self.draft = T::default();
+                self.page = ComboboxPage::Idle;
+                return Ok(decision);
+            }
         }
         self.model.replace(next)?;
         self.page = if self.expanded() {
