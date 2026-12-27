@@ -8,8 +8,24 @@
 
 #[cfg(feature = "table")]
 pub mod columns;
+mod filter;
+pub use filter::{
+    AppliedFilterSet, FilterClause, FilterDraft, FilterOwnership, FilterProposal, Join, ValueOrder,
+};
+mod logical;
+mod navigation;
+pub use logical::{LogicalRows, RowAccess, RowMeasurement, RowSemantics, RowWindow};
+#[cfg(feature = "table")]
+mod ordering;
+#[cfg(feature = "table")]
+pub use ordering::{
+    ComparatorId, NullOrder, SortExecution, SortKey, SortKind, SortRule, SortSpec, SortValue,
+    TimeUnit,
+};
 mod query;
+pub use navigation::{ListCommand, ListFocus, ListInput, ListOutcome};
 mod selection;
+pub use selection::{TreeCheck, TreeIndex, TreeLink, TreeSelection};
 #[cfg(feature = "table")]
 pub mod table;
 pub mod viewport;
@@ -42,7 +58,9 @@ pub use columns::{
     LockedColumn, ResizeMode, ResizePolicy, ResizePreview,
 };
 #[cfg(feature = "table")]
-pub use table::{ColumnSort, SortDirection, TableColumnState, TableEngine, TablePagination};
+pub use table::{
+    ColumnSort, PagePosition, SortDirection, TableColumnState, TableEngine, TablePagination,
+};
 pub use viewport::{VariableVirtualRange, VariableVirtualViewport};
 
 use core::hash::Hash;
@@ -74,14 +92,14 @@ pub enum SelectionScope {
     All,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct RowEntry<K: Copy + Eq + Ord + Hash> {
     pub key: K,
     pub incarnation: RowIncarnation,
     pub eligible: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct SelectedKey<K: Copy + Eq + Ord + Hash> {
     pub key: K,
     pub incarnation: RowIncarnation,
@@ -122,7 +140,6 @@ pub struct QueryTicket {
 }
 
 /// <summary>固定容量、零配置熱路徑的通用資料列表與選取核心。</summary>
-#[derive(Debug)]
 pub struct ListStore<K: Copy + Eq + Ord + Hash, const MAX_ROWS: usize> {
     pub collection_id: CollectionId,
     rows: [Option<RowEntry<K>>; MAX_ROWS],
@@ -141,6 +158,7 @@ pub struct ListStore<K: Copy + Eq + Ord + Hash, const MAX_ROWS: usize> {
     // 範圍選取錨點（綁定 OrderRevision）
     anchor: Option<(K, u64)>,
     current_row: Option<K>,
+    focus: ListFocus<K>,
     // 五個獨立版次
     collection_revision: u64,
     order_revision: u64,
@@ -152,6 +170,8 @@ pub struct ListStore<K: Copy + Eq + Ord + Hash, const MAX_ROWS: usize> {
     closed: bool,
     query: query::Queries,
     proposal_serial: u64,
+    tree_revision: u64,
+    filter_binding: u64,
     filter_revision: u64,
 }
 
@@ -170,6 +190,7 @@ impl<K: Copy + Eq + Ord + Hash, const MAX_ROWS: usize> ListStore<K, MAX_ROWS> {
             selected_len: 0,
             anchor: None,
             current_row: None,
+            focus: ListFocus::Outside,
             collection_revision: 1,
             order_revision: 1,
             navigation_publication: 1,
@@ -180,6 +201,8 @@ impl<K: Copy + Eq + Ord + Hash, const MAX_ROWS: usize> ListStore<K, MAX_ROWS> {
             closed: false,
             query: query::Queries::new(),
             proposal_serial: 0,
+            tree_revision: 0,
+            filter_binding: 0,
             filter_revision: 1,
         }
     }
@@ -313,6 +336,9 @@ impl<K: Copy + Eq + Ord + Hash, const MAX_ROWS: usize> ListStore<K, MAX_ROWS> {
         if replace {
             self.current_row = None;
             self.anchor = None;
+            if matches!(self.focus, ListFocus::Row(_)) {
+                self.focus = ListFocus::Fallback;
+            }
         }
         self.install_order(order, len, order_revision, filter_revision);
         self.query.published();
@@ -388,6 +414,7 @@ impl<K: Copy + Eq + Ord + Hash, const MAX_ROWS: usize> ListStore<K, MAX_ROWS> {
         revision: u64,
         filter_revision: u64,
     ) {
+        self.retain_focus(&order[..len]);
         self.order = order;
         self.order_len = len;
         self.order_revision = revision;
@@ -413,6 +440,7 @@ impl<K: Copy + Eq + Ord + Hash, const MAX_ROWS: usize> ListStore<K, MAX_ROWS> {
     pub fn set_current(&mut self, key: Option<K>) {
         if !self.closed {
             self.current_row = key.filter(|&k| self.order_index(k).is_some());
+            self.focus = self.current_row.map_or(ListFocus::Fallback, ListFocus::Row);
         }
     }
 
@@ -436,7 +464,10 @@ impl<K: Copy + Eq + Ord + Hash, const MAX_ROWS: usize> ListStore<K, MAX_ROWS> {
         if self.closed || self.order_len == 0 {
             return None;
         }
-        let cur_idx = self.current_row.and_then(|k| self.order_index(k));
+        let cur_idx = match self.focus {
+            ListFocus::Row(k) => self.order_index(k),
+            _ => self.current_row.and_then(|k| self.order_index(k)),
+        };
         match key {
             ListNavKey::Home => {
                 self.current_row = self.order[0];
@@ -453,23 +484,30 @@ impl<K: Copy + Eq + Ord + Hash, const MAX_ROWS: usize> ListStore<K, MAX_ROWS> {
                 self.current_row = self.order[prev];
             }
             ListNavKey::ToggleCurrent => {
-                if let Some(k) = self.current_row {
+                if let ListFocus::Row(k) = self.focus {
                     let _ = self.toggle_row(k, false);
                 }
+                return self.current_row;
             }
-            ListNavKey::ExtendDown => {
-                let next = cur_idx.map_or(0, |i| (i + 1).min(self.order_len - 1));
-                if let Some(k) = self.order[next] {
-                    let _ = self.toggle_row(k, true);
+            ListNavKey::ExtendDown | ListNavKey::ExtendUp => {
+                let next = cur_idx.map_or(0, |i| {
+                    if key == ListNavKey::ExtendDown {
+                        (i + 1).min(self.order_len - 1)
+                    } else {
+                        i.saturating_sub(1)
+                    }
+                });
+                if Some(next) == cur_idx {
+                    return self.current_row;
                 }
-            }
-            ListNavKey::ExtendUp => {
-                let prev = cur_idx.map_or(0, |i| i.saturating_sub(1));
-                if let Some(k) = self.order[prev] {
+                // 停用只禁止核取。鍵盤仍能經過該列，邊界沒有移動時不得重做範圍命令。
+                self.current_row = self.order[next];
+                if let Some(k) = self.current_row {
                     let _ = self.toggle_row(k, true);
                 }
             }
         }
+        self.focus = self.current_row.map_or(ListFocus::Fallback, ListFocus::Row);
         self.current_row
     }
 

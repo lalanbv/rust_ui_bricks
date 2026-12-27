@@ -4,6 +4,8 @@ use super::{
     SelectionActionTicket, SelectionScope, next_revision,
 };
 use bricks_tokens::ActionId;
+mod tree;
+pub use tree::{TreeCheck, TreeIndex, TreeLink, TreeSelection};
 
 /// <summary>可操作的列只在指定範圍內變動。</summary>
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -50,7 +52,6 @@ struct Basis {
 }
 
 /// <summary>以不可複製的值傳遞單次確認權。取出的摘要本身無權提交。</summary>
-#[derive(Debug)]
 pub struct SelectionAction<K: Copy + Eq + Ord + Hash, const N: usize> {
     basis: Basis,
     action: ActionId,
@@ -83,12 +84,12 @@ struct Candidate<K: Copy + Eq + Ord + Hash, const N: usize> {
 }
 
 /// <summary>提議只有原列表可以接受，拒絕或有較新意圖時保留正式資料和焦點。</summary>
-#[derive(Debug)]
 pub struct SelectionProposal<K: Copy + Eq + Ord + Hash, const N: usize> {
     basis: Basis,
     serial: u64,
     order: u64,
     current: Option<K>,
+    focus: super::ListFocus<K>,
     anchor: Option<(K, u64)>,
     candidate: Candidate<K, N>,
 }
@@ -182,6 +183,14 @@ impl<K: Copy + Eq + Ord + Hash, const N: usize> ListStore<K, N> {
             self.selected_len = next.len;
             self.anchor = next.anchor;
             self.current_row = next.current;
+            if matches!(
+                next.change,
+                SelectionChange::Range | SelectionChange::RangeAnchorStale
+            ) {
+                self.focus = next
+                    .current
+                    .map_or(super::ListFocus::Fallback, super::ListFocus::Row);
+            }
         }
         Ok(next.change)
     }
@@ -284,7 +293,10 @@ impl<K: Copy + Eq + Ord + Hash, const N: usize> ListStore<K, N> {
             }
             next
         };
-        next.current = Some(key);
+        // 點擊核取方塊僅設定錨點。範圍導覽才同步移動目前操作列。
+        if extend && mode == SelectionMode::Multiple {
+            next.current = Some(key);
+        }
         Ok(next)
     }
 
@@ -327,6 +339,7 @@ impl<K: Copy + Eq + Ord + Hash, const N: usize> ListStore<K, N> {
             serial: self.proposal_serial,
             order: self.navigation_publication,
             current: self.current_row,
+            focus: self.focus,
             anchor: self.anchor,
             candidate,
         })
@@ -343,6 +356,7 @@ impl<K: Copy + Eq + Ord + Hash, const N: usize> ListStore<K, N> {
             || proposal.serial != self.proposal_serial
             || proposal.order != self.navigation_publication
             || proposal.current != self.current_row
+            || proposal.focus != self.focus
             || proposal.anchor != self.anchor
         {
             return Err(BricksError::stale("list.stale_proposal"));
@@ -572,5 +586,26 @@ impl<K: Copy + Eq + Ord + Hash, const N: usize> ListStore<K, N> {
             return Err(BricksError::stale("list.stale_action"));
         }
         Ok(ticket.report)
+    }
+}
+
+impl<K: Copy + Ord + Hash, const N: usize> core::fmt::Debug for SelectionAction<K, N> {
+    /// <summary>動作報告只輸出排除統計及範圍，不展開原始頁鍵。</summary>
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("SelectionAction")
+            .field("scope", &self.scope)
+            .field("ready", &self.report.ready_count)
+            .field("disabled", &self.report.excluded_disabled_count)
+            .field("detached", &self.report.excluded_detached_count)
+            .finish_non_exhaustive()
+    }
+}
+impl<K: Copy + Ord + Hash, const N: usize> core::fmt::Debug for SelectionProposal<K, N> {
+    /// <summary>回覆關聯只需序號，省略焦點、錨點及待選鍵。</summary>
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("SelectionProposal")
+            .field("serial", &self.serial)
+            .field("count", &self.candidate.len)
+            .finish_non_exhaustive()
     }
 }

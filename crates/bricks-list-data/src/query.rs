@@ -76,31 +76,30 @@ impl Queries {
     }
 }
 
+/// <summary>一般列表與大型借用列表共用不回繞的掛載序號。只在冷建立時分配。</summary>
+pub(super) fn next_owner() -> Result<u64, BricksError> {
+    let mut current = NEXT_LIST.load(Ordering::Relaxed);
+    loop {
+        let next = current
+            .checked_add(1)
+            .ok_or_else(|| BricksError::quota("list.mount_exhausted"))?;
+        match NEXT_LIST.compare_exchange_weak(current, next, Ordering::Relaxed, Ordering::Relaxed) {
+            Ok(owner) => {
+                return Ok(owner);
+            }
+            Err(actual) => {
+                current = actual;
+            }
+        }
+    }
+}
+
 impl<K: Copy + Eq + Ord + Hash, const N: usize> ListStore<K, N> {
     /// <summary>首次需要跨回呼核對時才取得掛載身分，保持常數建構與搬移語義。</summary>
     pub(super) fn bind_owner(&mut self) -> Result<(), BricksError> {
         self.ensure_open()?;
         if self.owner == 0 {
-            let mut current = NEXT_LIST.load(Ordering::Relaxed);
-            loop {
-                let next = current
-                    .checked_add(1)
-                    .ok_or_else(|| BricksError::quota("list.mount_exhausted"))?;
-                match NEXT_LIST.compare_exchange_weak(
-                    current,
-                    next,
-                    Ordering::Relaxed,
-                    Ordering::Relaxed,
-                ) {
-                    Ok(owner) => {
-                        self.owner = owner;
-                        break;
-                    }
-                    Err(actual) => {
-                        current = actual;
-                    }
-                }
-            }
+            self.owner = next_owner()?;
         }
         Ok(())
     }
@@ -108,6 +107,19 @@ impl<K: Copy + Eq + Ord + Hash, const N: usize> ListStore<K, N> {
     /// <summary>讀取仍有權發布的查詢。舊完成通知不能清除較新工作的忙碌狀態。</summary>
     pub const fn current_query(&self) -> Option<QueryTicket> {
         self.query.active
+    }
+    /// <summary>換頁保留已發布資料及選取。先保證新身分可用，再撤銷在途工作、樹與候選操作權，舊票只能由應用回收。</summary>
+    pub fn remount(&mut self) -> Result<u64, BricksError> {
+        self.ensure_open()?;
+        let owner = next_owner()?;
+        if let Some(ticket) = self.current_query() {
+            self.cancel_query(ticket);
+        }
+        self.query.reordered();
+        self.owner = owner;
+        self.anchor = None;
+        self.focus = super::ListFocus::Outside;
+        Ok(owner)
     }
 
     /// <summary>過期錯誤在重試時仍可辨認。初始載入沒有舊內容可呈現。</summary>
@@ -135,6 +147,9 @@ impl<K: Copy + Eq + Ord + Hash, const N: usize> ListStore<K, N> {
         changed: bool,
         parent: Option<QueryTicket>,
     ) -> Result<QueryTicket, BricksError> {
+        if !request.is_valid() {
+            return Err(BricksError::invalid("list.invalid_request"));
+        }
         self.bind_owner()?;
         let serial = next_revision(self.query.serial)?;
         let condition_revision = if changed {
@@ -258,6 +273,7 @@ impl<K: Copy + Eq + Ord + Hash, const N: usize> ListStore<K, N> {
         self.query.reordered();
         self.clear_anchor();
         self.current_row = None;
+        self.focus = super::ListFocus::Outside;
     }
 
     /// <summary>驗收非同步查詢回應。先原子驗證集合與排序皆合法再提交，失敗不破壞現行集合（INV-34）。</summary>
