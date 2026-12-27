@@ -4,13 +4,14 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import hashlib
 import json
 import os
+import re
 import subprocess
 import tempfile
 
 HOSTS = Path(__file__).resolve().parent
 KIT = HOSTS / "rust-ui-bricks"
 APP = HOSTS / "consumers/dashboard"
-OUTPUT = HOSTS.parent / "target/distribution"
+OUTPUT = HOSTS.parent / "target/rust-ui-bricks"
 NAME = "rust-ui-bricks-0.1.0-kit"
 STARTER = NAME.removesuffix("-kit") + "-starter"
 
@@ -18,12 +19,17 @@ STARTER = NAME.removesuffix("-kit") + "-starter"
 def sources():
     """<summary>沿用圖形工作區版本、依賴和編譯設定，將所有本機路徑收在同一目錄內。</summary>"""
     package = (KIT / "Cargo.toml").read_text().replace('"../bricks-egui"', '"bricks-egui"')
+    package=package.replace('"../bricks-svg"', '"bricks-svg"')
+    yield "bricks-svg/Cargo.toml", (HOSTS / "bricks-svg/Cargo.toml").read_bytes()
+    yield from rust_files(HOSTS / "bricks-svg", "src","bricks-svg/")
     settings = (HOSTS / "Cargo.toml").read_text().split("[workspace.package]", 1)[1]
-    settings = settings.replace("../crates/", "crates/")
+    settings = settings.replace("../crates/", "crates/").split("# 軟體畫布 在開發組態", 1)[0]
+    # 精簡開發包只提供原生桌面和公開畫布。其他宿主轉接與驗收驅動程式放在完整源碼包。
+    package = re.sub(r"(?ms)^# 跨宿主診斷起點.*?^# 跨宿主診斷終點\n", "", package)
     workspace = """
 [workspace]
 resolver = "3"
-members = ["bricks-egui", "workbench", "crates/*"]
+members = ["bricks-svg", "bricks-egui", "workbench", "crates/*"]
 default-members = ["."]
 exclude = ["dashboard"]
 
@@ -31,8 +37,27 @@ exclude = ["dashboard"]
     yield "Cargo.toml", (package + workspace + settings).encode()
     guide = (KIT / "README.md").read_text().replace("../consumers/dashboard/", "dashboard/")
     yield "README.md", guide.encode()
+    yield "evidence/bricks-pairs.tsv", (HOSTS / "evidence/bricks-pairs.tsv").read_bytes()
+    yield "examples/orbit.svg", (KIT / "examples/orbit.svg").read_bytes()
+    for mark in ("mark", "mark-dark", "mark-app"):
+        svg=f"assets/logo/{mark}.svg"
+        yield svg, (HOSTS.parent / svg).read_bytes()
+        path = f"assets/logo/native/{mark}.png"
+        yield path, (HOSTS.parent / path).read_bytes()
     for directory in ("src", "tests", "examples"):
-        yield from rust_files(KIT, directory)
+        for name, source in rust_files(KIT, directory):
+            if name.startswith("examples/pair_") or name in {
+                    "src/acceptance.rs", "src/zed.rs", "src/gtk.rs", "src/ice.rs",
+                    "examples/inspect.rs", "examples/replay.rs"}:
+                continue
+            if name == "src/lib.rs":
+                source = re.sub(r"(?ms)^// 跨宿主診斷起點.*?^// 跨宿主診斷終點.*?\n".encode(), b"", source)
+            if name == "src/brand.rs":
+                source = source.replace(b"../../../assets/logo/native/", b"../assets/logo/native/")
+                source = source.replace(b"../../assets/logo/", b"assets/logo/")
+            if name == "src/catalog.rs":
+                source = source.replace(b"../../evidence/bricks-pairs.tsv", b"../evidence/bricks-pairs.tsv")
+            yield name, source
     # 可選的設定頁只需工作台的無框架資料層，其他桌面宿主不進入開發包。
     yield "workbench/Cargo.toml", (HOSTS / "workbench/Cargo.toml").read_bytes()
     yield from rust_files(HOSTS / "workbench", "src", "workbench/")
@@ -50,7 +75,8 @@ exclude = ["dashboard"]
     app = (APP / "Cargo.toml").read_text().replace('"../../rust-ui-bricks"', '".."')
     yield "dashboard/Cargo.toml", app.encode()
     yield "dashboard/Cargo.lock", (APP / "Cargo.lock").read_bytes()
-    yield from rust_files(APP, "src", "dashboard/")
+    for name, source in rust_files(APP, "src", "dashboard/"):
+        yield name, source
 
 
 def rust_files(root, directory, prefix=""):
@@ -64,8 +90,12 @@ def rust_files(root, directory, prefix=""):
 def cargo(root, action, *args):
     """<summary>順序執行並共用本機已編譯的第三方套件。所有本機元件都從移動後的包取得。</summary>"""
     env = dict(os.environ, CARGO_BUILD_JOBS="1")
-    return subprocess.run(["cargo", action, "--offline", *args], cwd=root, env=env,
-                          check=True, text=True, stdout=subprocess.PIPE).stdout
+    done = subprocess.run(["cargo", action, "--offline", *args], cwd=root, env=env,
+                          text=True, stdout=subprocess.PIPE)
+    if done.returncode:
+        print(done.stdout)
+        done.check_returncode()
+    return done.stdout
 
 
 def generated_binary(project):
@@ -100,8 +130,9 @@ def verify(root):
     guide = (root / "README.md").read_text()
     fence = chr(96) * 3
     dependency = guide.split(fence + "toml\n", 1)[1].split(fence, 1)[0]
+    # 公開範例、圖鑑及下游專案逐位元比較原文，保留路徑和型別。
     snippet = guide.split(fence + "rust\n", 1)[1].split(fence, 1)[0]
-    if snippet != (root / "examples/quick_start.rs").read_text():
+    if snippet != (root / "examples/quick_start.rs").read_bytes().decode():
         raise ValueError("開發指南與最小範例不同步")
     manifest = '[package]\nname = "new-app"\nversion = "0.1.0"\nedition = "2024"\n[profile.dev]\ndebug = 0\n'
     (project / "Cargo.toml").write_text(manifest + dependency)
@@ -109,12 +140,18 @@ def verify(root):
     (project / "Cargo.lock").write_bytes((root / "Cargo.lock").read_bytes())
     cargo(project, "build", "-q")
     print("新專案已依照開發指南建置最小表單")
+    # 在外部應用使用自己的向量資產，錯誤的編譯時來源根目錄會令重建失敗。
+    (project / "examples").mkdir()
+    (project / "examples/orbit.svg").write_bytes((root / "examples/orbit.svg").read_bytes())
+    (project / "src/main.rs").write_bytes((root / "examples/vector.rs").read_bytes())
+    cargo(project, "build", "--locked", "-q")
+    print("外部專案已用單一相依編譯自己的向量動畫")
     # 用開發包內的三欄範例直接替換入口，無需追加資源、樣式表或其他相依。
     (project / "src/main.rs").write_bytes((root / "examples/bento_start.rs").read_bytes())
     cargo(project, "build", "--locked", "-q")
     print("新專案已建置三欄旅程範本")
     settings = guide.split("## 使用原生設定中心", 1)[1].split(fence + "rust\n", 1)[1].split(fence, 1)[0]
-    if settings != (root / "examples/settings.rs").read_text():
+    if settings != (root / "examples/settings.rs").read_bytes().decode():
         raise ValueError("設定中心範例與指南不同步")
     (project / "src/main.rs").write_text(settings)
     cargo(project, "build", "--locked", "-q")
@@ -215,17 +252,17 @@ def write_archive(archive, name, items):
 def starter_guide():
     """<summary>將開發樹中的教學連結改為可搬移的專案相對位置。</summary>"""
     guide = (HOSTS / "起始工程.md").read_text()
-    guide = guide.replace("](rust-ui-bricks/examples/bento/", "](澄序展廳/src/bento/")
-    guide = guide.replace("](rust-ui-bricks/examples/catalog_ui/embedded.rs)", "](個人圖鑑/src/main.rs)")
+    guide = guide.replace("](rust-ui-bricks/examples/bento/", "](鏽磚展廳/src/bento/")
+    guide = guide.replace("](rust-ui-bricks/examples/catalog_ui/embedded.rs)", "](鏽磚展廳/src/catalog_ui.rs)")
     return guide.replace("](rust-ui-bricks/README.md)", f"]({NAME}/README.md)").encode()
 
 
 def starter(stage, root, kit_items):
-    """<summary>從剛解壓的套件建立兩個應用。只收錄相對路徑、原文及鎖檔，再換一個目錄重建驗證。</summary>"""
+    """<summary>從剛解壓的套件建立單一整合應用。只收錄相對路徑、原文及鎖檔，再換一個目錄重建驗證。</summary>"""
     archive = stage / (STARTER + ".zip")
     items = {f"{NAME}/{name}": data for name, data in kit_items.items()}
     items["README.md"] = starter_guide()
-    apps = {"bento": "澄序展廳", "catalog": "個人圖鑑"}
+    apps = {"bento": "鏽磚展廳"}
     for template, dirname in apps.items():
         project = root.parent / dirname
         cargo(root, "run", "-q", "--locked", "--no-default-features", "--example", "catalog",
@@ -279,16 +316,16 @@ def starter(stage, root, kit_items):
         cargo(project, "build", *args)
         if template == "bento":
             result = cargo(project, "test", *args, "--", "--test-threads=1", "--format", "pretty")
-            if "test result: ok. 13 passed; 0 failed; 0 ignored;" not in result:
+            if "test result: ok. 14 passed; 0 failed; 0 ignored;" not in result:
                 raise ValueError(f"展廳操作未全部通過 {result}")
             # 保存搬移後真正執行的名稱，覆蓋表可逐筆回查，避免只核對測試總數。
             cases = [line.removeprefix("test bento::tests::").removesuffix(" ... ok")
                      for line in result.splitlines() if line.startswith("test bento::tests::") and line.endswith(" ... ok")]
-            if len(set(cases)) != 13:
+            if len(set(cases)) != 14:
                 raise ValueError("展廳重播缺少具名結果")
             for name in sorted(cases):
                 print(f"展廳通過 {name}")
-    print("完整展廳與內嵌圖鑑搬移重建通過，含測試各僅一個直接相依，展廳重播 13 項通過")
+    print("整合應用搬移重建通過，含測試僅一個直接相依，展廳重播 14 項通過")
     return archive
 
 
@@ -336,14 +373,13 @@ def verify_pair(directory):
         raise ValueError("開發包缺少根鎖檔")
     originals = {name: data for name, data in kit.items() if name not in ("Cargo.lock", "SHA256SUMS")}
     compare_files("精簡開發包", dict(sources()), originals)
-    expected = {"README.md": starter_guide(), "澄序展廳/src/main.rs": kit["examples/egui_bento.rs"],
-                "澄序展廳/src/catalog_ui.rs": kit["examples/catalog_ui/exports.rs"],
-                "個人圖鑑/src/main.rs": kit["examples/catalog_ui/embedded.rs"]}
+    expected = {"README.md": starter_guide(), "鏽磚展廳/src/main.rs": kit["examples/egui_bento.rs"],
+                "鏽磚展廳/src/catalog_ui.rs": kit["examples/catalog_ui/exports.rs"]}
     for name, data in kit.items():
         if name.startswith("examples/bento/"):
-            expected["澄序展廳/src/" + name.removeprefix("examples/")] = data
+            expected["鏽磚展廳/src/" + name.removeprefix("examples/")] = data
     actual = {name: data for name, data in apps.items() if name == "README.md" or
-              name.startswith(("澄序展廳/src/", "個人圖鑑/src/"))}
+              name.startswith(("鏽磚展廳/src/", "個人圖鑑/src/"))}
     compare_files("起始工程範例", expected, actual)
     print(f"兩份元件庫逐檔一致，含清單共 {len(kit)} 個檔案，起始工程入口和展廳模組與範例相符")
 

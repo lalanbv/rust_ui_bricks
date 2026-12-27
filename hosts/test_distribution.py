@@ -8,10 +8,73 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 import kit
+import pairs
 import package
 import portable_kit
+import verify_integrated
 from verify_distribution import delivery, delivery_manifest, executables
 from verify_preview import BASE, EVIDENCE, verify_core, verify_gallery
+
+
+class IntegratedEvidenceTest(unittest.TestCase):
+    """<summary>確定本輪驗收器會拒絕偽造的零配置或重複視窗結案。</summary>"""
+
+    def test_packaged_macro(self):
+        """<summary>接受 Cargo 程序巨集和重複相依標記，同時拒絕解析後落在壓縮包外的來源。</summary>"""
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve() / "source (local)"
+            source = root / "hosts/bricks-svg"
+            source.mkdir(parents=True)
+            line = f"bricks-svg v0.1.0 (proc-macro) ({source}) (*)"
+            with patch.object(package, "cargo", return_value=line):
+                package.dependencies(root, "Cargo.toml", "macro-consumer", None)
+            for invalid in (root / "../external", "hosts/bricks-svg"):
+                with patch.object(package, "cargo", return_value=line.replace(str(source), str(invalid))):
+                    with self.assertRaisesRegex(ValueError, "本機相依來源錯誤"):
+                        package.dependencies(root, "Cargo.toml", "macro-consumer", None)
+
+    def test_wrong_counts(self):
+        """<summary>個別操作發生配置、重複取樣與動畫釋放都必須使檢查失敗。</summary>"""
+        data = verify_integrated.read("allocations")
+        verify_integrated.allocations(data)
+        for sample in (data.replace("allocs=0", "allocs=1", 1),
+                       data.replace(data.splitlines()[1], data.splitlines()[0]),
+                       data.replace("deallocations: 0", "deallocations: 1")):
+            with self.assertRaises(ValueError):
+                verify_integrated.allocations(sample)
+
+    def test_unclosed_window(self):
+        """<summary>每個情境都要在自己的範圍內結案且只能結案一次。</summary>"""
+        data = verify_integrated.read("desktop")
+        verify_integrated.desktop(data)
+        first = next(line for line in data.splitlines() if line.startswith("視窗結案 "))
+        for sample in (data.replace(first, "", 1), data.replace(first, first + "\n" + first, 1),
+                       data.replace("未結案 0", "未結案 1", 1)):
+            with self.assertRaises(ValueError):
+                verify_integrated.desktop(sample)
+
+
+class PairEvidenceTest(unittest.TestCase):
+    """<summary>由已通過的明暗證據複製錯誤樣本，每次只改一個條件。</summary>"""
+
+    def test_broken_matrix(self):
+        """<summary>少列、多列、宿主或劇本錯配都不能被其他配對補足。</summary>"""
+        lines = pairs.FILE.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(pairs.read("\n".join(lines))), 445)
+        for invalid in (lines[:-1], lines + lines[-1:], [*lines[:2], *lines[1:]], [lines[0], *lines[2:]]):
+            with self.assertRaises(ValueError):
+                pairs.read("\n".join(invalid))
+
+    def test_broken_observations(self):
+        """<summary>同畫面、零輸入、不同畫布和不同劇本都應拒收。</summary>"""
+        lines = pairs.FILE.read_text(encoding="utf-8").splitlines()
+        row = lines[2].split("\t")
+        for column, replacement in ((1, "Egui"), (2, "0"), (2, str(int(row[2]) + 1)),
+                                    (4, row[3]), (6, row[5]), (3, "f"*16), (7, "錯誤事件"), (8, "錯誤條件")):
+            changed = row.copy()
+            changed[column] = replacement
+            with self.subTest(column=column, replacement=replacement), self.assertRaises(ValueError):
+                pairs.read("\n".join([*lines[:2], "\t".join(changed), *lines[3:]]))
 
 
 class GalleryEvidenceTest(unittest.TestCase):
@@ -52,7 +115,7 @@ class DistributionTest(unittest.TestCase):
     """<summary>即使舊版包的校驗清單有效，也要能查出跨包及來源差異。</summary>"""
 
     def setUp(self):
-        """<summary>建立有兩個入口及一個展廳模組的最小套件。</summary>"""
+        """<summary>建立有一個入口及一個展廳模組的最小套件。</summary>"""
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
@@ -61,9 +124,9 @@ class DistributionTest(unittest.TestCase):
         self.package = dict(self.files, **{"Cargo.lock": b"locked"})
         self.write(kit.NAME, self.package)
         self.apps = {kit.NAME + "/" + key: data for key, data in self.package.items()}
-        self.apps.update({"README.md": kit.starter_guide(), "澄序展廳/src/main.rs": b"main",
-                          "個人圖鑑/src/main.rs": b"catalog", "澄序展廳/src/catalog_ui.rs": b"api",
-                          "澄序展廳/src/bento/board.rs": b"board"})
+        self.apps.update({"README.md": kit.starter_guide(), "鏽磚展廳/src/main.rs": b"main",
+                          "鏽磚展廳/src/catalog_ui.rs": b"api",
+                          "鏽磚展廳/src/bento/board.rs": b"board"})
         self.write(kit.STARTER, self.apps)
 
     def write(self, name, files):
@@ -91,7 +154,7 @@ class DistributionTest(unittest.TestCase):
 
     def test_split_bundle(self):
         """<summary>個別應用入口及套件根鎖檔都在比對範圍。</summary>"""
-        for name in ("澄序展廳/src/bento/board.rs", "個人圖鑑/src/main.rs", kit.NAME + "/Cargo.lock"):
+        for name in ("鏽磚展廳/src/bento/board.rs", "鏽磚展廳/src/catalog_ui.rs", kit.NAME + "/Cargo.lock"):
             with self.subTest(name=name), patch.dict(self.apps, {name: b"old"}):
                 self.write(kit.STARTER, self.apps)
                 with self.assertRaisesRegex(ValueError, "起始工程"):
@@ -114,7 +177,7 @@ class DistributionTest(unittest.TestCase):
             executables(path, {"demo"})
 
     def prepare_delivery(self):
-        """<summary>組合六個最小壓縮包，只替換各種包的檔案來源和目標目錄。</summary>"""
+        """<summary>組合五個最小壓縮包，只替換各種包的檔案來源和目標目錄。</summary>"""
         build = self.root / "build"
         build.mkdir()
         self.incoming = build / portable_kit.NAME
@@ -125,13 +188,9 @@ class DistributionTest(unittest.TestCase):
         source = build / "lib.rs"
         source.write_bytes(b"current")
         self.write(package.NAME, {"lib.rs": source.read_bytes()})
-        for name in (kit.NAME, kit.NAME.removesuffix("-kit")):
-            apps = ["egui_settings", "egui_bento", "dashboard-consumer"]
-            if name != kit.NAME:
-                apps.append("egui_records")
-            with ZipFile(self.root / (name + "-macos-arm64.zip"), "w") as archive:
-                for app in apps:
-                    archive.writestr(f"{app}.app/Contents/MacOS/{app}", app.encode())
+        name = kit.NAME.removesuffix("-kit")
+        with ZipFile(self.root / (name + "-macos-arm64.zip"), "w") as archive:
+            archive.writestr("鏽磚.app/Contents/MacOS/rust-ui-bricks", b"single")
         for module, directory, files in ((kit, self.root, self.files), (package, self.root, {"lib.rs": source}),
                                          (portable_kit, build, {"lib.rs": b"new"})):
             for replacement in (patch.object(module, "OUTPUT", directory),

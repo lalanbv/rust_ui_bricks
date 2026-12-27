@@ -48,21 +48,17 @@ def executables(path, expected):
 
 
 def verify_mac():
-    """<summary>兩種本機預覽的共用程式必須完全相同，僅完整版提供獨立紀錄瀏覽器。</summary>"""
-    prefix = kit.NAME.removesuffix("-kit")
-    shared = {"egui_bento", "egui_settings", "dashboard-consumer"}
-    small = executables(kit.OUTPUT / (kit.NAME + "-macos-arm64.zip"), shared)
-    full = executables(kit.OUTPUT / (prefix + "-macos-arm64.zip"), shared | {"egui_records"})
-    del full["egui_records"]
-    kit.compare_files("三應用與四應用預覽", small, full)
-    print("展廳、設定中心及空間預約在兩種應用包的執行檔一致")
+    """<summary>只允許一個應用及一個主執行檔，拒絕誤送舊版多應用包。</summary>"""
+    name = kit.NAME.removesuffix("-kit") + "-macos-arm64.zip"
+    executables(kit.OUTPUT / name, {"rust-ui-bricks"})
+    print("單一鏽磚應用核對通過")
 
 
 def delivery_manifest(directory, portable):
-    """<summary>固定六種包的順序，附上存在的兩份說明，避免把暫存檔或其他版本列入清單。</summary>"""
+    """<summary>固定五種包的順序，附上存在的兩份說明，避免把暫存檔或其他版本列入清單。</summary>"""
     prefix = kit.NAME.removesuffix("-kit")
     paths = [directory / (kit.NAME + ".zip"), directory / (kit.STARTER + ".zip"), portable,
-             directory / (kit.NAME + "-macos-arm64.zip"), directory / (prefix + "-macos-arm64.zip"),
+             directory / (prefix + "-macos-arm64.zip"),
              directory / (package.NAME + ".zip")]
     paths.extend(path for path in (directory / "驗收盤點.html", directory / "交付說明.md") if path.exists())
     lines = []
@@ -97,7 +93,7 @@ def delivery(assemble):
     if (manifest.is_symlink() or not manifest.is_file() or manifest.read_bytes() != expected
             or delivery_manifest(root, root / portable_kit.NAME) != expected):
         raise ValueError("交付目錄與校驗清單不一致")
-    print("六個交付包及校驗清單核對通過")
+    print("五個交付包及校驗清單核對通過")
 
 
 def main():
@@ -105,10 +101,10 @@ def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--source", action="store_true", help="另核對完整源碼包")
     parser.add_argument("--portable", action="store_true", help="另核對按需開發包")
-    parser.add_argument("--mac", action="store_true", help="另比對兩種本機預覽的共用執行檔")
+    parser.add_argument("--mac", action="store_true", help="另核對單一主程式")
     modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--assemble", action="store_true", help="核對六包並更新本機交付目錄的按需包與校驗清單")
-    modes.add_argument("--delivery", action="store_true", help="唯讀驗證交付目錄中的六個壓縮包和校驗清單")
+    modes.add_argument("--assemble", action="store_true", help="核對五包並更新本機交付目錄的按需包與校驗清單")
+    modes.add_argument("--delivery", action="store_true", help="唯讀驗證交付目錄中的五個壓縮包和校驗清單")
     options = parser.parse_args()
     if options.assemble or options.delivery:
         if options.source or options.portable or options.mac:
