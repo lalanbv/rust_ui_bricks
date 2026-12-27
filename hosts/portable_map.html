@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>鏽磚 · 元件接入地圖</title>
+<style>
+:root{color-scheme:light dark;--paper:#f5f5ee;--ink:#172e2b;--muted:#50645f;--accent:#006850;--line:#cdd6cf;--card:#fffefa;--soft:#e0efe5;--warn:#8a430c;--deep:#112e29;--mono:ui-monospace,Menlo,monospace;font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang TC",sans-serif}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);max-width:1280px;margin:auto;padding:0 36px 32px}
+header,.row,.metrics,nav,.tools{display:flex;align-items:center;gap:15px;flex-wrap:wrap}
+header{padding:24px 0;border-bottom:1px solid var(--line);justify-content:space-between}
+.brand{font-weight:700;letter-spacing:1px;display:flex;align-items:center;gap:12px}
+.mark{display:grid;grid-template-columns:repeat(2,13px);grid-template-rows:repeat(2,13px);gap:3px;transform:rotate(-10deg)}
+.mark i{background:var(--accent);border-radius:3px}.mark i:first-child{grid-row:span 2}.mark i:last-child{background:#d8793f}
+small,.minor{color:var(--muted);font-size:.85rem}
+.intro{display:flex;gap:16px;align-items:center;justify-content:space-between;margin:28px 0}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(1.85rem,4vw,2.55rem);letter-spacing:-1px}
+.metrics{gap:26px}.metrics div{padding-left:17px;border-left:1px solid var(--line)}.metrics b{display:block;font:600 1.55rem var(--mono);color:var(--accent)}
+nav{gap:6px;margin-bottom:18px}
+button,select,input{color:inherit;font:inherit;font-size:.93rem;min-height:42px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:7px 12px;cursor:pointer}
+input{cursor:text;min-width:0}button:hover{border-color:var(--accent)}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #e58d4f;outline-offset:1px}
+nav button[aria-pressed=true]{background:var(--accent);color:var(--card);border-color:var(--accent)}
+.tools{gap:9px;margin-bottom:16px}.tools input{flex:1;min-width:180px}.tools select{max-width:100%}
+main{display:grid;grid-template-columns:minmax(285px,35%) minmax(0,1fr);gap:20px;align-items:start}
+aside,article{background:var(--card);border:1px solid var(--line);border-radius:15px;min-width:0}
+.heading{display:flex;justify-content:space-between;align-items:center;padding:14px 17px;color:var(--muted);font-size:.86rem;border-bottom:1px solid var(--line)}
+#list{max-height:620px;overflow:auto;padding:6px;scrollbar-width:thin}
+#list button{text-align:left;display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px;border:1px solid transparent;gap:4px}
+#list button:hover{border-color:var(--line)}#list button[aria-current=true]{background:var(--soft);border-color:var(--accent)}#list code{display:block;margin-top:2px;font: .78rem var(--mono);color:var(--muted)}
+#list small{white-space:nowrap;font-size:.78rem}.yes{color:var(--accent)}#list p{padding:20px}
+article{padding:23px 27px}h2{font-size:1.65rem;margin:4px 0}
+.chip{font:600 .83rem var(--mono);color:var(--accent);padding:5px 9px;border-radius:5px;background:var(--soft);overflow-wrap:anywhere}
+.cells{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin:18px 0 8px}
+.cells div{border-top:1px solid var(--line);padding-top:11px}
+.cells strong{display:block}.pending{color:var(--warn)}
+h3{font-size:1rem;margin:17px 0 7px}
+.sample{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:20px}
+.sample h3{margin:0}#copy{color:var(--accent);font-size:.85rem;min-height:36px}
+pre{font: .85rem/1.7 var(--mono);background:var(--deep);color:#d8fbdf;padding:15px;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:10px;margin:8px 0}
+dl{display:grid;grid-template-columns:5em minmax(0,1fr);gap:8px;border-left:3px solid var(--accent);padding:3px 0 3px 15px;margin:10px 0 16px;font-size:.95rem}dt{color:var(--muted)}dd{margin:0}
+footer{padding-top:18px;color:var(--muted);font-size:.84rem}
+[hidden]{display:none!important}
+@media(prefers-color-scheme:dark){:root{--paper:#101a18;--ink:#e0efe8;--muted:#a9bcb3;--accent:#7ee1ba;--line:#364941;--card:#192622;--soft:#214639;--warn:#ffc89a;--deep:#0b1714}}
+@media(max-width:790px){body{padding:0 14px 18px}header{padding:16px 0}.intro{display:block;margin:14px 0}.metrics{margin-top:17px;gap:16px}.metrics div{padding-left:9px}.metrics b{font-size:1.25rem}.metrics small{font-size:.74rem}main{display:block}#list{max-height:190px}article{margin-top:14px;padding:14px}.tools select{flex:1;min-width:110px}nav button{flex:auto}.cells{font-size:.85rem;gap:8px}.cells small{font-size:.75rem}dl{grid-template-columns:4.2em minmax(0,1fr);padding-left:9px}dd{overflow-wrap:anywhere}}
+</style>
+<header><div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>鏽磚 / Rust UI Bricks</div><small>第九版 · 離線設計手冊</small></header>
+<div class="intro"><div><h1>元件接入地圖</h1><p class="minor">選擇框架和元件，核對相依、操作證據與下一項驗收。</p></div><div class="metrics"><div><b id="total"></b><small>核心規格</small></div><div><b id="direct"></b><small>本框架單選入口</small></div><div><b id="flows"></b><small>有應用流程</small></div></div></div>
+<nav aria-label="選擇框架"></nav>
+<div class="tools"><input type="search" id="q" aria-label="搜尋元件" placeholder="搜尋名稱、功能或情境，例如重排"><select id="group" aria-label="分類"><option value="">全部分類</option></select><select id="level" aria-label="接入程度"><option value="">全部接入程度</option><option value="yes">可直接引用</option><option value="no">需自行接入</option><option value="flow">有應用流程</option><option value="gap">待補應用證據</option></select><button id="reset">清除篩選</button></div>
+<main>
+<aside><div class="heading">元件清單<span id="count" aria-live="polite"></span></div><div id="list"></div></aside>
+<article id="detail">
+<div class="minor" id="category"></div>
+<div class="row"><h2 id="name"></h2><span class="chip" id="id"></span></div>
+<div class="cells"><div><small>套件入口</small><strong id="entry"></strong></div><div><small>示範應用</small><strong id="flow"></strong></div><div><small>獨立平台驗收</small><strong id="audit" class="pending"></strong></div></div>
+<p class="minor" id="step"></p>
+<p class="minor" id="test"></p>
+<div class="sample"><h3 id="title"></h3><button id="copy">複製相依</button></div>
+<pre id="sample" tabindex="0"></pre>
+<p class="minor" id="deps"></p>
+<h3>狀態歸屬與驗收設計</h3>
+<dl><dt>應用持有</dt><dd id="owner"></dd><dt>操作情境</dt><dd id="scenario"></dd><dt>通過條件</dt><dd id="expected"></dd></dl>
+<p class="minor" id="boundary"></p>
+</article>
+</main>
+<footer>資料取自套件功能宣告與元件覆蓋表。平台欄位保留原始驗收狀態，操作情境為設計要求。相依路徑假設應用與 rust_ui_bricks 目錄並排。</footer>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const entries = JSON.parse(byId('data').textContent);
+const names = {Egui:'egui',Iced:'iced',Gtk4:'GTK4',Gpui:'GPUI',Tauri:'Tauri'};
+const groups = {Forms:'表單',Actions:'操作',DataDisplay:'資料展示',Navigation:'導覽',Overlays:'浮層',Feedback:'回饋',LayoutTheme:'版面與主題',DirectManipulation:'直接操作',DateTime:'日期時間',StylizedGame:'風格與遊戲'};
+const cases = {
+  Egui:{range_slider:'雙端格點、方向鍵與整次拖曳取消',rate:'半星、鍵盤、重選清除與唯讀撤銷',number_stepper:'固定步距、端點、長按和回填撤銷',segmented_control:'寬窄排版、鍵盤略過停用項與重排後拒收',date_picker:'跨閏日換年、略過停用日及鍵盤確認',date_range_picker:'區間端點、禁選日、跨月取消與指標選取',otp_input:'分格輸入、貼上、鍵盤與停用、輔助節點遮蔽',combobox:'中文預編輯、同名重排、鍵盤跳過停用項、取消及 256 筆清單的滾輪定位',button:'空白鍵、換色復焦與忙碌停用',switch:'鍵盤、點擊與無障礙角色',badge:'含零數量的無障礙文字',checkbox:'混合態點擊後要求全選',radio_group:'點選第二項',select:'依原生節點位置選擇第二個同名項',slider:'指標拖至非整步上界',text_field:'聚焦後寫入兩個中文字',textarea:'多行貼上、全選、窄窗復原後替換選取',password:'失焦、復焦、父層停用與遮蔽後的無障礙樹'},
+  Iced:{range_slider:'雙端格點、方向鍵與整次拖曳取消',rate:'半星、鍵盤、重選清除與唯讀撤銷',number_stepper:'固定步距、端點、長按和回填撤銷',segmented_control:'寬窄排版、鍵盤略過停用項與重排後拒收',date_picker:'跨閏日換年、略過停用日及鍵盤確認',date_range_picker:'區間取消、按住換月後放開與跨批回填',otp_input:'連續按鍵、貼上、焦點外移、重掛及窄窗換行',combobox:'中文組字、同名重排、鍵盤確認、失焦保留草稿及 256 筆清單的換行與捲動',button:'點擊交付與忙碌停用',switch:'點擊與停用訊息',badge:'繪製且不交付命令',checkbox:'混合態點擊與停用',radio_group:'選擇第二項與越界降級',select:'原生彈層選擇同名項與停用',slider:'中央刻度與零步距降級',text_field:'中文鍵盤事件與唯讀停用',textarea:'中文鍵盤事件、草稿重建與停用',password:'輸入訊息遮蔽、視窗失焦與停用'}
+};
+let host = 'Egui', current = 'switch';
+/// <summary>只建立文字節點。標籤、流程、選項和程式片段均不解析成標記。</summary>
+function node(tag, value) {
+  const item = document.createElement(tag);
+  item.textContent = value;
+  return item;
+}
+/// <summary>依所選宿主實際宣告的功能產生單一相依。缺少原生入口時只輸出核心相依。</summary>
+function selectEntry(e) {
+  current = e.key;
+  for (const field of ["owner","scenario","expected"]) {byId(field).textContent=e[field];}
+  const h = e.hosts[host];
+  for (const el of byId('list').children) {el.setAttribute('aria-current',String(el.dataset.key === current));}
+  byId('detail').hidden = false;
+  byId('category').textContent = names[host]+'  /  '+groups[e.identity[1]];
+  byId('name').textContent = e.identity[0];
+  byId('id').textContent = 'bricks.'+e.key;
+  byId('entry').textContent = h.direct?'可直接引用':'需自行接入';
+  byId('entry').className = h.direct?'yes':'pending';
+  byId('flow').textContent = h.flow;
+  byId('audit').textContent = h.audit;
+  byId('step').textContent = h.step==='—'?'尚無可重跑的參考應用流程。':'已記錄的操作包含「'+h.step+'」。';
+  const scenario = cases[host]?.[e.key];
+  byId('test').textContent = h.direct && scenario ? '無窗測試包含「'+scenario+'」。' : '';
+  const pkg = h.direct?'bricks-'+host.toLowerCase():'bricks-components';
+  const path = (h.direct?'hosts/':'crates/')+pkg;
+  byId('title').textContent = h.direct?'引用原生控制項':'引用核心規格';
+  byId('sample').textContent = '[dependencies]\n'+pkg+' = { path = "../rust_ui_bricks/'+path+'", default-features = false, features = ["'+e.key+'"] }';
+  byId('copy').textContent = '複製相依';
+  byId('deps').textContent = e.deps.length?'額外核心相依含 '+e.deps.join('、')+'。':'核心只用元件、樣式與權杖三個本機庫。';
+  byId('boundary').textContent = h.direct?'宿主控制排版與輸入。應用接納變更後才更新正式值。':'宿主需自行實作輸入、繪製、焦點與無障礙對接，並核對上列情境。';
+}
+/// <summary>篩選保留現有選取，沒有符合結果時隱藏上一筆接入程式。</summary>
+function refresh() {
+  const query = byId('q').value.trim().toLowerCase(), level = byId('level').value;
+  for (const btn of document.querySelectorAll('nav button')) {btn.setAttribute('aria-pressed',String(btn.dataset.host===host));}
+  const flow = e => e.hosts[host].flow==='有對應流程';
+  byId('total').textContent = entries.length;
+  byId('direct').textContent = entries.filter(e=>e.hosts[host].direct).length;
+  byId('flows').textContent = entries.filter(flow).length;
+  const result = entries.filter(e=>{
+    const gate = {yes:e.hosts[host].direct,no:!e.hosts[host].direct,flow:flow(e),gap:!flow(e)};
+    return (!level || gate[level]) && (!byId('group').value || byId('group').value===e.identity[1]) &&
+      ['bricks.'+e.key,e.identity[0],e.owner,e.scenario,e.expected].join(' ').toLowerCase().includes(query);
+  });
+  byId('count').textContent = result.length+' 項';
+  byId('list').replaceChildren();
+  for (const e of result) {
+    const btn=node('button',''), child=node('span',e.identity[0]), direct=e.hosts[host].direct;
+    const flag=node('small',direct?'可直接引用':'核心規格');
+    if (direct) {flag.className='yes';}
+    child.append(node('code',e.key));
+    btn.append(child,flag);
+    btn.dataset.key=e.key;
+    btn.addEventListener('click',()=>selectEntry(e));
+    byId('list').append(btn);
+  }
+  if (result.length) {
+    selectEntry(result.find(e=>e.key===current)||result[0]);
+    const active=byId('list').querySelector('[aria-current=true]');
+    byId('list').scrollTop = Math.max(0,active.offsetTop - byId('list').firstElementChild.offsetTop - byId('list').firstElementChild.offsetHeight - 5);
+  } else {
+    byId('detail').hidden = true;
+    byId('list').append(node('p','沒有符合的元件，請清除篩選或改用其他條件。'));
+  }
+}
+for (const [key,value] of Object.entries(names)) {
+  const btn=node('button',value);
+  btn.dataset.host=key;
+  btn.addEventListener('click',()=>{host=key;refresh();});
+  document.querySelector('nav').append(btn);
+}
+for (const [key,value] of Object.entries(groups)) {byId('group').append(new Option(value,key));}
+for (const id of ['q','level','group']) {byId(id).addEventListener('input',refresh);}
+byId('reset').addEventListener('click',()=>{for(const id of ['q','group','level']) {byId(id).value='';}refresh();});
+byId('copy').addEventListener('click',async()=>{
+  const code=byId('sample').textContent;
+  try {
+    await navigator.clipboard.writeText(code);
+    if (byId('sample').textContent===code) {byId('copy').textContent='已複製';}
+  } catch {
+    const range=document.createRange();
+    range.selectNodeContents(byId('sample'));
+    const selection=window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    byId('copy').textContent='已選取，請手動複製';
+  }
+});
+refresh();
+</script></html>
