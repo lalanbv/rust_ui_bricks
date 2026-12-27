@@ -3,6 +3,16 @@
 version = 4
 
 [[package]]
+name = "bricks-adapters"
+version = "0.1.0"
+dependencies = [
+ "bricks-behavior",
+ "bricks-components",
+ "bricks-resolve",
+ "bricks-tokens",
+]
+
+[[package]]
 name = "bricks-behavior"
 version = "0.1.0"
 dependencies = [

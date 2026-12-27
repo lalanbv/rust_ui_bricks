@@ -1,0 +1,14 @@
+[package]
+name = "bricks-adapters"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+bricks-tokens = { path = "../bricks-tokens" }
+bricks-resolve = { path = "../bricks-resolve" }
+bricks-behavior = { path = "../bricks-behavior" }
+bricks-components = { path = "../bricks-components" }
+
+[lints]
+workspace = true
