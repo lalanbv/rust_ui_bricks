@@ -110,6 +110,26 @@ class IntegratedEvidenceTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "生命週期案例"):
             verify_integrated.lifecycle(data.replace(name, "business_ownership_changes_only_at_delivery"))
 
+    def test_list_delivery_evidence(self):
+        """<summary>以同數量的其他成功行替換匯出或外部範例，核對驗收器仍能發現缺項。</summary>"""
+        read = verify_integrated.read
+        for report, marker, replacement, error in (
+            ("catalog", "export_cannot_cross_identical_record_mounts", "frozen_export_is_single_use", "列表"),
+            ("catalog", "header_cannot_cross_windows_or_republished_order", "frozen_export_is_single_use", "列表"),
+            ("consumer", "新專案已用單一相依完成跨頁選取、凍結及確認", "新專案已用單一相依完成表單凍結、交付和結案", "跨頁選取"),
+        ):
+            def altered(name):
+                """<summary>只覆寫記憶體中的一行，保留原始交付證據。</summary>"""
+                data = read(name)
+                if name == report:
+                    self.assertEqual(data.count(marker), 1)
+                    return data.replace(marker, replacement)
+                return data
+
+            with self.subTest(marker=marker), patch.object(verify_integrated, "read", side_effect=altered):
+                with self.assertRaisesRegex(ValueError, error):
+                    verify_integrated.comparison()
+
     def test_vector_foreground_timeout(self):
         """<summary>前景播放未完成仍須報錯，且須保留原始訊息。其他錯誤不能歸因於桌面狀態。</summary>"""
         for message, expected in (("標誌未在前景完成播放", "舊預覽.*標誌未在前景完成播放"),

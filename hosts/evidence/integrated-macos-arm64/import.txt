@@ -1,29 +1,29 @@
-匯入圖形十萬幀取樣 7.010541ms Stats { allocations: 0, deallocations: 0, reallocations: 0, bytes_allocated: 0, bytes_deallocated: 0, bytes_reallocated: 0 }
+匯入圖形十萬幀取樣 4.990125ms Stats { allocations: 0, deallocations: 0, reallocations: 0, bytes_allocated: 0, bytes_deallocated: 0, bytes_reallocated: 0 }
 匯入圖形連續替換 1000 次，逐次核對紋理識別與最後一次卸載
-十萬幀時間軸及全圖層取樣 126.982625ms Stats { allocations: 0, deallocations: 0, reallocations: 0, bytes_allocated: 0, bytes_deallocated: 0, bytes_reallocated: 0 }
+十萬幀時間軸及全圖層取樣 111.821875ms Stats { allocations: 0, deallocations: 0, reallocations: 0, bytes_allocated: 0, bytes_deallocated: 0, bytes_reallocated: 0 }
 測試來源 mac
-原生動畫 2370 毫秒，標誌區域 1703 個像素改變
+原生動畫 2364 毫秒，標誌區域 1703 個像素改變
 暫停後圖示逐像素一致
 測試檔案 外部動畫.svg
-匯入動畫 2366 毫秒，預覽區域 6182 個像素改變
+匯入動畫 2360 毫秒，預覽區域 6216 個像素改變
 暫停後圖示逐像素一致
 測試檔案 mark.svg
-匯入動畫 2360 毫秒，預覽區域 13871 個像素改變
+匯入動畫 2366 毫秒，預覽區域 13871 個像素改變
 暫停後圖示逐像素一致
 測試檔案 mark-dark.svg
-匯入動畫 2363 毫秒，預覽區域 14059 個像素改變
+匯入動畫 2370 毫秒，預覽區域 14059 個像素改變
 暫停後圖示逐像素一致
 靜態圖拒絕動畫驗收
 測試來源 starter
-原生動畫 2362 毫秒，標誌區域 1703 個像素改變
+原生動畫 2357 毫秒，標誌區域 1703 個像素改變
 暫停後圖示逐像素一致
 測試檔案 外部動畫.svg
-匯入動畫 2365 毫秒，預覽區域 6214 個像素改變
+匯入動畫 2354 毫秒，預覽區域 6198 個像素改變
 暫停後圖示逐像素一致
 測試檔案 mark.svg
-匯入動畫 2361 毫秒，預覽區域 13871 個像素改變
+匯入動畫 2356 毫秒，預覽區域 13871 個像素改變
 暫停後圖示逐像素一致
 測試檔案 mark-dark.svg
-匯入動畫 2356 毫秒，預覽區域 14059 個像素改變
+匯入動畫 2372 毫秒，預覽區域 14059 個像素改變
 暫停後圖示逐像素一致
 靜態圖拒絕動畫驗收

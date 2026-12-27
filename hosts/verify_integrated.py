@@ -42,7 +42,7 @@ def allocations(data):
         timings = list(map(int, match.groups()[1:]))
         check(timings == sorted(timings) and timings[2] <= 2_000_000, row)
     check({"snapshot_32x256_handoff", "snapshot_32x256_stale", "snapshot_reused_request",
-           "text_cross_window_rejection", "rejected_turn"}.issubset(seen), "跨視窗或快照路徑未量測")
+           "text_cross_window_rejection", "rejected_turn", "list_selection_and_virtual_range"}.issubset(seen), "跨視窗或快照路徑未量測")
     check(re.fullmatch(
         r"十萬幀時間軸及全圖層取樣 [\d.]+ms Stats \{ allocations: 0, deallocations: 0, "
         r"reallocations: 0, bytes_allocated: 0, bytes_deallocated: 0, bytes_reallocated: 0 \}", rows[-1]),
@@ -149,6 +149,7 @@ def comparison():
     expected = {sha256((EVIDENCE / name).read_bytes()).hexdigest() + "  " + name for name in names}
     check(len(checksums) == len(expected) and set(checksums) == expected, "畫面或配對資料已變更")
     data = read("consumer")
+    check(data.splitlines().count("新專案已用單一相依完成跨頁選取、凍結及確認") == 1, "缺少跨頁選取範例執行紀錄")
     check("新專案已用單一相依完成表單凍結、交付和結案" in data, "缺少表單範例執行紀錄")
     sequence = re.findall(r"^比對通過 (.+)$", data, re.M)
     check(len(sequence) == 2 * len(shots) and set(sequence[:len(shots)]) == shots
@@ -166,12 +167,18 @@ def comparison():
               for row in reports]
     check(all(passes), "整合測試報告有失敗、略過、過濾或格式錯誤")
     counts = [int(m[1]) for m in passes]
-    check(counts[:2] == [11, 14] and sum(counts[2:]) == 201, "圖鑑、展廳或程式庫測試缺漏")
+    check(counts[:2] == [11, 14] and sum(counts[2:]) == 213, "圖鑑、展廳或程式庫測試缺漏")
     lifecycle_checks = {"layout::tests::clipped_grid_reflows_once_without_replaying_children",
                         "publish_or_recover_without_replaying_commands",
                         "no_recovery_id_stops_only_the_affected_window"}
+    lifecycle_checks.update({
+        "export_cannot_cross_identical_record_mounts",
+        "unavailable_records_disable_export_but_keep_clear",
+        "header_cannot_cross_windows_or_republished_order",
+        "frozen_export_is_single_use",
+    })
     checks = [line.removeprefix("回歸通過 ") for line in catalog if line.startswith("回歸通過 ")]
-    check(len(checks) == len(lifecycle_checks) and set(checks) == lifecycle_checks, "重排或主題回復證據缺漏")
+    check(len(checks) == len(lifecycle_checks) and set(checks) == lifecycle_checks, "列表、重排或主題回復證據缺漏")
     tests = [line[5:-7] for line in catalog if line.startswith("test ") and line.endswith(" ... ok")]
     check(len(tests) == len(set(tests)) == 25 and {"check::controlled_station_in_catalog",
           "check::every_preview_uses_workspace_colors", "check::gallery_source_and_links",
@@ -203,7 +210,7 @@ def verify():
     verify_windows.verify(RUN / "windows.csv")
     verify_gtk_memory.verify()
     verify_pressure.verify()
-    print("鏽磚整合紀錄一致。201 項程式庫及整合測試、11 項圖鑑、14 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 33 項生命週期案例（含新增 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
+    print("鏽磚整合紀錄一致。213 項程式庫及整合測試、11 項圖鑑、14 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 33 項生命週期案例（含新增 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
 
 
 if __name__ == "__main__":
