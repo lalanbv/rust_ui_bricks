@@ -1,5 +1,4 @@
 //! 同一個材質描述可用於自動排版、固定座標卡片和設定預覽。所有尺寸皆為邏輯點。
-use crate::Theme;
 use crate::skin::{Ink, Palette, hex, mix};
 use bricks_egui::color;
 use bricks_tokens::{BrandPreset, SemanticPalette, ThemeMode};
@@ -50,25 +49,62 @@ impl CardStyle {
 }
 
 impl Palette {
-    /// <summary>保持展廳的背景與層次，只覆寫會跟隨應用品牌的語義色。</summary>
+    /// <summary>由品牌及明暗模式一次解析整套語義色，涵蓋畫布、表面、文字、選取與狀態。</summary>
     pub fn brand(brand: BrandPreset, mode: ThemeMode) -> Self {
-        let mut t = match (mode, brand) {
-            (ThemeMode::Dark, _) => Theme::Midnight,
-            (_, BrandPreset::Nordic) => Theme::Nordic,
-            (_, BrandPreset::Plum) => Theme::Plum,
-            _ => Theme::Frost,
-        }
-        .palette();
         let p = SemanticPalette::preset(brand, mode);
-        t.blue = color(p.accent);
-        t.on = color(p.on_accent);
-        t.chosen = mix(
-            t.paper,
-            t.blue,
-            if mode == ThemeMode::Dark { 0.21 } else { 0.11 },
-        );
-        t.marked = color(p.marked);
-        t
+        Self {
+            brand,
+            mode,
+            cards: CardStyle::default(),
+            bg: color(p.paper),
+            paper: color(p.surface),
+            text: color(p.text),
+            dim: color(p.sub),
+            line: color(p.line),
+            border: color(p.line_strong),
+            edge: color(p.edge),
+            faint: color(p.surface_subtle),
+            neutral: color(p.neutral),
+            sold: color(p.neutral_strong),
+            blue: color(p.accent),
+            chosen: color(p.chosen),
+            marked: color(p.marked),
+            danger: color(p.danger),
+            ok: color(p.ok),
+            on: color(p.on_accent),
+        }
+    }
+
+    /// <summary>將局部覆寫同步回表單適配器，未覆寫的懸停、按下及提示色一律沿用本品牌。</summary>
+    pub fn semantic(self) -> SemanticPalette {
+        let rgb = |c: Ink| bricks_tokens::Color::rgb(c.r(), c.g(), c.b());
+        SemanticPalette {
+            paper: rgb(self.bg),
+            surface: rgb(self.paper),
+            surface_subtle: rgb(self.faint),
+            line: rgb(self.line),
+            line_strong: rgb(self.border),
+            text: rgb(self.text),
+            sub: rgb(self.dim),
+            edge: rgb(self.edge),
+            neutral: rgb(self.neutral),
+            neutral_strong: rgb(self.sold),
+            accent: rgb(self.blue),
+            on_accent: rgb(self.on),
+            chosen: rgb(self.chosen),
+            marked: rgb(self.marked),
+            danger: rgb(self.danger),
+            ok: rgb(self.ok),
+            ..SemanticPalette::preset(self.brand, self.mode)
+        }
+    }
+
+    /// <summary>產生只含外觀選項的 Rust 表達式，不攜帶工作區名稱、路徑或表單內容。</summary>
+    pub fn preset_code(self) -> String {
+        format!(
+            "Palette::brand(BrandPreset::{:?}, ThemeMode::{:?})\n        .with_surface(SurfaceStyle::{:?}, RadiusScale::{:?}, Density::{:?})",
+            self.brand, self.mode, self.cards.material, self.cards.radius, self.cards.density
+        )
     }
 
     /// <summary>在任何預設色盤上指定材質和間距。不依賴設定檔或工作台。</summary>

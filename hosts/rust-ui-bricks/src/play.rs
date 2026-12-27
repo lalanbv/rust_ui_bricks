@@ -87,13 +87,13 @@ impl View<'_> {
         let center = rect.center();
         let radius = (rect.width().min(rect.height()) * 0.5 - 19.).max(1.);
         let heading = f32::from(spec.heading_deg % 360).to_radians();
-        let ink = mix(t.blue, hex(0x40f7d1), 0.78);
+        let ink = t.marked;
         let p = self
             .ui
             .painter()
             .with_clip_rect(rect.intersect(self.ui.clip_rect()));
         let signal = |angle: f32| vec2(angle.sin(), -angle.cos());
-        p.rect_filled(rect, t.cards.control_radius(17), hex(0x101d30));
+        p.rect_filled(rect, t.cards.control_radius(17), t.faint);
         let grid = Stroke::new(1_f32, ink.gamma_multiply(0.28));
         for n in 1..=4 {
             p.circle_stroke(center, radius * n as f32 / 4., grid);
@@ -154,7 +154,7 @@ impl View<'_> {
                 center + vec2(6., 6.),
                 center + vec2(-6., 6.),
             ],
-            WHITE,
+            t.text,
             Stroke::NONE,
         ));
         let caption = format!(

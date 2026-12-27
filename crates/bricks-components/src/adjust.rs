@@ -712,16 +712,19 @@ impl AdjustEditor<'_> {
             let disabled = !self.enabled || p.action.is_some_and(|a| self.target(a).is_none());
             let hot = !disabled && p.action.is_some() && p.action == hover;
             let elevated = !number && p.selected;
+            // 深色與半透明卡片的表面容易和底色混在一起。選中項沿用品牌選取底色，焦點另有外框。
             let fill = if elevated {
-                Some(pal.surface)
-            } else if hot {
                 Some(pal.chosen)
+            } else if hot {
+                Some(if number { pal.chosen } else { pal.surface })
             } else if p.background || number && p.action.is_some() {
                 Some(pal.neutral)
             } else {
                 None
             };
-            let ink = if disabled {
+            let ink = if elevated && self.enabled {
+                pal.marked
+            } else if disabled {
                 pal.edge
             } else if hot {
                 pal.accent

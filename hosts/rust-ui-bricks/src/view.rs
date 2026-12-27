@@ -59,12 +59,7 @@ impl<'a> View<'a> {
     }
     /// <summary>由呼叫端提供已解析外觀，避免用預設色覆寫工作區明暗狀態。</summary>
     pub(crate) fn using(ui: &'a mut Ui, theme: &'a mut dyn ThemeTarget, t: Palette) -> Self {
-        ui.style_mut().visuals = if t.paper.g() < 128 {
-            egui::Visuals::dark()
-        } else {
-            egui::Visuals::light()
-        };
-        ui.style_mut().visuals.override_text_color = Some(t.text);
+        ui.style_mut().visuals = t.visuals();
         ui.spacing_mut().item_spacing = t.cards.spacing();
         Self { ui, t, theme }
     }
@@ -81,15 +76,7 @@ impl<'a> View<'a> {
         let theme = &mut *self.theme;
         self.ui
             .scope(|ui| {
-                let dark = palette.paper.g() < 128;
-                if ui.visuals().dark_mode != dark {
-                    ui.style_mut().visuals = if dark {
-                        egui::Visuals::dark()
-                    } else {
-                        egui::Visuals::light()
-                    };
-                }
-                ui.style_mut().visuals.override_text_color = Some(palette.text);
+                ui.style_mut().visuals = palette.visuals();
                 ui.spacing_mut().item_spacing = palette.cards.spacing();
                 content(&mut View {
                     ui,
@@ -235,23 +222,7 @@ impl<'a> View<'a> {
     }
     /// <summary>日曆、分段選項及步進器共用工作區目前發布的表面、文字和選取色。</summary>
     pub(crate) fn control_palette(&self) -> bricks_tokens::palette::SemanticPalette {
-        use bricks_tokens::{BrandPreset, Color, ThemeMode, palette::SemanticPalette};
-        let t = self.t;
-        let rgb = |c: Ink| Color::rgb(c.r(), c.g(), c.b());
-        SemanticPalette {
-            surface: rgb(t.paper),
-            line: rgb(t.line),
-            line_strong: rgb(t.border),
-            text: rgb(t.text),
-            sub: rgb(t.dim),
-            edge: rgb(t.edge),
-            neutral: rgb(t.neutral),
-            accent: rgb(t.blue),
-            on_accent: rgb(t.on),
-            chosen: rgb(t.chosen),
-            marked: rgb(t.marked),
-            ..SemanticPalette::preset(BrandPreset::Frost, ThemeMode::Light)
-        }
+        self.t.semantic()
     }
     /// <summary>沿用同一個按需適配器。縮窄時改為直排，選項索引與鍵盤焦點不變。</summary>
     pub fn segmented_control(
@@ -297,7 +268,14 @@ impl<'a> View<'a> {
         if labels.is_empty() {
             return false;
         }
-        let per = (self.ui.available_width() / 70.).floor().max(1.) as usize;
+        // 短分類用同一列呈現。確實需要折行時平分各列，避免最後一項單獨撐滿整行。
+        let minimum = if labels.iter().all(|v| v.chars().count() <= 3) {
+            56.
+        } else {
+            70.
+        };
+        let capacity = (self.ui.available_width() / minimum).floor().max(1.) as usize;
+        let per = labels.len().div_ceil(labels.len().div_ceil(capacity));
         let mut changed = false;
         for (row, group) in labels.chunks(per).enumerate() {
             let mut local = current.wrapping_sub(row * per);
@@ -442,6 +420,22 @@ impl View<'_> {
     ) -> egui::Response {
         self.text_editor(id, hint, egui::TextEdit::singleline(value), invalid)
     }
+    /// <summary>為單行欄位提供持續可見的標題。標題與焦點使用同一區域的配色。</summary>
+    pub fn labeled_input(
+        &mut self,
+        id: egui::Id,
+        title: &str,
+        hint: &str,
+        value: &mut String,
+        error: bool,
+    ) -> egui::Response {
+        let font = sized(self.ui, 13., true);
+        let label = self
+            .ui
+            .label(RichText::new(title).font(font).color(self.t.dim));
+        self.input_response(id, hint, value, error)
+            .labelled_by(label.id)
+    }
     /// <summary>共用單行、多行與遮罩欄位外觀。編輯器仍由原生宿主處理選取及組字。</summary>
     pub(crate) fn text_editor(
         &mut self,
@@ -541,8 +535,32 @@ impl View<'_> {
         }
         self.ui
             .menu_button("欄位顯隱", |ui| table.columns(ui, labels));
+        self.draw_rows(id, labels, rows, table, true);
+    }
+    /// <summary>只繪製可排序的表格，無搜尋與欄位選單。超過一頁時保留分頁，避免資料無法抵達。</summary>
+    pub fn table_rows<const N: usize>(
+        &mut self,
+        labels: &[&str; N],
+        rows: &[[crate::Cell<'_>; N]],
+        table: &mut crate::Table<N>,
+    ) {
+        if N == 0 {
+            return;
+        }
+        let footer = rows.len() > table.pagination().page_size;
+        self.draw_rows(self.ui.next_auto_id(), labels, rows, table, footer);
+    }
+    /// <summary>單件和組合沿用相同的欄寬及窄窗橫向捲動區，收起分頁後讓出下方空間。</summary>
+    fn draw_rows<const N: usize>(
+        &mut self,
+        id: egui::Id,
+        labels: &[&str; N],
+        rows: &[[crate::Cell<'_>; N]],
+        table: &mut crate::Table<N>,
+        footer: bool,
+    ) {
         let width = (self.ui.available_width().floor() as i32).max(table.width());
-        let height = table.height();
+        let height = table.height() - if footer { 0 } else { 42 };
         let t = self.t;
         egui::ScrollArea::horizontal()
             .id_salt(id)
@@ -558,7 +576,7 @@ impl View<'_> {
                     key: "table",
                 };
                 let weights = table.widths(width);
-                sheet.table((0, 0), weights, labels, rows, table);
+                sheet.draw_table((0, 0), weights, labels, rows, table, footer);
             });
     }
 }

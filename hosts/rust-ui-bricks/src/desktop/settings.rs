@@ -41,6 +41,7 @@ impl SettingsCenter {
         // 新工作區和展廳共用相同起始值。只初始化記憶體，保留已儲存的材質與品牌。
         if !data.has_saved_settings() {
             data.settings.baseline.brand = bricks_tokens::BrandPreset::Frost;
+            data.settings.baseline.radius = bricks_tokens::RadiusScale::Soft;
             data.settings.baseline.surface = bricks_tokens::SurfaceStyle::Bento;
             data.settings.discard_changes()?;
         }
@@ -71,9 +72,6 @@ impl SettingsCenter {
     }
     /// <summary>將已保存的明暗模式、品牌色、材質與版面帶回一般元件。</summary>
     pub fn palette(&self) -> Colors {
-        if !self.has_saved_settings() {
-            return Theme::Frost.palette();
-        }
         let saved = self.saved();
         Colors::brand(saved.brand, saved.mode).with_surface(
             saved.surface,
@@ -161,10 +159,7 @@ pub(super) fn field(
     value: &mut String,
     error: bool,
 ) -> Response {
-    let font = sized(ui.ui, 13., true);
-    let label = ui.ui.label(RichText::new(title).font(font).color(ui.t.dim));
-    ui.input_response(id, hint, value, error)
-        .labelled_by(label.id)
+    ui.labeled_input(id, title, hint, value, error)
 }
 
 /// <summary>保留工作台的單選群組與開關語義。方向鍵切換後把焦點交還新選項。</summary>
@@ -312,8 +307,7 @@ pub(super) fn draw(ctx: &Context, mut page: Page<'_>) -> Events {
             if locked {
                 ui.disable();
             }
-            let mut row = View::new(ui, &mut theme);
-            row.t = t;
+            let mut row = View::using(ui, &mut theme, t);
             row.ui.spacing_mut().item_spacing.y = 6.;
             header(&mut row, &page, &content, &mut out);
         });
@@ -327,12 +321,15 @@ pub(super) fn draw(ctx: &Context, mut page: Page<'_>) -> Events {
                 .id_salt("settings-content")
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
-                    let mut body = View::new(ui, &mut theme);
-                    body.t = t;
+                    let mut body = View::using(ui, &mut theme, t);
                     if !page.data.notice.is_empty() {
                         let ink = if page.data.error { t.danger } else { t.ok };
                         body.typography(&page.data.notice, 13., true, ink);
                     }
+                    // 並排時配色跟在材質後方，收成一欄時讓材質維持在捲動底部。
+                    let palette_column = usize::from(
+                        body.ui.available_width() >= 560. + body.ui.spacing().item_spacing.x.ceil(),
+                    );
                     body.weighted_grid("preferences", &SettingsPage::WEIGHTS, 280, |index, col| {
                         if index == 0 {
                             col.card("workspace", |ui| {
@@ -413,6 +410,20 @@ pub(super) fn draw(ctx: &Context, mut page: Page<'_>) -> Events {
                                 ui.section(Icon::Layout, &material.title);
                                 tiles(ui, &page, material, 4, &mut out);
                                 sample(ui, &page, &content);
+                            });
+                        }
+                        if index == palette_column {
+                            col.card("palette", |ui| {
+                                ui.ui.spacing_mut().item_spacing.y = 8.;
+                                ui.toolbar(|bar| {
+                                    bar.typography("程式與元件配色", 16., true, t.text);
+                                    bar.copy_button(
+                                        "複製配色程式碼",
+                                        &format!("let palette = {};", t.preset_code()),
+                                    );
+                                });
+                                ui.note("點色票複製色碼。儲存設定後，所有頁面會套用這組配色。");
+                                ui.palette_strip();
                             });
                         }
                     });

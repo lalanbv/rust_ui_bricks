@@ -110,11 +110,7 @@ impl View<'_> {
                     }
                     if spec.destructive {
                         bar.t.blue = bar.t.danger;
-                        bar.t.on = if bar.t.blue.g() > 128 {
-                            hex(0x111827)
-                        } else {
-                            WHITE
-                        };
+                        bar.t.on = bricks_egui::color(bar.t.semantic().on_danger);
                     }
                     bar.toolbar_button(spec.confirm_label, 112., true, true)
                         .clicked()

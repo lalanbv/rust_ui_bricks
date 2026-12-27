@@ -22,21 +22,29 @@ fn note(style: SurfaceStyle) -> &'static str {
 /// <summary>頁面持有密度及各開關的值。材質只套用到單張卡片，離開閉包自動還原。</summary>
 pub(crate) fn catalog() -> impl FnMut(&mut View<'_>) {
     let mut enabled = [true; WORKSPACE_SURFACES.len()];
-    let mut spacing = 1;
+    let mut override_spacing = None;
     let density = [Density::Compact, Density::Normal, Density::Comfortable];
     move |page| {
         page.intro(
             "RUST UI BRICKS    /    12 SURFACES",
             "卡片材質圖鑑",
-            "切換主題與間距，對照同一組元件在十二種材質下的外觀。",
+            "沿用目前配色，對照十二種材質。這裡的間距只影響下方範例。",
         );
-        page.segments(&["緊湊間距", "標準間距", "寬鬆間距"], &mut spacing);
+        let mut spacing = override_spacing.unwrap_or_else(|| {
+            density
+                .iter()
+                .position(|d| *d == page.palette().cards.density)
+                .unwrap_or(1)
+        });
+        if page.segments(&["緊湊間距", "標準間距", "寬鬆間距"], &mut spacing) {
+            override_spacing = Some(spacing);
+        }
         let mut t = page.palette();
         t.cards.density = density[spacing];
         page.styled(t, |panel| {
             panel.grid(WORKSPACE_SURFACES.len(), 235., |i, slot| {
                 let (key, material, name) = WORKSPACE_SURFACES[i];
-                let style = t.with_surface(material, RadiusScale::Rounded, density[spacing]);
+                let style = t.with_surface(material, t.cards.radius, density[spacing]);
                 slot.styled(style, |ui| {
                     ui.card(key, |card| {
                         card.section(Icon::Layers, name);

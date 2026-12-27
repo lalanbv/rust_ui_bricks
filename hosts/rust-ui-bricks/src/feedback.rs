@@ -9,17 +9,12 @@ use egui::{Align2, RichText, Sense, Stroke, vec2};
 /// <summary>文字含義仍由標題提供，不用顏色作為唯一的狀態指示。</summary>
 pub(crate) fn tone_ink(t: Palette, tone: SemanticTone) -> Ink {
     match tone {
-        SemanticTone::Accent | SemanticTone::Info => t.marked,
+        SemanticTone::Accent => t.marked,
+        SemanticTone::Info => bricks_egui::color(t.semantic().info),
         SemanticTone::Success => t.ok,
         SemanticTone::Danger => t.danger,
         SemanticTone::Neutral => t.dim,
-        SemanticTone::Warning => {
-            if t.paper.r() > 128 {
-                hex(0x965000)
-            } else {
-                hex(0xffcd85)
-            }
-        }
+        SemanticTone::Warning => bricks_egui::color(t.semantic().warn),
     }
 }
 impl View<'_> {

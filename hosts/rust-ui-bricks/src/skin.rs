@@ -22,8 +22,10 @@ pub fn mix(a: Ink, b: Ink, t: f32) -> Ink {
     Ink::from_rgb(f(a.r(), b.r()), f(a.g(), b.g()), f(a.b(), b.b()))
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Palette {
+    pub brand: bricks_tokens::BrandPreset,
+    pub mode: bricks_tokens::ThemeMode,
     pub cards: crate::CardStyle,
     pub bg: Ink,
     pub paper: Ink,
@@ -45,73 +47,57 @@ pub struct Palette {
 impl Palette {
     /// <summary>主題一次換整個色盤，選中、不可用與一般文字各有自己的顏色。</summary>
     pub fn new(theme: usize) -> Self {
-        let mut t = Self {
-            cards: crate::CardStyle::default(),
-            bg: hex(0xf3f5f9),
-            paper: WHITE,
-            text: hex(0x111827),
-            dim: hex(0x475569),
-            line: hex(0xe2e8f0),
-            border: hex(0xcbd5e1),
-            edge: hex(0x5c6b82),
-            faint: hex(0xf7f9fc),
-            neutral: hex(0xebf0f7),
-            sold: hex(0xdce4f0),
-            blue: hex(0x225ce3),
-            chosen: hex(0xe2ecff),
-            marked: hex(0x1640a8),
-            danger: hex(0xc11a33),
-            ok: hex(0x146247),
-            on: WHITE,
+        use bricks_tokens::{BrandPreset, ThemeMode};
+        let (brand, mode) = match theme {
+            1 => (BrandPreset::Nordic, ThemeMode::Light),
+            2 => (BrandPreset::Frost, ThemeMode::Dark),
+            3 => (BrandPreset::Plum, ThemeMode::Light),
+            _ => (BrandPreset::Frost, ThemeMode::Light),
         };
-        match theme {
-            1 => {
-                t.bg = hex(0xf6f3ed);
-                t.paper = hex(0xfffefa);
-                t.text = hex(0x27352f);
-                t.dim = hex(0x575d54);
-                t.blue = hex(0x366651);
-                t.faint = hex(0xf9f7f1);
-                t.line = hex(0xe6e1d5);
-                t.neutral = hex(0xf0ede5);
-                t.border = hex(0xd1cab7);
-                t.sold = hex(0xeae3d6);
-                t.chosen = hex(0xdcece2);
-                t.marked = hex(0x254b3c);
-            }
-            2 => {
-                t.bg = hex(0x0d1117);
-                t.paper = hex(0x151b24);
-                t.text = hex(0xf1f5f9);
-                t.dim = hex(0xa5b4cb);
-                t.blue = hex(0x73b2ff);
-                t.on = hex(0x091b36);
-                t.faint = hex(0x11161e);
-                t.line = hex(0x273244);
-                t.border = hex(0x394861);
-                t.edge = hex(0x8292ab);
-                t.neutral = hex(0x1e2736);
-                t.sold = hex(0x2a3649);
-                t.chosen = hex(0x233958);
-                t.marked = hex(0xb8d6ff);
-                t.danger = hex(0xff8291);
-                t.ok = hex(0x6be5b2);
-            }
-            3 => {
-                t.bg = hex(0xede9fa);
-                t.paper = hex(0xfdfbff);
-                t.text = hex(0x271938);
-                t.blue = hex(0x713db9);
-                t.marked = hex(0x562596);
-                t.faint = hex(0xf8f5ff);
-                t.line = hex(0xe7dff5);
-                t.chosen = hex(0xece0ff);
-                t.neutral = hex(0xf0ebfb);
-                t.sold = hex(0xe2d9f1);
-            }
-            _ => {}
+        Self::brand(brand, mode)
+    }
+}
+
+/// <summary>內建主題與設定中心共用語義色盤。原生文字編輯、選取、彈窗和焦點跟隨同一組顏色。</summary>
+impl Palette {
+    /// <summary>原生控制項可以直接套用，避免深色外觀繼承宿主的淺色輸入背景。</summary>
+    pub fn visuals(self) -> egui::Visuals {
+        let mut v = if self.mode == bricks_tokens::ThemeMode::Dark {
+            egui::Visuals::dark()
+        } else {
+            egui::Visuals::light()
+        };
+        v.override_text_color = Some(self.text);
+        v.panel_fill = self.bg;
+        v.window_fill = self.paper;
+        v.extreme_bg_color = self.faint;
+        v.faint_bg_color = self.neutral;
+        v.hyperlink_color = self.marked;
+        v.selection.bg_fill = self.chosen;
+        v.selection.stroke = Stroke::new(1.5_f32, self.marked);
+        v.error_fg_color = self.danger;
+        v.warn_fg_color = bricks_egui::color(self.semantic().warn);
+        v.window_stroke = Stroke::new(1_f32, self.border);
+        v.text_cursor.stroke.color = self.blue;
+        for (widget, bg, edge, text) in [
+            (
+                &mut v.widgets.noninteractive,
+                self.paper,
+                self.line,
+                self.text,
+            ),
+            (&mut v.widgets.inactive, self.faint, self.border, self.text),
+            (&mut v.widgets.hovered, self.chosen, self.blue, self.marked),
+            (&mut v.widgets.active, self.chosen, self.blue, self.marked),
+            (&mut v.widgets.open, self.chosen, self.blue, self.marked),
+        ] {
+            widget.bg_fill = bg;
+            widget.weak_bg_fill = bg;
+            widget.fg_stroke.color = text;
+            widget.bg_stroke.color = edge;
+            widget.corner_radius = self.cards.control_radius(8).into();
         }
-        t
+        v
     }
 }
 

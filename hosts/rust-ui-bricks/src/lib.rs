@@ -18,7 +18,9 @@
 // 圖鑑中的範例同時也是外部專案的完整來源，兩種編譯位置共用公開套件名稱。
 extern crate self as rust_ui_bricks;
 pub mod svg;
+mod vector_preview;
 pub use bricks_svg::include_svg;
+pub use vector_preview::{VectorPreview, preview_range};
 #[cfg(feature = "catalog")]
 pub mod catalog;
 #[cfg(feature = "settings")]
@@ -158,17 +160,23 @@ pub mod prelude {
     pub use crate::{
         BoardStore, RecordBrowser, SettingsCenter, Workspace, run_records, run_settings,
     };
-    pub use crate::{brand_mark, include_svg, svg};
+    pub use crate::{VectorPreview, brand_mark, include_svg, run_styled, svg};
 }
 pub type AppResult = eframe::Result;
 struct Window<F> {
     draw: F,
     theme: Theme,
+    base: Option<skin::Palette>,
+    preview: Option<Theme>,
 }
 impl<F: FnMut(&mut View<'_>)> eframe::App for Window<F> {
     /// <summary>視窗的一次輸入與繪製。業務資料由呼叫端閉包持有。</summary>
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        show(ctx, &mut self.theme, &mut self.draw);
+        if let Some(base) = self.base {
+            show_styled(ctx, base, &mut self.preview, &mut self.draw);
+        } else {
+            show(ctx, &mut self.theme, &mut self.draw);
+        }
     }
 }
 /// <summary>表單與完整工作區使用相同的初始視窗尺寸。</summary>
@@ -182,6 +190,22 @@ fn window_options() -> eframe::NativeOptions {
 }
 /// <summary>建立無網頁依賴的原生視窗，預設為冰川清透。事件迴圈在視窗關閉後返回。</summary>
 pub fn run(title: &str, draw: impl FnMut(&mut View<'_>) + 'static) -> AppResult {
+    window(title, None, draw)
+}
+/// <summary>以應用指定的完整品牌、明暗、材質、圓角及密度啟動視窗。無須啟用工作區或讀取檔案。</summary>
+pub fn run_styled(
+    title: &str,
+    palette: skin::Palette,
+    draw: impl FnMut(&mut View<'_>) + 'static,
+) -> AppResult {
+    window(title, Some(palette), draw)
+}
+/// <summary>共用視窗與字型初始化。獨立樣式及一般主題共用原生事件迴圈。</summary>
+fn window(
+    title: &str,
+    base: Option<skin::Palette>,
+    draw: impl FnMut(&mut View<'_>) + 'static,
+) -> AppResult {
     eframe::run_native(
         title,
         window_options(),
@@ -190,6 +214,8 @@ pub fn run(title: &str, draw: impl FnMut(&mut View<'_>) + 'static) -> AppResult 
             Ok(Box::new(Window {
                 draw,
                 theme: Theme::default(),
+                base,
+                preview: None,
             }))
         }),
     )

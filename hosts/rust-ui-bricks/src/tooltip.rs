@@ -53,7 +53,7 @@ impl Sheet<'_> {
             width: w,
             height: h,
         } = plan.rect;
-        let ink = hex(0x111827);
+        let ink = self.t.text;
         let offset = plan.arrow.offset_px + 6;
         let arrow = match plan.arrow.attached_side {
             FloatingSide::Top => [
@@ -79,7 +79,7 @@ impl Sheet<'_> {
         };
         self.fill(&arrow, ink);
         self.tile((x, y, w, h), 10, ink, CLEAR);
-        self.fitted((x + 7, y, w - 14, h), label, 12., true, WHITE);
+        self.fitted((x + 7, y, w - 14, h), label, 12., true, self.t.paper);
     }
 }
 impl View<'_> {

@@ -61,6 +61,19 @@ impl<'a> NavBar<'a> {
     }
 }
 impl Sheet<'_> {
+    /// <summary>工作區入口由導覽列和單獨按鈕共用，窄版保留完整的輔助名稱。</summary>
+    fn account_button(&self, b: Box2, name: &str) -> bool {
+        let (right, y, size, _) = b;
+        let t = self.t;
+        self.tile(b, 16, t.faint, t.line);
+        Icon::Office.draw(self, right + 18, y + 16, t.dim);
+        if size > 47 {
+            self.leading((right + 35, y, size - 42, 32), name, 12.6, true, t.dim);
+        }
+
+        self.click(b, name)
+    }
+
     /// <summary>沿用資產目錄的淺底或深底獨立標誌，品牌文字由應用指定。</summary>
     fn bricks_mark(&self, x: i32, y: i32) {
         let dark = self.t.paper.g() < 128;
@@ -104,12 +117,7 @@ impl Sheet<'_> {
             };
             right -= size;
             let b = (right, 16, size, 32);
-            self.tile(b, 16, t.faint, t.line);
-            Icon::Office.draw(self, right + 18, 32, t.dim);
-            if !compact {
-                self.leading((right + 35, 16, size - 42, 32), name, 12.6, true, t.dim);
-            }
-            if self.click(b, name) {
+            if self.account_button(b, name) {
                 action = Some(NavAction::Account);
             }
             right -= 8;
@@ -257,6 +265,13 @@ impl Sheet<'_> {
     }
 }
 impl View<'_> {
+    /// <summary>單獨掛載組織或帳戶入口，回傳點擊意圖，帳戶資料與選單由應用持有。</summary>
+    pub fn account_button(&mut self, name: &str) -> bool {
+        self.block("account", 0., 32., |s, w| {
+            let width = (s.nav_width(name, 12.6) + 49).clamp(78, 186).min(w);
+            s.account_button((0, 0, width, 32), name)
+        })
+    }
     /// <summary>內嵌導覽只占用卡片內的範圍，不會蓋住所在視窗的固定導覽列。</summary>
     pub fn navigation(&mut self, bar: NavBar<'_>) -> Option<NavAction> {
         let width = self.ui.available_width();

@@ -110,6 +110,46 @@ fn pixel(bg: BackgroundSpec, x: f32, y: f32) -> Ink {
 }
 
 impl View<'_> {
+    /// <summary>列出目前色盤的角色和色碼。每個色票可單獨複製，窄窗依實際寬度換行。</summary>
+    pub fn palette_strip(&mut self) {
+        let t = self.t;
+        self.ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = vec2(8., 6.);
+            for (name, ink) in [
+                ("背景", t.bg),
+                ("卡片", t.paper),
+                ("正文", t.text),
+                ("次要", t.dim),
+                ("主色", t.blue),
+                ("反白", t.on),
+                ("選取", t.chosen),
+                ("成功", t.ok),
+                ("危險", t.danger),
+            ] {
+                let code = format!("#{:02X}{:02X}{:02X}", ink.r(), ink.g(), ink.b());
+                let text = format!("{name}  {code}");
+                let fg = auto_foreground(
+                    Color::rgb(ink.r(), ink.g(), ink.b()),
+                    ContrastThreshold::Text,
+                )
+                .unwrap_or(Color::BLACK);
+                let response = ui.add(
+                    egui::Button::new(
+                        egui::RichText::new(text)
+                            .font(sized(ui, 12., true))
+                            .color(bricks_egui::color(fg)),
+                    )
+                    .min_size(vec2(108., 30.))
+                    .fill(ink)
+                    .stroke(egui::Stroke::new(1_f32, t.border)),
+                );
+                if response.on_hover_text("複製色碼").clicked() {
+                    ui.ctx().copy_text(code);
+                }
+            }
+        });
+    }
+
     /// <summary>色票、原生色盤和文字對比值綁定同一色彩。回報使用者是否變更了值。</summary>
     pub fn color_picker(&mut self, key: impl Hash, label: &str, value: &mut Color) -> bool {
         let before = *value;

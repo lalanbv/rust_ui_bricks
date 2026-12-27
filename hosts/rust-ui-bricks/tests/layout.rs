@@ -78,6 +78,7 @@ impl Example {
                     "工作區標題",
                     "窄視窗中的說明文字應自動換行，不會覆蓋主題控制項或延伸到行外。",
                 );
+                page.themes();
                 page.bento("tiles", |i, col| {
                     let area = col.native().available_rect_before_wrap();
                     col.card(i, |ui| {
@@ -288,6 +289,7 @@ fn reflow_keeps_the_same_field_focused() -> Result<(), String> {
         let result = ctx.run(raw, |ctx| {
             show(ctx, &mut Theme::Frost, |page| {
                 page.intro("工作區", &title, "輸入代碼");
+                page.themes();
                 page.bento("cards", |i, col| {
                     col.card("entry", |ui| {
                         ui.input("value", "代碼", &mut values[i]);

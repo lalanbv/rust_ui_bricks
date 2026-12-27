@@ -26,14 +26,15 @@ impl Sheet<'_> {
             let r = (x, b.1 + 3, (b.2 - 4) / count - 3, b.3 - 6);
             if *current == i {
                 self.shadow(r, 9, 2, 5, 28);
-                self.tile(r, 9, t.paper, CLEAR);
+                // 玻璃與深色卡片上的底色相近，以品牌輪廓和反白文字標出選中項目。
+                self.tile(r, 9, t.chosen, t.blue);
             }
             self.fitted(
                 r,
                 label,
                 12.8,
                 true,
-                if *current == i { t.text } else { t.dim },
+                if *current == i { t.marked } else { t.dim },
             );
             if self.click(r, label) {
                 *current = i;
@@ -50,10 +51,15 @@ impl Sheet<'_> {
         self.tile(
             (x, y - 13, 46, 27),
             14,
-            if *on { hex(0x16a34a) } else { t.edge },
+            if *on { t.blue } else { t.edge },
             CLEAR,
         );
-        self.dot(if *on { x + 33 } else { x + 13 }, y, 11., WHITE);
+        self.dot(
+            if *on { x + 33 } else { x + 13 },
+            y,
+            11.,
+            if *on { t.on } else { t.paper },
+        );
         let changed = self.click(b, label);
         if changed {
             *on = !*on;
@@ -315,7 +321,7 @@ impl Sheet<'_> {
         }
         // 先畫完所有節點，再畫選取圈，避免密集序列遮住目前選取位置。
         let (x, y) = pts[selected];
-        self.dot(x, y, 7.5, hex(0xe11d48));
+        self.dot(x, y, 7.5, t.marked);
         self.dot(x, y, 4., t.paper);
         let r = self.hit(
             (b.0 - 10, b.1 - 10, b.2 + 20, b.3 + 20),

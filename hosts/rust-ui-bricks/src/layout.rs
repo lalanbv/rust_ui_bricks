@@ -80,15 +80,10 @@ impl View<'_> {
             self.ui.ctx().request_repaint();
         }
     }
-    /// <summary>標題與說明按實際字寬換行。寬窗將主題列靠右對齊，窄窗移到段落下。</summary>
+    /// <summary>標題與說明按實際字寬換行。配色由外層頁面提供，需要主題選擇器的應用可自行掛載。</summary>
     pub fn intro(&mut self, eyebrow: &str, title: &str, description: &str) {
         let rect = self.ui.available_rect_before_wrap();
-        let inline = rect.width() >= 744.;
-        let width = if inline {
-            rect.width() - 351.
-        } else {
-            rect.width()
-        };
+        let width = rect.width();
         let mut text = self.ui.new_child(
             UiBuilder::new()
                 .id_salt("intro-text")
@@ -108,28 +103,7 @@ impl View<'_> {
             body.typography(description, 14., false, self.t.dim);
         }
         let bottom = text.min_rect().bottom();
-        let theme_origin = if inline {
-            egui::pos2(rect.right() - 326., (bottom - 32.).max(rect.top()))
-        } else {
-            egui::pos2(rect.left(), bottom + 12.)
-        };
-        let mut picker = self
-            .ui
-            .new_child(
-                UiBuilder::new()
-                    .id_salt("intro-themes")
-                    .max_rect(Rect::from_min_max(
-                        theme_origin,
-                        egui::pos2(rect.right(), theme_origin.y + 148.),
-                    )),
-            );
-        View {
-            ui: &mut picker,
-            theme: self.theme,
-            t: self.t,
-        }
-        .themes();
-        let end = picker.min_rect().bottom().max(bottom);
+        let end = bottom;
         self.ui.advance_cursor_after_rect(Rect::from_min_max(
             rect.min,
             egui::pos2(rect.right(), end + 8.),

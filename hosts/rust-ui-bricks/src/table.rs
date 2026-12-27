@@ -146,6 +146,18 @@ impl Sheet<'_> {
         rows: &[[Cell<'_>; N]],
         state: &mut Table<N>,
     ) {
+        self.draw_table(origin, widths, labels, rows, state, true);
+    }
+    /// <summary>單件表格與完整表格共用排序、表頭及資料列，只有分頁區按需保留。</summary>
+    pub(crate) fn draw_table<const N: usize>(
+        &self,
+        origin: (i32, i32),
+        widths: [i32; N],
+        labels: &[&str; N],
+        rows: &[[Cell<'_>; N]],
+        state: &mut Table<N>,
+        footer: bool,
+    ) {
         if N == 0 {
             return;
         }
@@ -246,15 +258,37 @@ impl Sheet<'_> {
                 t.dim,
             );
         }
-        let y = top + height + 12;
+        if !footer {
+            return;
+        }
+        let mut index = p.page_index;
+        if s.pagination(
+            (left, top + height + 12),
+            width,
+            p.total_rows,
+            p.page_size,
+            &mut index,
+        ) {
+            state.engine.set_page_index(index);
+        }
+    }
+    /// <summary>與表格共用的獨立分頁條。筆數縮減時先夾回有效頁，再處理上一頁或下一頁。</summary>
+    fn pagination(
+        &self,
+        (left, y): (i32, i32),
+        width: i32,
+        rows: usize,
+        size: usize,
+        index: &mut usize,
+    ) -> bool {
+        let before = *index;
+        let count = rows.div_ceil(size.max(1)).max(1);
+        *index = (*index).min(count - 1);
+        let s = self;
+        let t = self.t;
         s.leading(
             (left, y, width - 134, 30),
-            &format!(
-                "共  {}  筆  ·  第  {}  /  {}  頁",
-                p.total_rows,
-                p.page_index + 1,
-                p.page_count.max(1)
-            ),
+            &format!("共  {}  筆  ·  第  {}  /  {}  頁", rows, *index + 1, count),
             12.5,
             false,
             t.dim,
@@ -263,18 +297,27 @@ impl Sheet<'_> {
         for (x, prev, label) in [(right - 128, true, "上一頁"), (right - 61, false, "下一頁")]
         {
             let b = (x, y, 61, 30);
-            if if prev { p.can_prev } else { p.can_next } {
+            if if prev { *index > 0 } else { *index + 1 < count } {
                 if s.button(b, label, false, 15) {
-                    state.engine.set_page_index(if prev {
-                        p.page_index - 1
+                    if prev {
+                        *index -= 1;
                     } else {
-                        p.page_index + 1
-                    });
+                        *index += 1;
+                    }
                 }
             } else {
                 s.tile(b, 15, t.neutral, CLEAR);
                 s.text((x + 30, y + 15), C, label, 12.6, true, t.dim);
             }
         }
+        before != *index
+    }
+}
+impl crate::View<'_> {
+    /// <summary>為任意清單提供分頁導覽。頁碼從零起算，零筆時停在第一頁。</summary>
+    pub fn pagination(&mut self, rows: usize, page_size: usize, page: &mut usize) -> bool {
+        self.block("pagination", 320., 30., |s, w| {
+            s.pagination((0, 0), w, rows, page_size, page)
+        })
     }
 }
