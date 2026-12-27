@@ -44,7 +44,7 @@ pub fn tooltip_plan(
 impl Sheet<'_> {
     /// <summary>即使提示被翻轉或推離視窗邊界，箭頭仍朝向實際錨點。</summary>
     pub fn tooltip(&self, plan: FloatingPlan, label: &str) {
-        if plan.hide.reference_hidden || plan.hide.escaped {
+        if plan.hide.reference_hidden || plan.hide.escaped || label.trim().is_empty() {
             return;
         }
         let Rect {
@@ -54,7 +54,11 @@ impl Sheet<'_> {
             height: h,
         } = plan.rect;
         let ink = self.t.text;
-        let offset = plan.arrow.offset_px + 6;
+        let [ox, oy] = plan.origin(12);
+        let offset = match plan.arrow.attached_side {
+            FloatingSide::Top | FloatingSide::Bottom => ox,
+            FloatingSide::Left | FloatingSide::Right => oy,
+        };
         let arrow = match plan.arrow.attached_side {
             FloatingSide::Top => [
                 (x + offset - 6, y + 1),
@@ -104,6 +108,13 @@ impl View<'_> {
         let t = self.palette();
         let ui = self.native();
         let hidden = r.id.with("dismissed");
+        if tip.trim().is_empty() {
+            ui.data_mut(|m| m.remove::<bool>(hidden));
+            return None;
+        }
+        // 即使視口無法容納提示，讀屏仍可從原觸發節點取得等效說明。
+        ui.ctx()
+            .accesskit_node_builder(r.id, |node| node.set_description(tip));
         if r.clicked() {
             r.request_focus();
             ui.data_mut(|m| m.remove::<bool>(hidden));
@@ -116,7 +127,9 @@ impl View<'_> {
             ui.data_mut(|m| m.remove::<bool>(hidden));
             return None;
         }
-        if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+        if !crate::panels::guard_ime(ui.ctx())
+            && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+        {
             ui.data_mut(|m| m.insert_temp(hidden, true));
         }
         if ui.data(|m| m.get_temp::<bool>(hidden).unwrap_or(false)) {

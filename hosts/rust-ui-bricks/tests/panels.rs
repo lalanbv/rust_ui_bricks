@@ -555,3 +555,76 @@ fn step_guard() -> Result<()> {
     assert_eq!(w.state.active_step(), 0);
     Ok(())
 }
+
+/// <summary>原生提示的觸發節點在鍵盤聚焦前就能取得完整說明。空值不開啟且不攔截按鍵。</summary>
+#[test]
+fn tooltip_focus_description_and_blank_content() -> Result<()> {
+    let mut w = Window::new((false, false), |state, ui| {
+        let text = if state.1 {
+            "  "
+        } else {
+            "按下後重新整理"
+        };
+        state.0 = ui.help("資料說明", text, Placement::BottomCenter).is_some();
+    });
+    let tree = w
+        .frame(vec![])
+        .platform_output
+        .accesskit_update
+        .ok_or("缺少節點")?;
+    let trigger = tree
+        .nodes
+        .iter()
+        .find(|(_, n)| n.label() == Some("資料說明"))
+        .ok_or("缺少觸發")?;
+    assert_eq!(trigger.1.description(), Some("按下後重新整理"));
+    w.press(Key::Tab);
+    assert!(w.state.0);
+    w.state.1 = true;
+    w.frame(vec![]);
+    assert!(!w.state.0);
+    w.state.1 = false;
+    w.frame(vec![]);
+    assert!(w.state.0);
+    w.press(Key::Escape);
+    assert!(!w.state.0);
+    Ok(())
+}
+
+/// <summary>跨幀組字保留選單。候選確認不產生命令，下一次跳位離開後按鍵不重播。</summary>
+#[test]
+fn menu_ime_and_tab_preserve_single_delivery() -> Result<()> {
+    use rust_ui_bricks::egui::ImeEvent;
+    let mut w = Window::new(Vec::new(), |log, ui| {
+        let items = [MenuItemSpec {
+            id: 7,
+            label: "下載",
+            disabled: false,
+            separator: false,
+            has_submenu: false,
+        }];
+        if let Some(action) = ui.menu(7, "工具", &items) {
+            log.push(action);
+        }
+    });
+    w.click("工具")?;
+    w.rect("下載")?;
+    w.frame(vec![Event::Ime(ImeEvent::Preedit("ㄓ".into()))]);
+    w.press(Key::Escape);
+    w.rect("下載")?;
+    w.frame(vec![
+        Event::Ime(ImeEvent::Commit("中".into())),
+        Window::<Vec<u64>>::key(Key::Enter, true),
+    ]);
+    w.frame(vec![Window::<Vec<u64>>::key(Key::Enter, false)]);
+    w.rect("下載")?;
+    assert!(w.state.is_empty());
+    w.press(Key::Tab);
+    assert!(w.rect("下載").is_err());
+    assert!(w.state.is_empty());
+    w.click("工具")?;
+    w.rect("下載")?;
+    w.press(Key::Enter);
+    assert_eq!(w.state, [7]);
+    Ok(())
+}

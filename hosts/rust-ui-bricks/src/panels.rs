@@ -8,6 +8,48 @@ use crate::{
 use egui::{Align2, Frame, Key, Modifiers, Response, RichText, Stroke, vec2};
 use std::{hash::Hash, time::Duration};
 
+/// <summary>同一視窗每輪只讀一次輸入法狀態。保留候選文字給原編輯器，組字期間的退出與確認不能冒泡到彈層。</summary>
+pub(crate) fn guard_ime(ctx: &egui::Context) -> bool {
+    let key = egui::Id::new("rust-ui-bricks/overlay-composition").with(ctx.viewport_id());
+    let frame = ctx.cumulative_frame_nr();
+    let previous = ctx.data(|m| m.get_temp::<(u64, bool, bool)>(key));
+    if let Some((n, _, guard)) = previous
+        && n == frame
+    {
+        return guard;
+    }
+    let mut active =
+        previous.is_some_and(|(n, active, _)| active && n.checked_add(1) == Some(frame));
+    let mut guard = active;
+    ctx.input_mut(|input| {
+        for e in &input.events {
+            if let egui::Event::Ime(ime) = e {
+                guard = true;
+                match ime {
+                    egui::ImeEvent::Preedit(text) => active = !text.is_empty(),
+                    egui::ImeEvent::Commit(_) | egui::ImeEvent::Disabled => active = false,
+                    egui::ImeEvent::Enabled => {}
+                }
+            }
+        }
+        active &= input.focused;
+        if guard {
+            input.events.retain(|e| {
+                !matches!(
+                    e,
+                    egui::Event::Key {
+                        key: Key::Escape | Key::Enter,
+                        pressed: true,
+                        ..
+                    }
+                )
+            });
+        }
+    });
+    ctx.data_mut(|m| m.insert_temp(key, (frame, active, guard)));
+    guard
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
     Dialog,
@@ -133,7 +175,11 @@ impl View<'_> {
         let ctx = self.ui.ctx().clone();
         // 前景層存在的最後一幀仍會封鎖背景焦點。待宿主移除該層後再交回。
         let restore = id.with("restore");
-        if ctx.data_mut(|m| m.remove_temp::<bool>(restore)).is_some() {
+        if ctx.data_mut(|m| m.remove_temp::<bool>(restore)).is_some()
+            && trigger.enabled()
+            && self.ui.is_rect_visible(trigger.rect)
+            && ctx.memory(|m| m.focused().is_none_or(|f| f == trigger.id))
+        {
             trigger.request_focus();
         }
         let opening = trigger.clicked();
@@ -142,6 +188,7 @@ impl View<'_> {
         if !active {
             return None;
         }
+        guard_ime(&ctx);
         let t = self.t;
         let size = ctx.content_rect().size();
         let (pivot, width) = match kind {
@@ -227,6 +274,9 @@ impl View<'_> {
         }
         let was_open = open;
         open &= trigger.enabled() && self.ui.is_rect_visible(trigger.rect);
+        if open {
+            guard_ime(&ctx);
+        }
         let t = self.t;
         let w = (ctx.content_rect().width() - 44.).clamp(1., 262.);
         let value = egui::Popup::from_response(&trigger)
@@ -261,6 +311,12 @@ impl View<'_> {
         let mut shown = false;
         let result = self.popover(id, label, |menu| {
             shown = true;
+            let composing = guard_ime(&ctx);
+            if !composing && ctx.input(|i| i.key_pressed(Key::Tab)) {
+                menu.ui.close();
+                active = None;
+                return None;
+            }
             let mut model = MenuEngine::new();
             model.active_index = items
                 .iter()
@@ -270,13 +326,19 @@ impl View<'_> {
                 model.move_next(items);
             }
             let previous = model.active_index;
-            if !opening {
+            if !opening && !composing {
                 ctx.input_mut(|input| {
+                    use crate::{behavior::navigation::MenuKey, tokens::Direction};
+                    let direction = if menu.ui.layout().prefer_right_to_left() {
+                        Direction::Rtl
+                    } else {
+                        Direction::Ltr
+                    };
                     if input.consume_key(Modifiers::NONE, Key::ArrowDown) {
-                        model.move_next(items);
+                        model.key(items, MenuKey::Down, direction, false);
                     }
                     if input.consume_key(Modifiers::NONE, Key::ArrowUp) {
-                        model.move_prev(items);
+                        model.key(items, MenuKey::Up, direction, false);
                     }
                     for e in &input.events {
                         if let egui::Event::Text(s) = e
@@ -340,7 +402,7 @@ impl View<'_> {
                         )
                     });
                 }
-                if row.clicked() {
+                if row.clicked() && !composing {
                     selected = Some(item.id);
                 }
             }
