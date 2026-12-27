@@ -1,0 +1,617 @@
+//! 使用視窗實際的基準點投遞輸入，不直接呼叫按鈕的處理函式。
+use super::*;
+use egui::{Event, Modifiers, PointerButton, Pos2, RawInput, Rect, pos2};
+use std::error::Error;
+struct Fixture {
+    ctx: Context,
+    app: Gallery,
+    viewport: egui::Vec2,
+    scale: f32,
+}
+impl Fixture {
+    /// <summary>先完成字型載入與佈局回合，讓命中測試使用穩定的視窗座標。</summary>
+    fn new() -> Result<Self, Box<dyn Error>> {
+        let ctx = Context::default();
+        ctx.enable_accesskit();
+        let app = Gallery::new(&ctx)?;
+        let mut f = Self {
+            ctx,
+            app,
+            viewport: vec2(1180., 1910.),
+            scale: 2.,
+        };
+        f.frame(vec![]);
+        f.frame(vec![]);
+        Ok(f)
+    }
+    /// <summary>每一回合從原生事件走完整應用程式的繪製與控制項判斷。</summary>
+    fn frame(&mut self, events: Vec<Event>) -> egui::FullOutput {
+        let mut input = RawInput {
+            events,
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.viewport)),
+            ..Default::default()
+        };
+        input
+            .viewports
+            .entry(egui::ViewportId::ROOT)
+            .or_default()
+            .native_pixels_per_point = Some(self.scale);
+        self.ctx.run(input, |ctx| {
+            self.app.draw(ctx, None);
+        })
+    }
+    /// <summary>依序送出移動、按下、拖曳和放開。按下點與放開點相同即為普通點擊。</summary>
+    fn drag(&mut self, start: Pos2, end: Pos2) {
+        let mouse = |pos, pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        self.frame(vec![Event::PointerMoved(start)]);
+        self.frame(vec![mouse(start, true)]);
+        if start != end {
+            self.frame(vec![Event::PointerMoved(start.lerp(end, 0.2))]);
+            self.frame(vec![Event::PointerMoved(end)]);
+        }
+        self.frame(vec![mouse(end, false)]);
+        self.frame(vec![]);
+    }
+    /// <summary>以參考畫面邏輯點觸發按鈕。</summary>
+    fn click(&mut self, x: f32, y: f32) {
+        self.drag(pos2(x, y), pos2(x, y));
+    }
+    /// <summary>以輔助節點的邏輯座標定位，按鈕尺寸和選單位置可隨主題改變。</summary>
+    fn click_label(&mut self, label: &str) -> Result<(), Box<dyn Error>> {
+        self.frame(vec![]);
+        let tree = self
+            .frame(vec![])
+            .platform_output
+            .accesskit_update
+            .ok_or("沒有節點")?;
+        let b = tree
+            .nodes
+            .iter()
+            .find_map(|(_, n)| (n.label() == Some(label)).then(|| n.bounds()).flatten())
+            .ok_or_else(|| format!("找不到 {label}"))?;
+        self.click((b.x0 + b.x1) as f32 / 2., (b.y0 + b.y1) as f32 / 2.);
+        Ok(())
+    }
+    /// <summary>完整按下與放開，防止測試殘留重複按鍵。</summary>
+    fn press(&mut self, key: Key) {
+        let event = |pressed| Event::Key {
+            key,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        self.frame(vec![event(true)]);
+        self.frame(vec![event(false)]);
+    }
+}
+/// <summary>圖一的初值與價格計算。已佔座位不可選，日期區間要求兩個端點。</summary>
+#[test]
+fn quote_and_seat() -> Result<(), Box<dyn Error>> {
+    let mut f = Fixture::new()?;
+    assert_eq!(f.app.total(), 1924);
+    assert_eq!(f.app.calendar.selected_nights(), Some(4));
+    f.click(798., 609.);
+    assert_eq!(f.app.selected, (4, 5));
+    f.click(798., 567.);
+    assert_eq!(f.app.selected, (0, 0));
+    assert_eq!(f.app.total(), 1954);
+    f.click(1130., 391.);
+    assert_eq!(f.app.total(), 3908);
+    f.click(245., 416.);
+    assert_eq!(f.app.total(), 3508);
+    f.click(155., 371.);
+    assert_eq!(f.app.total(), 2300);
+    f.click(794., 375.);
+    assert_eq!(f.app.calendar.selected_nights(), None);
+    f.click(886., 375.);
+    assert_eq!(f.app.calendar.selected_nights(), Some(3));
+    assert_eq!(f.app.total(), 1770);
+    f.click(946., 260.);
+    assert_eq!(
+        (f.app.calendar.view_month, f.app.calendar.view_year),
+        (1, 2027)
+    );
+    f.click(915., 260.);
+    assert_eq!(f.app.calendar.view_month, 12);
+    f.click(1040., 455.);
+    assert!(f.app.modal == Some(Panel::Confirm));
+    f.press(Key::Escape);
+    assert!(f.app.modal.is_none());
+    Ok(())
+}
+/// <summary>驗證欄完整貼上、預算拖動、深淺切換及命令搜尋。</summary>
+#[test]
+fn controls_and_commands() -> Result<(), Box<dyn Error>> {
+    let mut f = Fixture::new()?;
+    f.click(108., 270.);
+    f.frame(vec![Event::Paste(" 12-345".into())]);
+    let mut digits = [0; 5];
+    assert_eq!(f.app.otp.write_filled(&mut digits), 5);
+    assert_eq!(digits, *b"12345");
+    f.press(Key::Backspace);
+    assert!(!f.app.otp.is_complete());
+    f.drag(pos2(119., 481.), pos2(263., 481.));
+    assert_eq!(f.app.budget, 12000);
+    f.click(155., 748.);
+    assert!(f.app.currency.swapped);
+    for (i, x) in [(2, 1040.), (3, 1120.), (1, 950.), (0, 873.)] {
+        f.click(x, 190.);
+        assert_eq!(f.app.theme, i);
+    }
+    f.click(389., 253.);
+    assert!(f.app.modal == Some(Panel::Commands));
+    f.frame(vec![Event::Text("沖繩".into())]);
+    assert_eq!(f.app.commands.query(), "沖繩");
+    f.press(Key::Enter);
+    assert_eq!(f.app.carousel, 2);
+    assert!(f.app.modal.is_none());
+    Ok(())
+}
+/// <summary>輪播支援按鈕、橫向手勢與循環。行程拖動要改變提交順序。</summary>
+#[test]
+fn carousel_and_itinerary() -> Result<(), Box<dyn Error>> {
+    let mut f = Fixture::new()?;
+    f.click(344., 413.);
+    assert_eq!(f.app.carousel, 3);
+    f.click(678., 413.);
+    assert_eq!(f.app.carousel, 0);
+    f.drag(pos2(587., 399.), pos2(392., 406.));
+    assert_eq!(f.app.carousel, 1);
+    f.drag(pos2(669., 673.), pos2(669., 824.));
+    assert_eq!(f.app.sort.committed_slice(), [2, 3, 1, 4]);
+    f.click(669., 673.);
+    f.press(Key::ArrowDown);
+    assert_eq!(f.app.sort.preview_slice(), [3, 2, 1, 4]);
+    f.press(Key::Escape);
+    assert_eq!(f.app.sort.committed_slice(), [2, 3, 1, 4]);
+    Ok(())
+}
+/// <summary>長頁實際捲動後，表頭、分頁、憑證及定位都使用捲動後的點擊位置。</summary>
+#[test]
+fn scroll_and_footer() -> Result<(), Box<dyn Error>> {
+    let mut f = Fixture::new()?;
+    f.viewport = vec2(1180., 920.);
+    f.frame(vec![]);
+    f.frame(vec![]);
+    f.frame(vec![
+        Event::PointerMoved(pos2(502., 460.)),
+        Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: vec2(0., -2200.),
+            modifiers: Modifiers::NONE,
+        },
+    ]);
+    for _ in 0..50 {
+        f.frame(vec![]);
+    }
+    let y = 990.;
+    assert_eq!(f.app.tools.rows()[0].0, "NH-824");
+    f.click(594., 1339. - y);
+    assert_eq!(f.app.tools.rows()[0].0, "BR-116");
+    f.click(637., 1560. - y);
+    assert_eq!(f.app.tools.table.pagination().page_index, 1);
+    f.click(128., 1237. - y);
+    f.frame(vec![Event::Text("大阪".into())]);
+    assert_eq!(f.app.tools.rows().len(), 2);
+    assert_eq!(f.app.tools.table.pagination().page_index, 0);
+    f.click(930., 1272. - y);
+    assert_eq!(f.app.tools.files.len(), 2);
+    f.click(1105., 1420. - y);
+    assert_eq!(f.app.tools.files.len(), 1);
+    f.click(874., 1710. - y);
+    assert_eq!(f.app.tools.side, 2);
+    f.click(895., 1755. - y);
+    assert_eq!(f.app.toast.len(), 3);
+    Ok(())
+}
+/// <summary>縮放和分欄切換時，顯示名稱不可穿過右邊界。由畫面上的標題驗證每個區塊都曾繪製。</summary>
+#[test]
+fn wrap_and_scale() -> Result<(), Box<dyn Error>> {
+    let mut f = Fixture::new()?;
+    for width in [450., 560., 759., 760., 895., 999., 1000., 1180., 1540.] {
+        for scale in [1., 1.25, 2.] {
+            f.scale = scale;
+            f.viewport = vec2(width, 6800.);
+            f.frame(vec![]);
+            let frame = f.frame(vec![]);
+            let mut titles = 0;
+            for shape in frame.shapes {
+                if let egui::Shape::Text(text) = shape.shape {
+                    let label = text.galley.text();
+                    let right = text.pos.x + text.galley.size().x;
+                    assert!(
+                        text.pos.x >= -1. && right <= width + 1.,
+                        "{width} {scale} {label} {:?}..{right}",
+                        text.pos
+                    );
+                    if [
+                        "Bento 匠藝",
+                        "往返總價",
+                        "第 2 天",
+                        "預算上限",
+                        "TanStack Table ·",
+                        "React Dropzone ·",
+                        "Floating UI 箭頭",
+                    ]
+                    .iter()
+                    .any(|s| label.starts_with(s))
+                    {
+                        titles += 1;
+                    }
+                }
+            }
+            assert_eq!(titles, 7, "{width} {scale}");
+        }
+    }
+    Ok(())
+}
+
+/// <summary>以原稿位置核對共用卡片，應用持有選取索引、換算方向與退票確認。</summary>
+#[test]
+fn shared_card_positions_and_actions() -> Result<(), Box<dyn Error>> {
+    let mut f = Fixture::new()?;
+    let before = f.app.toast.len();
+    f.click(125., 630.);
+    assert_eq!(f.app.toast.len(), before + 1);
+    f.click(155., 748.);
+    assert_eq!(f.app.currency.sides()[0], ("日元", "10,000"));
+    f.click(351., 1084.);
+    assert_eq!(f.app.fare_day, 0);
+    f.press(Key::ArrowRight);
+    assert_eq!(f.app.fare_day, 1);
+    f.press(Key::End);
+    assert_eq!(f.app.fare_day, 6);
+    f.click(91., 982.);
+    assert!(f.app.modal == Some(Panel::Refund));
+    f.press(Key::Escape);
+    assert!(f.app.modal.is_none());
+    Ok(())
+}
+
+/// <summary>從原生節點找點擊位置，檢查切頁、檔案、換色與返回展廳。只在隔離目錄寫入。</summary>
+#[test]
+fn settings_round_trip() -> Result<(), Box<dyn Error>> {
+    use rust_ui_bricks::{
+        SettingsCenter,
+        tokens::{BrandPreset, SurfaceStyle, ThemeMode},
+    };
+    let dir = rust_ui_bricks::desktop::PreviewDirectory::new()?;
+    let saved = dir.path().join("settings.json");
+    let mut f = Fixture::new()?;
+    f.app.settings = Some(Box::new(SettingsCenter::at(dir.path())?));
+    f.click(1129., 390.);
+    let quote = f.app.total();
+    f.click(510., 33.);
+    assert!(f.app.editing);
+    f.viewport = vec2(760., 720.);
+    f.frame(vec![]);
+    let press = |f: &mut Fixture, label: &str| -> Result<(), Box<dyn Error>> {
+        let tree = f
+            .frame(vec![])
+            .platform_output
+            .accesskit_update
+            .ok_or("未建立輔助節點")?;
+        let bounds = tree
+            .nodes
+            .iter()
+            .find_map(|(_, n)| {
+                if n.label() == Some(label) {
+                    n.bounds()
+                } else {
+                    None
+                }
+            })
+            .ok_or_else(|| format!("找不到 {label}"))?;
+        f.click(
+            (bounds.x1 + bounds.x0) as f32 / 2.,
+            (bounds.y1 + bounds.y0) as f32 / 2.,
+        );
+        Ok(())
+    };
+    press(&mut f, "北站 · 港區")?;
+    let id = f.app.settings.as_ref().ok_or("無設定")?.draft().station_id;
+    press(&mut f, "北站 · 山城區（暫停服務）")?;
+    press(&mut f, "外觀與品牌 · 紫韻")?;
+    press(&mut f, "表面材質 · 玻璃")?;
+    press(&mut f, "緊湊")?;
+    press(&mut f, "深色模式")?;
+    let current = f.app.settings.as_ref().ok_or("無設定")?;
+    assert_eq!(current.draft().station_id, id);
+    assert_eq!(current.draft().brand, BrandPreset::Plum);
+    assert_eq!(current.draft().mode, ThemeMode::Dark);
+    assert_eq!(current.draft().surface, SurfaceStyle::Glass);
+    assert_ne!(current.saved().brand, BrandPreset::Plum);
+    assert!(!saved.exists());
+    press(&mut f, "儲存設定")?;
+    assert!(saved.exists());
+    let other = SettingsCenter::at(dir.path())?;
+    assert_eq!(other.saved().brand, BrandPreset::Plum);
+    assert_eq!(other.saved().mode, ThemeMode::Dark);
+    assert_eq!(other.saved().surface, SurfaceStyle::Glass);
+    assert_eq!(other.saved().station_id, id);
+    press(&mut f, "外觀與品牌 · 松綠")?;
+    press(&mut f, "放棄變更")?;
+    f.frame(vec![]);
+    f.press(Key::Escape);
+    f.frame(vec![]);
+    assert_eq!(
+        f.app.settings.as_ref().ok_or("無設定")?.draft().brand,
+        BrandPreset::Sage
+    );
+    press(&mut f, "返回上一頁")?;
+    assert!(!f.app.editing && f.app.workspace_theme);
+    assert_eq!(f.app.total(), quote);
+    assert_eq!(
+        f.app.settings.as_ref().ok_or("無設定")?.palette().blue,
+        other.palette().blue
+    );
+    f.viewport = vec2(1180., 920.);
+    f.frame(vec![]);
+    f.frame(vec![]);
+    f.click(866., 190.);
+    assert!(!f.app.workspace_theme);
+
+    // 新視窗毋須先進設定頁。核對真實繪製位置、玻璃底色與點擊範圍一起移動。
+    let mut fresh = Fixture::new()?;
+    fresh.app.restore(Ok(other));
+    assert!(fresh.app.workspace_theme);
+    fresh.frame(vec![]);
+    let frame = fresh.frame(vec![]);
+    let mut cards = vec![];
+    for entry in &frame.shapes {
+        if let egui::Shape::Vec(parts) = &entry.shape {
+            for part in parts {
+                if let egui::Shape::Rect(r) = part
+                    && r.rect.left() == 20.
+                    && r.rect.width() == 270.
+                    && r.fill.a() > 100
+                    && r.fill.a() < 255
+                {
+                    cards.push(r.rect);
+                }
+            }
+        }
+    }
+    assert_eq!(cards.len(), 4);
+    assert_eq!(cards[1].top() - cards[0].bottom(), 12.);
+    assert_eq!(cards[2].top() - cards[1].bottom(), 12.);
+    fresh.click(cards[2].center().x, cards[2].center().y);
+    assert!(fresh.app.currency.swapped);
+    assert_eq!(fresh.app.passengers, 1);
+    Ok(())
+}
+
+/// <summary>核對頂部紀錄入口、原生返回、獨立航班比較命令和嵌入頁的選取保留。</summary>
+#[test]
+fn records_and_flights_are_distinct_destinations() -> Result<(), Box<dyn Error>> {
+    let dir = rust_ui_bricks::desktop::PreviewDirectory::new()?;
+    let mut f = Fixture::new()?;
+    f.app
+        .restore(Ok(rust_ui_bricks::SettingsCenter::at(dir.path())?));
+    f.click(1129., 390.);
+    let quote = f.app.total();
+    f.click(397., 33.);
+    assert!(f.app.browsing);
+    f.click_label("全選本頁")?;
+    f.click_label("查閱 PK-2414 明細")?;
+    f.frame(vec![]);
+    let frame = f.frame(vec![]);
+    assert!(
+        frame
+            .platform_output
+            .accesskit_update
+            .ok_or("無明細")?
+            .nodes
+            .iter()
+            .any(|(_, n)| n.label() == Some("印件明細") && n.is_modal())
+    );
+    f.press(Key::Escape);
+    f.click_label("返回上一頁")?;
+    assert!(!f.app.browsing);
+    assert_eq!(f.app.total(), quote);
+    f.viewport = vec2(1180., 920.);
+    f.frame(vec![]);
+    f.frame(vec![]);
+    f.click(389., 253.);
+    f.frame(vec![Event::Text("紀錄瀏覽器".into())]);
+    f.press(Key::Enter);
+    assert!(f.app.browsing);
+    assert_eq!(
+        f.app
+            .records
+            .as_ref()
+            .ok_or("紀錄未掛載")?
+            .model()
+            .store
+            .selected_count(),
+        5
+    );
+    f.click_label("返回上一頁")?;
+    f.frame(vec![]);
+    f.frame(vec![]);
+    f.click(389., 253.);
+    f.frame(vec![Event::Text("航班比較".into())]);
+    f.press(Key::Enter);
+    // 按鍵放開時已完成捲動。直接核對航班卡標題進入目前視窗。
+    let rendered = f.frame(vec![]);
+    let y = rendered
+        .shapes
+        .iter()
+        .find_map(|part| match &part.shape {
+            egui::Shape::Text(text) if text.galley.text().starts_with("TanStack Table") => {
+                Some(text.pos.y)
+            }
+            _ => None,
+        })
+        .ok_or("航班標題未進入視窗")?;
+    assert!((65.0..220.).contains(&y), "航班標題在 {y}");
+    assert!(!f.app.browsing);
+    assert_eq!(std::fs::read_dir(dir.path())?.count(), 0);
+    Ok(())
+}
+
+/// <summary>由導覽列及命令開啟同一個圖鑑。返回保留先前的旅費與選座，預覽主題不影響展廳。</summary>
+#[test]
+fn catalog_routes() -> Result<(), Box<dyn Error>> {
+    let mut f = Fixture::new()?;
+    f.click(1129., 390.);
+    let initial = (f.app.total(), f.app.selected, f.app.theme);
+    f.click(610., 32.);
+    assert!(f.app.exploring);
+    f.click_label("深空冰川")?;
+    assert_eq!(f.app.catalog_theme, Some(rust_ui_bricks::Theme::Midnight));
+    f.click_label("返回上一頁")?;
+    assert!(!f.app.exploring);
+    assert_eq!((f.app.total(), f.app.selected, f.app.theme), initial);
+    f.frame(vec![]);
+    f.click(389., 253.);
+    f.frame(vec![Event::Text("元件圖鑑".into())]);
+    f.press(Key::Enter);
+    assert!(f.app.exploring);
+    assert_eq!(
+        f.app.catalog_theme,
+        Some(rust_ui_bricks::Theme::ALL[initial.2])
+    );
+    f.click_label("展廳快速定位")?;
+    f.click_label("輪播、行程與趨勢")?;
+    assert!(!f.app.exploring);
+    assert_eq!((f.app.total(), f.app.selected, f.app.theme), initial);
+    Ok(())
+}
+
+/// <summary>以共用開關和主題選項操作工坊，關閉後展廳會沿用修改。</summary>
+#[test]
+fn studio_uses_shared_controls() -> Result<(), Box<dyn Error>> {
+    let mut f = Fixture::new()?;
+    f.click(731., 32.);
+    assert!(f.app.modal == Some(Panel::Studio));
+    f.click_label("票價數字平滑過渡")?;
+    assert!(!f.app.motion);
+    f.press(Key::Escape);
+    assert!(f.app.modal.is_none());
+    assert!(!f.app.motion);
+    Ok(())
+}
+
+/// <summary>由展廳點進工作台，操作卡片中的表單、版面和復原，核對往返後的選座和總價。</summary>
+#[test]
+fn workbench_keeps_live_state() -> Result<(), Box<dyn Error>> {
+    let mut f = Fixture::new()?;
+    let original = f.app.board.layout();
+    let total = f.app.total();
+    let selected = f.app.selected;
+    f.click_label("工作台")?;
+    assert!(f.app.working);
+    f.click_label("只看直飛")?;
+    assert_eq!(f.app.total(), total - 200);
+    f.click_label("置頂 往返日期")?;
+    let pinned = f.app.board.layout();
+    assert_eq!(pinned[0], ("dates", 0, true));
+    f.click_label("移動 航班偏好，空白鍵取放，方向鍵定位")?;
+    f.press(Key::ArrowRight);
+    f.press(Key::Space);
+    let moved = f.app.board.layout();
+    assert_eq!(moved[1], ("flight", 1, false));
+    f.click_label("復原")?;
+    assert_eq!(f.app.board.layout(), pinned);
+    f.click_label("重做")?;
+    assert_eq!(f.app.board.layout(), moved);
+    f.click_label("返回展廳")?;
+    assert!(!f.app.working);
+    assert_eq!(f.app.total(), total - 200);
+    assert_eq!(f.app.selected, selected);
+    f.click_label("工作台")?;
+    assert_eq!(f.app.board.layout(), moved);
+    f.click_label("還原版面")?;
+    assert_eq!(f.app.board.layout(), original);
+    assert!(!f.app.direct);
+    f.click_label("查看航班")?;
+    assert!(!f.app.working);
+    Ok(())
+}
+
+/// <summary>從展廳操作儲存與讀回。重開後只還原跨欄排列、置頂狀態，行程和復原歷史保持初值。</summary>
+#[test]
+fn board_window_round_trip() -> Result<(), Box<dyn Error>> {
+    let dir = rust_ui_bricks::desktop::PreviewDirectory::new()?;
+    let open = || -> Result<Fixture, Box<dyn Error>> {
+        let mut f = Fixture::new()?;
+        f.app
+            .restore(rust_ui_bricks::SettingsCenter::at(dir.path()));
+        f.click_label("工作台")?;
+        Ok(f)
+    };
+    let mut f = open()?;
+    let original = f.app.board.layout();
+    f.click_label("只看直飛")?;
+    f.click_label("置頂 往返日期")?;
+    f.click_label("移動 航班偏好，空白鍵取放，方向鍵定位")?;
+    f.press(Key::ArrowRight);
+    f.press(Key::Space);
+    let saved = f.app.board.layout();
+    let path = dir.path().join("board-journey.json");
+    assert!(!path.exists());
+    f.click_label("儲存版面")?;
+    assert!(path.is_file());
+    assert!(!dir.path().join("settings.json").exists());
+    assert!(!f.app.direct);
+    drop(f);
+    let mut f = open()?;
+    assert_eq!(f.app.board.layout(), saved);
+    assert!(f.app.direct);
+    assert!(!f.app.board.can_undo());
+    f.click_label("還原版面")?;
+    assert_eq!(f.app.board.layout(), original);
+    f.click_label("讀回版面")?;
+    assert_eq!(f.app.board.layout(), saved);
+    f.click_label("復原")?;
+    assert_eq!(f.app.board.layout(), original);
+    for pressed in [true, false] {
+        f.frame(vec![Event::Key {
+            key: Key::S,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::COMMAND,
+        }]);
+    }
+    assert_eq!(open()?.app.board.layout(), original);
+    Ok(())
+}
+
+/// <summary>第二個視窗儲存時不會蓋掉第一個視窗的更新。使用者可讀回，再復原至自己未儲存的排列。</summary>
+#[test]
+fn board_stale_window() -> Result<(), Box<dyn Error>> {
+    let dir = rust_ui_bricks::desktop::PreviewDirectory::new()?;
+    let mut a = Fixture::new()?;
+    let mut b = Fixture::new()?;
+    for f in [&mut a, &mut b] {
+        f.app
+            .restore(rust_ui_bricks::SettingsCenter::at(dir.path()));
+        f.click_label("工作台")?;
+    }
+    a.click_label("置頂 往返日期")?;
+    a.click_label("儲存版面")?;
+    let path = dir.path().join("board-journey.json");
+    let original = std::fs::read(&path)?;
+    b.click_label("置頂 航班偏好")?;
+    let local = b.app.board.layout();
+    assert_ne!(local, a.app.board.layout());
+    b.click_label("儲存版面")?;
+    assert_eq!(std::fs::read(&path)?, original);
+    assert_eq!(b.app.board.layout(), local);
+    b.click_label("讀回版面")?;
+    assert_eq!(b.app.board.layout(), a.app.board.layout());
+    b.click_label("復原")?;
+    assert_eq!(b.app.board.layout(), local);
+    b.click_label("儲存版面")?;
+    a.click_label("讀回版面")?;
+    assert_eq!(a.app.board.layout(), local);
+    Ok(())
+}

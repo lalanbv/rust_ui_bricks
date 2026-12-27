@@ -1,0 +1,216 @@
+//! 鏽磚原生 Rust 桌面元件庫。從單一套件取得視窗、自動排版元件、主題和底層控制模型。
+//!
+//! ~~~no_run
+//! use rust_ui_bricks::prelude::*;
+//!
+//! /// <summary>應用持有自己的資料，框架負責視窗、事件、樣式與重繪。</summary>
+//! fn main() -> AppResult {
+//!     let mut enabled = true;
+//!     run("工作區", move |ui| {
+//!         ui.card("preferences", |card| {
+//!             card.title("訊息設定");
+//!             card.switch("到期提醒", &mut enabled);
+//!         });
+//!     })
+//! }
+//! ~~~
+#![forbid(unsafe_code)]
+// 圖鑑中的範例同時也是外部專案的完整來源，兩種編譯位置共用公開套件名稱。
+#[cfg(feature = "catalog")]
+extern crate self as rust_ui_bricks;
+#[cfg(feature = "catalog")]
+pub mod catalog;
+#[cfg(feature = "settings")]
+pub mod desktop;
+#[cfg(feature = "settings")]
+mod workspace;
+#[cfg(feature = "settings")]
+pub use desktop::{RecordBrowser, SettingsCenter, run_records, run_settings};
+#[cfg(feature = "settings")]
+pub use workspace::Workspace;
+mod actions;
+mod board;
+pub use board::Board;
+#[cfg(feature = "settings")]
+pub use board::BoardStore;
+mod agenda;
+pub use agenda::{AgendaIcon, AgendaItem};
+mod design;
+mod feedback;
+mod gestures;
+mod hierarchy;
+mod panels;
+mod play;
+pub use hierarchy::TreeEvent;
+pub use play::DialogueEvent;
+mod rows;
+pub use rows::{ListEvent, ListRow};
+mod cards;
+mod carousel;
+pub use bricks_components::{
+    AmountText, ButtonGroupSpec, ContextMenuSpec, CurrencySwapSpec, ExchangeRate, KbdSpec,
+    LinkSpec, PriceTrendCardSpec, SemanticTone, WeatherCardSpec,
+};
+pub use bricks_tokens::MountId;
+pub use cards::WeatherIcon;
+mod options;
+pub use options::OptionTile;
+mod icons;
+mod layout;
+mod navigation;
+pub use icons::Icon;
+pub use navigation::{NavAction, NavBar, NavItem};
+mod commands;
+pub use commands::{Command, CommandPalette};
+mod disclosure;
+mod fields;
+mod numeric;
+mod picker;
+pub use bricks_components::Checked;
+pub use fields::TagEditor;
+pub use picker::Picker;
+mod documents;
+pub use documents::{Document, DocumentError, DocumentSource, Documents, DropEvent};
+mod flow;
+pub use flow::AnimatedNumber;
+mod tooltip;
+pub use tooltip::tooltip_plan;
+mod notices;
+mod order;
+pub use order::OrderEvent;
+mod table;
+pub use notices::Notices;
+pub use table::{Cell, Table};
+pub mod skin;
+mod surface;
+pub use carousel::{Cover, Slide};
+pub use surface::CardStyle;
+mod view;
+mod widgets;
+pub use bricks_behavior as behavior;
+pub use bricks_components as components;
+pub use bricks_egui as controls;
+pub use bricks_list_data as list;
+pub use bricks_tokens as tokens;
+pub use eframe;
+pub use egui;
+pub use view::{Theme, View};
+pub use widgets::DateEvent;
+pub mod prelude {
+    pub use crate::Board;
+    pub use crate::DialogueEvent;
+    pub use crate::TreeEvent;
+    pub use crate::behavior::{
+        CalendarEngine, CalendarMode, CivilDate, ComboboxOption, NumberFlowEngine, Orientation,
+        OtpEngine, OtpPattern, Placement, RangeSliderEngine, RateEngine, SeatMapEngine, SeatState,
+        SeatTier, SortableEngine, StepperEngine, TimePickerEngine,
+    };
+    pub use crate::behavior::{
+        InfiniteScrollEngine, InfiniteScrollPhase, PullRefreshEngine, PullRefreshPhase,
+        SwipeCellEngine, SwipeSide, TransferEngine, TransferPane,
+    };
+    pub use crate::behavior::{MenuItemSpec, StepStatus, TreeCheckState, TreeEngine};
+    pub use crate::components::{
+        AchievementToastSpec, BubbleKind, CharacterCardSpec, ComicPanelSpec, DialogueBoxSpec,
+        HudBarSpec, ImageFrameSpec, InventorySlotSpec, ItemRarity, LeaderboardSpec,
+        MinimapRadarSpec, QuestTrackerSpec, SkillHotbarSpec, SpeechBubbleSpec,
+    };
+    pub use crate::components::{
+        AlertDialogSpec, AvatarSpec, BreadcrumbSpec, CalloutSpec, HoverCardSpec, ResultSpec,
+        SkeletonSpec, TimelineItemSpec, TimelineSpec,
+    };
+    pub use crate::components::{
+        DateRangeState, DateState, NumberState, NumberStepperSpec, RangeSliderSpec, RangeState,
+        RateSpec, RatingState, SegmentState, SegmentedControlSpec,
+    };
+    pub use crate::skin::Palette;
+    pub use crate::tokens::{
+        BackgroundSpec, Color, ImageAssetId, ImageFit, ImageLayerSpec, PatternKind, StyleArchetype,
+    };
+    pub use crate::tokens::{BrandPreset, Density, RadiusScale, SurfaceStyle, ThemeMode};
+    pub use crate::tokens::{CollectionRevision, RequestId};
+    pub use crate::{
+        AgendaIcon, AgendaItem, AmountText, AnimatedNumber, AppResult, ButtonGroupSpec, CardStyle,
+        Cell, Checked, Command, CommandPalette, ContextMenuSpec, Cover, CurrencySwapSpec,
+        DateEvent, Document, DocumentError, DocumentSource, Documents, DropEvent, ExchangeRate,
+        Icon, KbdSpec, LinkSpec, ListEvent, ListRow, MountId, NavAction, NavBar, NavItem, Notices,
+        OptionTile, OrderEvent, Picker, PriceTrendCardSpec, SemanticTone, Slide, Table, TagEditor,
+        Theme, View, WeatherCardSpec, WeatherIcon, run, show, show_styled,
+    };
+    #[cfg(feature = "settings")]
+    pub use crate::{
+        BoardStore, RecordBrowser, SettingsCenter, Workspace, run_records, run_settings,
+    };
+}
+pub type AppResult = eframe::Result;
+struct Window<F> {
+    draw: F,
+    theme: Theme,
+}
+impl<F: FnMut(&mut View<'_>)> eframe::App for Window<F> {
+    /// <summary>視窗的一次輸入與繪製。業務資料由呼叫端閉包持有。</summary>
+    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        show(ctx, &mut self.theme, &mut self.draw);
+    }
+}
+/// <summary>表單與完整工作區使用相同的初始視窗尺寸。</summary>
+fn window_options() -> eframe::NativeOptions {
+    eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size([1120., 760.])
+            .with_min_inner_size([360., 400.]),
+        ..Default::default()
+    }
+}
+/// <summary>建立無網頁依賴的原生視窗，預設為冰川清透。事件迴圈在視窗關閉後返回。</summary>
+pub fn run(title: &str, draw: impl FnMut(&mut View<'_>) + 'static) -> AppResult {
+    eframe::run_native(
+        title,
+        window_options(),
+        Box::new(move |cc| {
+            skin::fonts(&cc.egui_ctx);
+            Ok(Box::new(Window {
+                draw,
+                theme: Theme::default(),
+            }))
+        }),
+    )
+}
+/// <summary>已有原生事件迴圈時，每幀可直接呼叫此入口。建立上下文時先執行一次 skin::fonts。</summary>
+pub fn show(ctx: &egui::Context, theme: &mut Theme, draw: impl FnOnce(&mut View<'_>)) {
+    let t = theme.palette();
+    page(ctx, theme, t, draw);
+}
+
+/// <summary>使用已保存的品牌與材質。選擇內建配色只修改暫時值，清除後即可切回工作區外觀。</summary>
+pub fn show_styled(
+    ctx: &egui::Context,
+    base: skin::Palette,
+    preview: &mut Option<Theme>,
+    draw: impl FnOnce(&mut View<'_>),
+) {
+    let t = preview.map_or(base, Theme::palette);
+    page(ctx, preview, t, draw);
+}
+
+/// <summary>根頁面一次取得完整色盤，捲動區、頁首和子控制項不會出現不同輪的外觀。</summary>
+fn page(
+    ctx: &egui::Context,
+    theme: &mut dyn view::ThemeTarget,
+    t: skin::Palette,
+    draw: impl FnOnce(&mut View<'_>),
+) {
+    egui::CentralPanel::default()
+        .frame(egui::Frame::NONE.fill(t.bg).inner_margin(20))
+        .show(ctx, |ui| {
+            egui::ScrollArea::vertical()
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    let mut page = View::using(ui, theme, t);
+                    draw(&mut page);
+                });
+        });
+}
+
+mod snapshot;
+pub use snapshot::{prepare_capture_input, snapshot, write_png};

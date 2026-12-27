@@ -1,0 +1,87 @@
+[package]
+name = "bricks-egui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# 兩個應用共用視窗實作。以設定中心的例子執行一次共同測試。
+[[example]]
+name = "egui_settings"
+# <summary>以獨立宿主程序開啟參考應用。</summary>
+path = "../rust-ui-bricks/examples/settings.rs"
+test = true
+required-features = ["full"]
+
+[[test]]
+name = "dialog"
+required-features = ["full"]
+
+[[test]]
+name = "input"
+required-features = ["full"]
+
+[[test]]
+name = "number_stepper"
+required-features = ["full"]
+
+[[test]]
+name = "palette"
+required-features = ["full"]
+
+[[test]]
+name = "record_detail"
+required-features = ["full"]
+
+[[test]]
+name = "tooltip"
+required-features = ["full"]
+
+[[example]]
+name = "egui_layout"
+required-features = ["full"]
+
+[[example]]
+name = "egui_records"
+required-features = ["full"]
+
+[lints]
+workspace = true
+
+[features]
+default = ["full"]
+full = ["dep:bricks-resolve", "dep:bricks-adapters", "bricks-components/full", "button", "switch", "badge", "checkbox", "radio_group", "slider", "select", "text_field", "textarea", "password", "combobox", "otp_input", "date_picker", "date_range_picker", "number_stepper", "segmented_control", "range_slider", "rate"]
+button = ["bricks-components/button"]
+switch = ["bricks-components/switch"]
+badge = ["bricks-components/badge"]
+
+checkbox = ["bricks-components/checkbox"]
+radio_group = ["bricks-components/radio_group"]
+slider = ["bricks-components/slider"]
+range_slider = ["bricks-components/range_slider"]
+rate = ["bricks-components/rate"]
+select = ["bricks-components/select"]
+combobox = ["bricks-components/combobox"]
+otp_input = ["bricks-components/otp_input"]
+date_picker = ["bricks-components/date_picker"]
+segmented_control = ["bricks-components/segmented_control"]
+number_stepper = ["bricks-components/number_stepper"]
+date_range_picker = ["bricks-components/date_range_picker"]
+text_field = ["bricks-components/text_field"]
+textarea = ["bricks-components/textarea"]
+password = ["bricks-components/password"]
+
+[dependencies]
+bricks-resolve = { workspace = true, optional = true }
+bricks-tokens.workspace = true
+bricks-components = { path = "../../crates/bricks-components", default-features = false }
+bricks-adapters = { workspace = true, optional = true }
+egui = { version = "=0.33.3", features = ["accesskit"] }
+
+[dev-dependencies]
+# 範例直接使用桌面套件的入口。適配器本身不依賴應用與視窗。
+rust-ui-bricks = { path = "../rust-ui-bricks" }
+bricks-workbench.workspace = true
+eframe = { version = "=0.33.3", default-features = false, features = ["default_fonts", "glow", "x11", "wayland", "accesskit"] }
+tempfile = "3"
+png = "=0.18.1"

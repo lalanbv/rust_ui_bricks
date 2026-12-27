@@ -1,0 +1,58 @@
+[package]
+name = "rust-ui-bricks"
+description = "鏽磚原生 Rust 桌面組件庫"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["settings"]
+# 只在應用要求內嵌圖鑑時，才把範例和程式碼編入元件庫。
+catalog = []
+settings = ["dep:bricks-workbench","dep:bricks-adapters"]
+
+[dependencies]
+bricks-adapters = { workspace = true, optional = true }
+bricks-workbench = { workspace = true, optional = true }
+bricks-behavior.workspace = true
+bricks-tokens.workspace = true
+bricks-components.workspace = true
+bricks-list-data.workspace = true
+bricks-egui = { path = "../bricks-egui" }
+egui = { version = "=0.33.3", features = ["accesskit"] }
+eframe = { version = "=0.33.3", default-features = false, features = ["default_fonts", "glow", "x11", "wayland", "accesskit"] }
+ttf-parser = "=0.25.1"
+
+png = "=0.18.1"
+
+[[example]]
+name = "egui_bento"
+required-features = ["settings"]
+test = true
+
+[[example]]
+name = "settings"
+required-features = ["settings"]
+
+[[example]]
+name = "workspace"
+required-features = ["settings"]
+
+[[example]]
+name = "board"
+required-features = ["settings"]
+
+[[example]]
+name = "records"
+required-features = ["settings"]
+
+[[example]]
+name = "catalog"
+test = true
+
+[dev-dependencies]
+tempfile = "3"

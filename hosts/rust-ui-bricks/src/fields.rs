@@ -1,0 +1,281 @@
+//! 表單輸入使用與工作區相同的編輯器與色盤，欄位值由應用持有。
+use crate::{Checked, View, behavior::TagInputEngine, controls::Composition};
+use egui::{Key, Modifiers, RichText, Stroke, TextEdit, vec2};
+use std::hash::Hash;
+
+/// <summary>固定上限的標籤編輯器。核心負責重複檢查和容量，顯示層保留原始大小寫。</summary>
+pub struct TagEditor<const N: usize> {
+    values: Vec<String>,
+    engine: TagInputEngine<N>,
+    draft: String,
+    error: Option<&'static str>,
+    composition: Composition,
+}
+
+impl<const N: usize> Default for TagEditor<N> {
+    /// <summary>建立空清單，預設不允許重複。</summary>
+    fn default() -> Self {
+        Self {
+            values: Vec::new(),
+            engine: TagInputEngine::default(),
+            draft: String::new(),
+            error: None,
+            composition: Composition::default(),
+        }
+    }
+}
+impl<const N: usize> TagEditor<N> {
+    /// <summary>取得已確認的文字，未完成的輸入不會出現在結果中。</summary>
+    pub fn values(&self) -> &[String] {
+        &self.values
+    }
+    /// <summary>可供程式回填初始標籤。驗證失敗時不修改既有結果。</summary>
+    pub fn add(&mut self, text: &str) -> Result<(), crate::tokens::BricksError> {
+        self.engine.add_tag(text)?;
+        self.values.push(text.trim().to_owned());
+        self.error = None;
+        Ok(())
+    }
+    /// <summary>只有成功移除才同步刪除顯示文字。</summary>
+    pub fn remove(&mut self, index: usize) -> bool {
+        if self.engine.remove_at(index).is_err() {
+            return false;
+        }
+        self.values.remove(index);
+        self.error = None;
+        true
+    }
+}
+/// <summary>核取與單選共用按下、停留和停用外觀。調整區域內的原生筆刷，保留宿主輸入與無障礙語義。</summary>
+pub(crate) fn choice_skin(ui: &mut egui::Ui, t: crate::skin::Palette, selected: bool) {
+    let styles = &mut ui.visuals_mut().widgets;
+    for (style, interactive) in [
+        (&mut styles.inactive, false),
+        (&mut styles.hovered, true),
+        (&mut styles.active, true),
+        (&mut styles.open, true),
+    ] {
+        style.bg_fill = if selected {
+            t.blue
+        } else if interactive {
+            t.chosen
+        } else {
+            t.paper
+        };
+        style.bg_stroke = Stroke::new(
+            1.2_f32,
+            if selected || interactive {
+                t.blue
+            } else {
+                t.border
+            },
+        );
+        style.fg_stroke = Stroke::new(1.8_f32, if selected { t.on } else { t.blue });
+        style.corner_radius = t.cards.control_radius(5).into();
+    }
+}
+impl View<'_> {
+    /// <summary>多行輸入。行數決定初始高度，長度限制依 Unicode 字元數計算。</summary>
+    pub fn textarea(
+        &mut self,
+        key: impl Hash,
+        label: &str,
+        value: &mut String,
+        rows: u8,
+        limit: usize,
+    ) -> bool {
+        let id = self.ui.make_persistent_id(("textarea", key));
+        let editor = TextEdit::multiline(value)
+            .desired_rows(usize::from(rows.max(1)))
+            .char_limit(limit);
+        let r = self.text_editor(id, label, editor, false);
+        self.ui
+            .ctx()
+            .accesskit_node_builder(id, |n| n.set_label(label));
+        r.changed()
+    }
+    /// <summary>預設以遮罩輸入。應用持有顯示偏好，切換顯示不視為文字變更。</summary>
+    pub fn password(
+        &mut self,
+        key: impl Hash,
+        label: &str,
+        value: &mut String,
+        revealed: &mut bool,
+    ) -> bool {
+        let id = self.ui.make_persistent_id(("password", key));
+        // 必須在建立原生輸入框以前撤銷，避免失焦的第一幀仍有可見原文。
+        let can_reveal = crate::controls::password_can_reveal(self.ui);
+        *revealed &= can_reveal;
+        let response = self.text_editor(
+            id,
+            label,
+            TextEdit::singleline(value).password(!*revealed),
+            false,
+        );
+        self.ui
+            .ctx()
+            .accesskit_node_builder(id, |n| n.set_label(label));
+        if self
+            .toolbar_button(
+                if *revealed {
+                    "隱藏密碼"
+                } else {
+                    "顯示密碼"
+                },
+                88.,
+                false,
+                can_reveal,
+            )
+            .clicked()
+        {
+            *revealed = !*revealed;
+            self.ui.ctx().request_repaint();
+        }
+        response.changed()
+    }
+    /// <summary>部分選取時啟動即全選。清單可在下一輪依實際內容重新計算三態。</summary>
+    pub fn checkbox(&mut self, label: &str, state: &mut Checked) -> bool {
+        let t = self.t;
+        let mut on = *state == Checked::On;
+        let r = self
+            .ui
+            .scope(|ui| {
+                choice_skin(ui, t, *state != Checked::Off);
+                ui.spacing_mut().icon_width = 20.;
+                ui.spacing_mut().icon_spacing = 9.;
+                ui.add(
+                    egui::Checkbox::new(&mut on, RichText::new(label).size(14.).color(t.text))
+                        .indeterminate(*state == Checked::Mixed),
+                )
+            })
+            .inner;
+        if r.changed() {
+            *state = if on { Checked::On } else { Checked::Off };
+        }
+        self.ui.ctx().accesskit_node_builder(r.id, |n| {
+            use egui::accesskit::Toggled;
+            n.set_label(label);
+            n.set_toggled(match *state {
+                Checked::On => Toggled::True,
+                Checked::Off => Toggled::False,
+                Checked::Mixed => Toggled::Mixed,
+            });
+        });
+        r.changed()
+    }
+    /// <summary>可複選的篩選膠囊。每顆獨立反映目前是否啟用。</summary>
+    pub fn filter_chip(&mut self, label: &str, active: &mut bool) -> bool {
+        let t = self.t;
+        let text = RichText::new(label)
+            .size(13.)
+            .color(if *active { t.marked } else { t.text });
+        let r = self.ui.add(
+            egui::Button::new(text)
+                .wrap()
+                .min_size(vec2(62., 32.))
+                .corner_radius(t.cards.control_radius(16))
+                .fill(if *active { t.chosen } else { t.paper })
+                .stroke(Stroke::new(1_f32, if *active { t.blue } else { t.border })),
+        );
+        if r.clicked() {
+            *active = !*active;
+        }
+        self.ui.ctx().accesskit_node_builder(r.id, |n| {
+            n.set_label(label);
+            n.set_toggled((*active).into());
+        });
+        r.clicked()
+    }
+    /// <summary>顯示可移除標籤，啟動時回傳移除請求，不直接刪除應用資料。</summary>
+    pub fn tag(&mut self, label: &str) -> bool {
+        let t = self.t;
+        let r = self.ui.add(
+            egui::Button::new(
+                RichText::new(format!(" {label}   × "))
+                    .size(13.)
+                    .color(t.marked),
+            )
+            .min_size(vec2(0., 30.))
+            .wrap()
+            .corner_radius(t.cards.control_radius(11))
+            .fill(t.chosen)
+            .stroke(Stroke::NONE),
+        );
+        self.ui
+            .ctx()
+            .accesskit_node_builder(r.id, |n| n.set_label(format!("移除 {label}")));
+        r.clicked()
+    }
+    /// <summary>回傳已確認的標籤是否有改變。退格只在原本已空白時刪除最後一項。</summary>
+    pub fn tag_input<const N: usize>(
+        &mut self,
+        key: impl Hash,
+        label: &str,
+        state: &mut TagEditor<N>,
+    ) -> bool {
+        let id = self.ui.make_persistent_id(("tag-input", key));
+        let mut remove = None;
+        if !state.values.is_empty() {
+            self.toolbar(|bar| {
+                for (i, text) in state.values.iter().enumerate() {
+                    if bar.tag(text) {
+                        remove = Some(i);
+                    }
+                }
+            });
+        }
+        let ctx = self.ui.ctx().clone();
+        let composing = state.composition.begin(&ctx, &[(id, &state.draft)]);
+        let focused = ctx.memory(|m| m.has_focus(id)) && self.ui.is_enabled();
+        // 確認候選的同一幀不能再新增標籤，也不可吞掉其他欄位的按鍵。
+        let submit =
+            focused && !composing && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter));
+        let pop = focused
+            && !composing
+            && state.draft.is_empty()
+            && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Backspace));
+        let r = state.composition.edit(&ctx, id, &mut state.draft, |text| {
+            self.input_response(id, label, text, state.error.is_some())
+        });
+        state.composition.check_focus(&ctx);
+        ctx.accesskit_node_builder(id, |n| n.set_label(label));
+        if r.changed() {
+            state.error = None;
+        }
+        let mut changed = remove.is_some_and(|i| state.remove(i));
+        if pop && state.engine.backspace_on_empty() {
+            state.values.pop();
+            state.error = None;
+            changed = true;
+        }
+        let clicked = self
+            .toolbar_button(
+                "加入標籤",
+                88.,
+                false,
+                !state.draft.trim().is_empty() && !composing,
+            )
+            .clicked();
+        if submit || clicked {
+            let text = std::mem::take(&mut state.draft);
+            if let Err(error) = state.add(&text) {
+                state.draft = text;
+                state.error = Some(match error.code {
+                    "tag_input.duplicate" => "已有相同標籤",
+                    "tag_input.capacity_full" => "已達標籤數量上限",
+                    _ => "請輸入標籤文字",
+                });
+            } else {
+                changed = true;
+            }
+            r.request_focus();
+        }
+        if let Some(error) = state.error {
+            self.note(error);
+        }
+        if changed {
+            ctx.request_repaint();
+        }
+        changed
+    }
+}

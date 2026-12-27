@@ -1,0 +1,446 @@
+//! 相同色盤、焦點回復和視口限制的彈層。每個觸發器以所在容器與資料鍵隔離。
+use crate::{
+    View,
+    behavior::{MenuEngine, MenuItemSpec},
+    components::{AlertDialogSpec, HoverCardSpec},
+    skin::*,
+};
+use egui::{Align2, Frame, Key, Modifiers, Response, RichText, Stroke, vec2};
+use std::{hash::Hash, time::Duration};
+
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Dialog,
+    Alert,
+    Drawer,
+    Sheet,
+}
+
+/// <summary>以卡片色盤建立浮層，明暗主題共用陰影與邊緣。</summary>
+fn surface(t: Palette, padding: i8) -> Frame {
+    Frame::NONE
+        .fill(t.paper)
+        .inner_margin(padding)
+        .corner_radius(t.cards.control_radius(18))
+        .stroke(Stroke::new(1_f32, t.line))
+        .shadow(egui::epaint::Shadow {
+            offset: [0, 6],
+            blur: 22,
+            spread: 0,
+            color: Ink::from_black_alpha(28),
+        })
+}
+impl View<'_> {
+    /// <summary>讓重複的觸發文字也能各自維持開關狀態及焦點。</summary>
+    fn trigger(&mut self, key: egui::Id, label: &str) -> Response {
+        let w = (self
+            .ui
+            .painter()
+            .layout_no_wrap(label.to_owned(), sized(self.ui, 14., true), self.t.text)
+            .size()
+            .x
+            + 36.)
+            .min(self.ui.available_width());
+        self.ui
+            .push_id(key, |ui| {
+                View {
+                    ui,
+                    t: self.t,
+                    theme: self.theme,
+                }
+                .toolbar_button(label, w, false, true)
+            })
+            .inner
+    }
+    /// <summary>顯示對話框。內容回傳 Some 時提交，退出或按背景則無結果。</summary>
+    pub fn dialog<R>(
+        &mut self,
+        key: impl Hash,
+        trigger: &str,
+        title: &str,
+        body: impl FnOnce(&mut View<'_>) -> Option<R>,
+    ) -> Option<R> {
+        self.modal(key, trigger, title, Kind::Dialog, |ui, _| body(ui))
+    }
+    /// <summary>從右側開啟抽屜，內容過長時僅在抽屜內捲動。</summary>
+    pub fn drawer<R>(
+        &mut self,
+        key: impl Hash,
+        trigger: &str,
+        title: &str,
+        body: impl FnOnce(&mut View<'_>) -> Option<R>,
+    ) -> Option<R> {
+        self.modal(key, trigger, title, Kind::Drawer, |ui, _| body(ui))
+    }
+    /// <summary>底部動作清單。取消及點擊外側皆不會回傳項目。</summary>
+    pub fn action_sheet(
+        &mut self,
+        key: impl Hash,
+        trigger: &str,
+        title: &str,
+        actions: &[&str],
+    ) -> Option<usize> {
+        self.modal(key, trigger, title, Kind::Sheet, |ui, _| {
+            let mut chosen = None;
+            for (i, label) in actions.iter().enumerate() {
+                if ui.button(label) {
+                    chosen = Some(i);
+                }
+            }
+            chosen
+        })
+    }
+    /// <summary>確認與取消各自回傳一次。背景和退出鍵不會提交或隱藏警示。</summary>
+    pub fn alert_dialog(&mut self, trigger: &str, spec: AlertDialogSpec<'_>) -> Option<bool> {
+        self.modal(
+            (spec.mount, spec.scope),
+            trigger,
+            spec.title,
+            Kind::Alert,
+            |ui, opening| {
+                ui.label(spec.description);
+                ui.divider();
+                ui.toolbar(|bar| {
+                    let cancel = bar.toolbar_button(spec.cancel_label, 104., false, true);
+                    if opening {
+                        cancel.request_focus();
+                    }
+                    if cancel.clicked() {
+                        return Some(false);
+                    }
+                    if spec.destructive {
+                        bar.t.blue = bar.t.danger;
+                        bar.t.on = if bar.t.blue.g() > 128 {
+                            hex(0x111827)
+                        } else {
+                            WHITE
+                        };
+                    }
+                    bar.toolbar_button(spec.confirm_label, 112., true, true)
+                        .clicked()
+                        .then_some(true)
+                })
+            },
+        )
+    }
+    /// <summary>統一阻隔背景事件，關閉後把焦點交還觸發器。每個視口只有頂層處理退出鍵。</summary>
+    fn modal<R>(
+        &mut self,
+        key: impl Hash,
+        label: &str,
+        title: &str,
+        kind: Kind,
+        body: impl FnOnce(&mut View<'_>, bool) -> Option<R>,
+    ) -> Option<R> {
+        let id = self.ui.make_persistent_id(("panel", key));
+        let trigger = self.trigger(id, label);
+        let ctx = self.ui.ctx().clone();
+        // 前景層存在的最後一幀仍會封鎖背景焦點。待宿主移除該層後再交回。
+        let restore = id.with("restore");
+        if ctx.data_mut(|m| m.remove_temp::<bool>(restore)).is_some() {
+            trigger.request_focus();
+        }
+        let opening = trigger.clicked();
+        let active = opening || ctx.data(|m| m.get_temp::<bool>(id).unwrap_or(false));
+        ctx.accesskit_node_builder(trigger.id, |n| n.set_expanded(active));
+        if !active {
+            return None;
+        }
+        let t = self.t;
+        let size = ctx.content_rect().size();
+        let (pivot, width) = match kind {
+            Kind::Drawer => (Align2::RIGHT_CENTER, 334.),
+            Kind::Sheet => (Align2::CENTER_BOTTOM, 422.),
+            _ => (Align2::CENTER_CENTER, 374.),
+        };
+        let w = (size.x - 58.).clamp(1., width);
+        let h = (size.y - 58.).max(1.);
+        let area = egui::Modal::default_area(id)
+            .anchor(pivot, vec2(0., 0.))
+            .default_width(w + 38.);
+        let mut close = false;
+        let response = egui::Modal::new(id)
+            .area(area)
+            .frame(surface(t, 18))
+            .backdrop_color(Ink::from_black_alpha(82))
+            .show(&ctx, |ui| {
+                ui.set_width(w);
+                if kind == Kind::Drawer {
+                    ui.set_min_height(h);
+                }
+                let mut view = View::using(ui, self.theme, t);
+                view.scroll_area(id, h, |ui| {
+                    ui.title(title);
+                    let result = body(ui, opening);
+                    if kind != Kind::Alert {
+                        let cancel = ui.toolbar_button(
+                            if kind == Kind::Sheet {
+                                "取消"
+                            } else {
+                                "關閉"
+                            },
+                            86.,
+                            false,
+                            true,
+                        );
+                        if opening && !ctx.memory(|m| m.focused().is_some_and(|f| f != trigger.id))
+                        {
+                            cancel.request_focus();
+                        }
+                        close = cancel.clicked();
+                    }
+                    result
+                })
+            });
+        ctx.accesskit_node_builder(response.response.id, |n| {
+            n.set_role(if kind == Kind::Alert {
+                egui::accesskit::Role::AlertDialog
+            } else {
+                egui::accesskit::Role::Dialog
+            });
+            n.set_label(title);
+            n.set_modal();
+        });
+        let dismiss = response.should_close();
+        if close || response.inner.is_some() || (dismiss && kind != Kind::Alert) {
+            ctx.data_mut(|m| {
+                m.remove::<bool>(id);
+                m.insert_temp(restore, true);
+            });
+            trigger.request_focus();
+            ctx.request_repaint();
+        } else {
+            ctx.data_mut(|m| m.insert_temp(id, true));
+        }
+        response.inner
+    }
+
+    /// <summary>非模態浮層，內部操作可連續進行，回傳結果時關閉。</summary>
+    pub fn popover<R>(
+        &mut self,
+        key: impl Hash,
+        label: &str,
+        body: impl FnOnce(&mut View<'_>) -> Option<R>,
+    ) -> Option<R> {
+        let id = self.ui.make_persistent_id(("popover", key));
+        let trigger = self.trigger(id, label);
+        let ctx = self.ui.ctx().clone();
+        let mut open = ctx.data(|m| m.get_temp::<bool>(id).unwrap_or(false));
+        if trigger.clicked() {
+            open = !open;
+        }
+        let was_open = open;
+        open &= trigger.enabled() && self.ui.is_rect_visible(trigger.rect);
+        let t = self.t;
+        let w = (ctx.content_rect().width() - 44.).clamp(1., 262.);
+        let value = egui::Popup::from_response(&trigger)
+            .open_bool(&mut open)
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+            .width(w + 26.)
+            .frame(surface(t, 12))
+            .show(|ui| {
+                ui.set_width(w);
+                View::using(ui, self.theme, t).scroll_area(
+                    id,
+                    (ctx.content_rect().height() * 0.55).min(378.),
+                    body,
+                )
+            })
+            .and_then(|r| r.inner);
+        if value.is_some() || (was_open && !open && ctx.input(|i| i.key_pressed(Key::Escape))) {
+            trigger.request_focus();
+            open = false;
+            ctx.request_repaint();
+        }
+        ctx.data_mut(|m| m.insert_temp(id, open));
+        ctx.accesskit_node_builder(trigger.id, |n| n.set_expanded(open));
+        value
+    }
+
+    /// <summary>以穩定項目鍵回報命令。鍵盤上下鍵與輸入首字會自動跳過分隔線及停用項。</summary>
+    pub fn menu(&mut self, key: impl Hash, label: &str, items: &[MenuItemSpec<'_>]) -> Option<u64> {
+        let id = self.ui.make_persistent_id(("menu", key));
+        let ctx = self.ui.ctx().clone();
+        let mut active = ctx.data(|d| d.get_temp::<u64>(id));
+        let mut shown = false;
+        let result = self.popover(id, label, |menu| {
+            shown = true;
+            let mut model = MenuEngine::new();
+            model.active_index = items
+                .iter()
+                .position(|i| Some(i.id) == active && !i.disabled && !i.separator);
+            let opening = model.active_index.is_none();
+            if opening {
+                model.move_next(items);
+            }
+            let previous = model.active_index;
+            if !opening {
+                ctx.input_mut(|input| {
+                    if input.consume_key(Modifiers::NONE, Key::ArrowDown) {
+                        model.move_next(items);
+                    }
+                    if input.consume_key(Modifiers::NONE, Key::ArrowUp) {
+                        model.move_prev(items);
+                    }
+                    for e in &input.events {
+                        if let egui::Event::Text(s) = e
+                            && let Some(ch) = s.chars().next()
+                        {
+                            model.typeahead(items, ch);
+                        }
+                    }
+                });
+            }
+            if previous != model.active_index {
+                ctx.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
+            }
+            let t = menu.t;
+            let mut selected = None;
+            for (index, item) in items.iter().enumerate() {
+                if item.separator {
+                    menu.divider();
+                    continue;
+                }
+                let current = Some(index) == model.active_index;
+                let name = if item.has_submenu {
+                    format!("{}  ›", item.label)
+                } else {
+                    item.label.to_owned()
+                };
+                let row = menu
+                    .ui
+                    .push_id(item.id, |ui| {
+                        ui.add_enabled(
+                            !item.disabled,
+                            egui::Button::new(RichText::new(name).size(14.).color(if current {
+                                t.marked
+                            } else {
+                                t.text
+                            }))
+                            .min_size(vec2(ui.available_width(), 34.))
+                            .wrap()
+                            .fill(if current { t.chosen } else { t.paper })
+                            .stroke(Stroke::NONE)
+                            .corner_radius(t.cards.control_radius(9)),
+                        )
+                    })
+                    .inner;
+                ctx.accesskit_node_builder(row.id, |n| {
+                    n.set_role(egui::accesskit::Role::MenuItem);
+                    n.set_label(item.label);
+                });
+                if current && (opening || model.active_index != previous) {
+                    row.request_focus();
+                    row.scroll_to_me(None);
+                }
+                if row.has_focus() {
+                    ctx.memory_mut(|m| {
+                        m.set_focus_lock_filter(
+                            row.id,
+                            egui::EventFilter {
+                                vertical_arrows: true,
+                                ..Default::default()
+                            },
+                        )
+                    });
+                }
+                if row.clicked() {
+                    selected = Some(item.id);
+                }
+            }
+            active = model.active_index.map(|i| items[i].id);
+            selected
+        });
+        ctx.data_mut(|m| {
+            m.remove::<u64>(id);
+            if shown
+                && result.is_none()
+                && let Some(key) = active
+            {
+                m.insert_temp(id, key);
+            }
+        });
+        result
+    }
+    /// <summary>唯讀預覽不搶焦點。延遲依視窗時間計算，移入預覽時保持顯示，退出後需先移開才再開。</summary>
+    pub fn hover_card(
+        &mut self,
+        label: &str,
+        spec: HoverCardSpec<'_>,
+        body: impl FnOnce(&mut View<'_>),
+    ) -> bool {
+        let id = self
+            .ui
+            .make_persistent_id(("hover", spec.mount, spec.anchor));
+        let r = self.trigger(id, label);
+        let ctx = self.ui.ctx().clone();
+        let now = ctx.input(|i| i.time);
+        let mut state = ctx.data(|m| m.get_temp::<Preview>(id).unwrap_or_default());
+        let over = r.hovered() || r.has_focus() || spec.open;
+        let inside = over
+            || state.rect.is_some_and(|b| {
+                ctx.input(|i| i.pointer.hover_pos().is_some_and(|pos| b.contains(pos)))
+            });
+        if !inside {
+            state.dismissed = false;
+        }
+        if inside && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+            state.dismissed = true;
+        }
+        let want = inside && !state.dismissed;
+        if want != state.want {
+            state.since = now;
+            state.want = want;
+        }
+        if want != state.open {
+            let ms = if spec.open || state.dismissed {
+                0
+            } else if want {
+                spec.open_delay_ms
+            } else {
+                spec.close_delay_ms
+            };
+            let remaining = f64::from(ms) * 0.001 - (now - state.since);
+            if remaining <= 0. {
+                state.open = want;
+            } else {
+                ctx.request_repaint_after(Duration::from_secs_f64(remaining));
+            }
+        }
+        if !r.enabled()
+            || !self.ui.is_rect_visible(r.rect)
+            || !ctx.memory(|m| m.allows_interaction(r.layer_id))
+        {
+            state = Preview::default();
+        }
+        state.rect = None;
+        if state.open {
+            let w = (ctx.content_rect().width() - 54.).clamp(1., 268.);
+            state.rect = egui::Popup::from_response(&r)
+                .open(true)
+                .width(w + 30.)
+                .frame(surface(self.t, 14))
+                .sense(egui::Sense::hover())
+                .show(|ui| {
+                    ui.set_width(w);
+                    ui.disable();
+                    ui.set_opacity(1.);
+                    let mut view = View::using(ui, self.theme, self.t);
+                    view.title(spec.title);
+                    body(&mut view);
+                })
+                .map(|r| r.response.rect);
+        }
+        ctx.data_mut(|m| m.insert_temp(id, state));
+        state.open
+    }
+}
+
+#[derive(Default, Clone, Copy)]
+struct Preview {
+    want: bool,
+    open: bool,
+    dismissed: bool,
+    since: f64,
+    rect: Option<egui::Rect>,
+}

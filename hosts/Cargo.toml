@@ -1,8 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["workbench"]
+members = ["rust-ui-bricks", "workbench", "bricks-egui"]
 exclude = ["bricks-tauri"]
-default-members = ["workbench"]
+default-members = ["rust-ui-bricks", "workbench", "bricks-egui"]
 
 [workspace.package]
 version = "0.1.0"

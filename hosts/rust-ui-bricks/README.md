@@ -1,0 +1,399 @@
+# 鏽磚原生 Rust 元件庫
+
+應用只需宣告一個直接相依。視窗、中文字型、按鍵、主題、陰影、圓角和元件狀態由套件提供。應用持有資料，按自己的流程決定何時確認、儲存或連線。原生路徑採用 egui（即時模式介面）與 eframe（桌面視窗整合）0.33.3，無需瀏覽器。
+
+## 房價、星級評分、分段選擇與整數步進器
+
+用 `cargo run --locked --example catalog -- --new bricks.range_slider target/my-fare` 建立[房價和星等範本](examples/catalog_ui/samples/fare.rs)，接著執行 `cargo run --manifest-path target/my-fare/Cargo.toml`。從 `prelude` 匯入 `RangeState` 與 `RatingState`，每個欄位各配置一個掛載識別。在畫面中呼叫 `View::range_field` 或 `View::rating_field`，用 `range()` 和 `value_tenths()` 讀取結果。外部資料改版時以 `reset` 回填，舊版拖曳不會覆蓋新值。既有 `range_slider` 和 `rate` 介面仍可使用。
+
+在套件目錄執行 `cargo run --locked --example preferences` 查看[旅程偏好](examples/preferences.rs)。用 `cargo run --locked --example catalog -- --new bricks.number_stepper target/my-flight` 建立[航程卡片](examples/catalog_ui/samples/flight.rs)，再執行 `cargo run --manifest-path target/my-flight/Cargo.toml`。圖鑑的 `bricks.segmented_control` 也會產生這份範例。
+
+建立一次 `SegmentState::from_labels` 和 `NumberState::from_range`，繪製時分別交給 `View::segmented_control` 和 `View::number_stepper`。改變主題或縮窄視窗不會重設已選航程和人數。
+
+## 單日與往返月曆
+
+在套件目錄執行 `cargo run --locked --example dates`，或用 `cargo run --locked --example catalog -- --new dates target/my-dates` 建立獨立專案。[日期範例](examples/dates.rs)只在初次建立時分配 `DateState` 及 `DateRangeState`，分別交給 `View::date_picker` 和 `View::date_range_picker`。切換主題不會撤銷待選日期。用 `confirmed()` 取得可提交的值，僅選到起點時仍保留上一次確認的區間。
+
+## 新專案
+
+將完整開發包解壓在新專案旁邊，保留包內相對目錄。在新專案的 `Cargo.toml` 加入下面的相依。已有 `[dependencies]` 段落時，只加第二行。
+
+```toml
+[dependencies]
+rust-ui-bricks = { path = "../rust-ui-bricks-0.1.0-kit" }
+```
+
+使用整個工程時，路徑指向 `rust_ui_bricks/hosts/rust-ui-bricks`。工程內的核心與桌面工作區各自管理本機套件，因此單獨複製這一層會遺失相依。精簡包已經將相關本機套件移到同一根目錄。
+
+把以下內容放在 `src/main.rs`，執行 `cargo run` 即可開窗。第一次建置需要取得第三方套件，開發包不包含第三方下載快取。
+
+```rust
+//! 一個套件就能建立可操作的原生表單。
+use rust_ui_bricks::prelude::*;
+
+/// <summary>讓應用保留表單狀態，按鈕和通知與展廳共用同一份實作。</summary>
+fn main() -> AppResult {
+    let mut reminder = true;
+    let mut guests = 3;
+    let mut notices = Notices::default();
+    run("空間預約", move |page| {
+        page.heading("空間預約");
+        page.themes();
+        page.card("booking", |ui| {
+            ui.title("雪山廳");
+            ui.stepper("出席人數", &mut guests, 1..=12);
+            ui.switch("會前提醒", &mut reminder);
+            if ui.button("確認人數") {
+                notices.push(format!("已選 {guests} 人"));
+            }
+        });
+        page.notices(&mut notices);
+    })
+}
+```
+
+## 從元件圖鑑取得可以執行的程式
+
+在開發包根目錄執行 `cargo run --locked --example catalog`。也可以在澄序展廳選「元件圖鑑」。試著搜尋「輪播」、`slider` 或「日期」，選取項目後操作右側的實際控制項。窄窗的預覽位於清單下方。切換配色會保留操作狀態，「重設範例」會還原當前資料。展廳的「自定義工坊」也使用相同的色票、開關與滑桿，提供行程外觀和預算的即時調整。
+
+1. 從「全部」、「應用」、「遊戲」篩選，選取項目後按「複製程式碼」。將完整內容放進上面新專案的 `src/main.rs` 並執行 `cargo run`。每份程式只有一個直接相依，關閉 `settings` 也能建置。
+2. 想加到自己的頁面，可取出 `demo()`。在視窗建立時呼叫一次，保留回傳的閉包，在頁面或卡片中逐幀呼叫。每次建立新閉包都會重設示範資料。
+3. 要一次取得全部程式，可在解壓目錄執行 `cargo run --locked --example catalog -- --export ../catalog-src`。父目錄必須存在。工具只建立新目錄，重複執行時會保留已編輯的檔案。
+
+[登記清單](examples/catalog_ui/samples/mod.rs)把 89 項元件對應到 63 份程式。例如 [flight.rs](examples/catalog_ui/samples/flight.rs) 同時展示分段控制、開關與人數步進。展廳預覽和複製使用相同來源，程式內的票價、行程、通知及附件都作本機示範。
+
+新增自己的文件或設定面板時，可用 `toolbar` 排放按鈕、`accordion` 收合一組內容、`scroll_area` 控制捲動範圍、`divider` 畫分隔線。`empty_state` 會回傳使用者是否啟動建議動作。`source_code` 和 `copy_button` 將原文交給宿主，複製結果不受畫面裁切影響。已有事件迴圈可用 `show_styled` 套用工作區色盤，用 `Option<Theme>` 保留暫時配色，設為 `None` 還原。
+
+## 導覽、浮層和自訂外觀
+
+在圖鑑搜尋方法名就能找到下列組合。以相同的業務資料鍵跨幀呼叫，同一個容器內的不同控制項請給不同鍵。主題、密度和圓角沿用所在的 `View`。
+
+| 需要的操作 | 可直接執行的範例 | 資料由誰處理 |
+|---|---|---|
+| 路徑、分步表單、選單 | [步驟](examples/catalog_ui/samples/route.rs)、[命令](examples/catalog_ui/samples/quick.rs) | `steps` 沿用核心的線性跳轉限制。`menu` 回傳命令鍵，子選單內容由應用按鍵另行提供 |
+| 樹狀清單、逐層選擇 | [父子連動](examples/catalog_ui/samples/regions.rs)、[地區與城市](examples/catalog_ui/samples/destinations.rs) | `tree` 以鍵回報 `TreeEvent`。收到 `Load` 後由應用給 `set_expanded` 請求識別，再用 `complete_lazy_load` 或 `fail_lazy_load` 結案。`cascader` 使用已載入節點，只提交葉節點 |
+| 編輯及確認 | [對話框和抽屜](examples/catalog_ui/samples/editor.rs)、[破壞性確認](examples/catalog_ui/samples/confirm.rs)、[分享動作](examples/catalog_ui/samples/sharing.rs) | 在內容閉包回傳 `Some` 時提交。`alert_dialog` 只有 `Some(true)` 代表確認，背景點擊與退出鍵不會代替決定 |
+| 提示與回饋 | [預覽](examples/catalog_ui/samples/contact.rs)、[箭頭](examples/catalog_ui/samples/arrows.rs)、[結果](examples/catalog_ui/samples/receipt.rs)、[時間軸](examples/catalog_ui/samples/updates.rs)、[骨架](examples/catalog_ui/samples/loading.rs) | 預覽適合唯讀內容，互動請用 `popover`。以 `reduced_motion` 關閉骨架動畫 |
+| 分割、移動與手勢 | [分欄](examples/catalog_ui/samples/split.rs)、[雙欄移轉](examples/catalog_ui/samples/transfer.rs)、[滑動列](examples/catalog_ui/samples/swipe.rs) | `split_pane` 在窄窗保留偏好。滑動列以穩定識別註冊，刪除資料時呼叫 `unregister_row` |
+| 更新與分頁 | [下拉](examples/catalog_ui/samples/refresh.rs)、[載入更多](examples/catalog_ui/samples/more.rs) | 應用提供新請求識別與集合版次，僅在回傳真值時執行載入。後端回應須通過識別校驗後才能併入。範例完全在本機模擬 |
+| 背景、圖片、區塊 | [雙色及紋理](examples/catalog_ui/samples/paint.rs)、[焦點及遮罩](examples/catalog_ui/samples/picture.rs)、[固定卡片](examples/catalog_ui/samples/blocks.rs) | `color_picker` 顯示色票與自動文字色的對比。`image_frame` 使用 `Cover` 和來源寬高比，紋理生命週期、模糊與混合由應用處理。固定後的排序由應用決定 |
+| 遊戲與敘事 | [雷達](examples/catalog_ui/samples/radar.rs)、[資源](examples/catalog_ui/samples/pilot.rs)、[裝備](examples/catalog_ui/samples/loadout.rs)、[任務](examples/catalog_ui/samples/quest.rs)、[排名](examples/catalog_ui/samples/standings.rs)、[分支](examples/catalog_ui/samples/story.rs)、[分鏡](examples/catalog_ui/samples/comic.rs) | 雷達接收單位圓內的座標，技能列讀取冷卻遮罩，對話回報分支。數值、計時與存檔由遊戲管理 |
+
+## 從範本建立新專案
+
+新專案的套件名稱由範本鍵和末層目錄名稱決定。共用建置目錄時，不同範本會各自保留執行檔。同一範本若在不同位置使用相同的末層目錄名稱，請另取專案名稱或使用各自的建置目錄。
+
+在解壓後的開發包根目錄執行以下兩行，就能開啟一個有獨立入口與相依清單的[旅程偏好表單](examples/preferences.rs)。同名目錄會被拒絕，請改用新的名稱。`--new` 只建立檔案，第二行才執行應用。
+
+```sh
+cargo run --locked --example catalog -- --new preferences ../my-app
+cargo run --manifest-path ../my-app/Cargo.toml
+```
+
+新專案的 `Cargo.toml` 只引用 `rust-ui-bricks`。範本和開發包以相對路徑連結，跨磁碟時改用完整路徑。移動後若兩者的相對位置改變，請同步調整 `path`。新目錄中的 `[workspace]` 可避免意外加入外層工作區。
+
+| 替換 `preferences` 的值 | 初始畫面 | 設定功能 |
+|---|---|---|
+| `bento` | 完整展廳，含設定、紀錄、圖鑑、行程工作台和十三項互動測試 | 開啟，另啟用 `catalog` |
+| `catalog` | 內嵌圖鑑、獨立輪播預覽和原始碼 | 關閉，另啟用 `catalog` |
+| `quick-start`、`bento-start`、`preferences`、`dates` | 最小表單、三欄旅程、旅程偏好、單日與區間月曆 | 關閉 |
+| `board` | 可儲存版面的雙欄工作台與設定中心 | 開啟 |
+| `workspace`、`settings`、`records` | 整合導覽、原生設定中心、紀錄瀏覽器 | 開啟 |
+| `bricks.combobox` 等完整元件鍵 | 圖鑑複製的同一份完整原始碼 | 關閉 |
+
+先執行 `cargo run --locked --example catalog -- --open bricks.combobox` 可直接試用指定元件。展開「元件規格」可查看完整元件鍵。全部登錄項都有範例。找不到的鍵不會建立空專案。
+
+### 建立參考圖中的完整展廳
+
+在開發包根目錄執行以下命令。完整展廳採用 1180 點設計寬度，預設可捲動。縮小視窗後分區重排。只需自動分欄和幾張卡片的頁面可以用 `bento-start`。
+
+~~~sh
+cargo run --locked --example catalog -- --new bento ../my-gallery
+cargo test --manifest-path ../my-gallery/Cargo.toml
+cargo run --manifest-path ../my-gallery/Cargo.toml
+~~~
+
+- 從 `src/bento/content.rs` 調整視窗名稱、品牌、行程及航班。`settings()` 同時處理首次載入與失敗重試，預設沿用鏽磚的設定。可改用 `SettingsCenter::at` 限定應用資料目錄。
+- [行程卡](examples/catalog_ui/samples/order.rs)可直接使用 `ui.agenda_card`。依資料識別提供 `AgendaItem`，點擊後從 `OrderEvent.opened` 讀取原始識別。選擇 `AgendaIcon::Symbol(Icon::Office)` 即可使用品牌色圖示。只在提交時讀取新順序，窄欄自動收起插畫。
+- [縮圖](examples/catalog_ui/samples/slides.rs)用 `ui.cover_card` 接收與輪播相同的 `Slide`，可與 `grid` 組合。自訂紋理的生命週期由應用負責。
+- 在有圖形桌面的環境，加上 `-- --capture ../gallery.png` 可保存整張範例圖，目標檔案須尚未建立。擷取會使用內建資料，不讀個人設定。這項功能以預設參考圖版面為準。
+
+### 在自己的應用內嵌圖鑑
+
+[完整範例](examples/catalog_ui/embedded.rs)可以用 `--new catalog` 建立。既有專案在 `rust-ui-bricks` 相依宣告內加上 `features = ["catalog"]`。若不需要設定中心和紀錄頁，可另加 `default-features = false`。一般應用可省略 `catalog`，避免將所有示範與原始碼編入程式。
+
+| 需要的內容 | 呼叫 |
+|---|---|
+| 單個互動範例 | `rust_ui_bricks::catalog::preview("bricks.carousel")` 回傳獨立的繪製閉包，建立一次後跨幀保留 |
+| 可編譯原文 | `rust_ui_bricks::catalog::program("bricks.carousel")` 回傳完整程式，未知鍵回傳 `None` |
+| 可搜尋的完整頁面 | `rust_ui_bricks::catalog::Catalog::new(true)`，每幀呼叫 `draw(page)`。返回鍵送出 `Some(Action::Back)`，展廳專用跳轉預設隱藏 |
+| 定位指定元件 | `focus(id)` 只在必要時清除篩選，無效鍵不改變搜尋內容。`current()` 回傳目前可見的鍵 |
+
+### 表單的資料與事件
+
+| 範例 | 可重用的介面 | 應用負責的資料 |
+|---|---|---|
+| [同名站點](examples/catalog_ui/samples/picker.rs) | `combobox`、`select` | 為每欄保留一個 `Picker`，每個選項要有唯一識別。`confirmed()` 保留已確認鍵，`query()` 是未確認文字。送出前核對 `can_submit(&options)`。放棄草稿可呼叫 `restore()` |
+| [通知與座位](examples/catalog_ui/samples/choices.rs) | `checkbox`、`radio_group` | 由個別選項計算 `Checked::Mixed`，以 `OptionTile::disabled` 停用無效項 |
+| [標籤](examples/catalog_ui/samples/labels.rs) | `tag_input`、`tag`、`filter_chip` | `TagEditor::<4>` 最多保留四項。`values()` 只含已確認文字 |
+| [文字](examples/catalog_ui/samples/private.rs) | `password`、`textarea` | 密碼遮罩只控制畫面可見性。應用負責保管、清除及避免記錄原文。多行上限按字元計 |
+| [住宿](examples/catalog_ui/samples/fare.rs) | `range_slider`、`rate` | `range()` 取得有最小間距的上下限。評分採十分位整數，35 代表 3.5 分 |
+| [時間](examples/catalog_ui/samples/clock.rs) | `time_picker` | 同一時刻可切換時制、分鐘步距和秒數顯示 |
+| [選擇附件](examples/catalog_ui/samples/upload.rs) | `upload`、`documents` | 選檔回呼在按下時執行，回傳本機路徑或 `None` 取消。範例用手動輸入路徑。只檢查檔頭、類型、容量與件數，無網路傳輸 |
+| [操作](examples/catalog_ui/samples/actions.rs) | `button_group`、`link`、`kbd` | 按鈕回傳索引，連結回傳啟動事件。應用決定目的地，鍵帽只顯示提示 |
+
+## 套用展廳的三欄版面
+
+把 [三欄旅程範本](examples/bento_start.rs) 整份複製到 `src/main.rs` 即可開始。先改 `tabs` 的標題和 `scenes` 的封面，再把三欄閉包中的出行偏好、輪播和行程報價換成自己的內容。範本沒有視窗座標、額外的圖片檔或樣式表。
+
+| 頁面區塊 | 使用方式 | 可以調整的部分 |
+|---|---|---|
+| 固定導覽 | `page.top_bar(NavBar::new(brand, &tabs, current))` | 在頁面開頭呼叫。`NavItem::new(Icon::Calendar, label)` 設定項目。寬度不足時自動收進選單，`NavAction::Section(i)` 仍回傳原始索引 |
+| 標題與主題列 | `page.intro(eyebrow, title, description)` | 首行和說明可留空。長文字會換行。只想切換主題時單獨用 `page.themes()` |
+| 三欄區塊 | `page.bento("trip", content)` | 預設頁面寬 1180 點時，欄寬依序為 270、411、427 點，間距 16 點。每欄可放多張卡片 |
+| 自訂比例 | `page.weighted_grid("tools", &[665, 459], 320, content)` | 數列代表各欄權重，320 為最小欄寬。剩餘項目會換行，單欄可縮到容器寬度，尾列會填滿 |
+| 平均分欄 | `page.grid(3, 300., content)` | 依欄數和最小寬度折行，適合尺寸相同的卡片 |
+
+分欄回呼都接收原始索引與該欄的 `&mut View`。請為同一頁的各個區塊使用不同且穩定的識別。頁籤可以加上 `.commands()` 與 `.account("工作室")`，由應用決定收到命令、帳戶與首頁事件後的動作。[空間預約](../consumers/dashboard/src/main.rs)示範如何切換整頁內容、保留輸入並用 `page.scroll_to_top()` 回到開頭。
+
+## 拖動卡片組成自己的工作台
+
+用 `cargo run --locked --example catalog -- --new bricks.block_widget ../my-board` 建立可獨立執行的[雙欄工作台](examples/catalog_ui/samples/blocks.rs)。應用只引用本套件，可關閉預設功能。也可執行完整展廳並點「工作台」，查看[七張卡片](examples/bento/board.rs)如何沿用首頁資料。執行 `cargo run --locked --example egui_bento -- --capture-board board.png` 可以擷取初始版面。
+
+- 在繪製回呼外呼叫 `Board::new(["規劃中", "已確認"], [(0, "旅費", 0), (1, "天氣", 1)])`。每張卡提供唯一業務鍵、標題及從零開始的初始欄號。相同標題可對應不同的鍵。
+- 在畫面內呼叫 `page.board("trip", &mut board, |key, card| { ... })`，使用 `key` 查詢資料並用 `card` 組合控制項。拖動標題或點擊把手拿起，方向鍵定位，空白鍵放下，退出鍵取消。置頂後須先解除才可搬移。窄窗自動折行，拖近視窗邊緣可捲動。
+- 回傳 `true` 代表本次互動已改變版面。呼叫 `layout()` 取得鍵、欄號及置頂狀態的完整陣列，應用自行決定儲存位置。`restore` 拒絕壞鍵、重複鍵或不存在的欄位，保留上次成功的版面。`reset` 還原初始排列，`undo` 和 `redo` 在最近十六份版面間移動。這些操作都不會回捲業務資料。
+- `set_palette(1, Some(Theme::Midnight.palette()))` 只覆寫第二欄。搬過去的卡片沿用該欄外觀，傳入 `None` 即可恢復頁面配色。
+
+### 讓工作台記住使用者的排列
+
+預設已開啟 `settings` 功能。要直接取得完整的[四張卡片範本](examples/board.rs)，在開發包根目錄執行以下命令。
+
+~~~sh
+cargo run --locked --example catalog -- --new board ../my-saved-board
+cargo run --manifest-path ../my-saved-board/Cargo.toml
+~~~
+
+建立 `Board` 後，呼叫一次 `let mut store = center.board_store("tickets", &mut board)?;`。首次載入以傳入版面開始，重開時套用已保存的排列，清空前一次的復原歷史。讀取時不會建立檔案。只想指定目錄時可用 `BoardStore::at(dir, "tickets", &mut board)?`。
+
+- `store.changed(&board)` 比較已提交的版面，拿起卡片時尚未放下的預覽不計入。按儲存時才呼叫 `store.save(&board)`。只保存卡片業務鍵、所在欄、順序和置頂狀態。卡片內的旅客、費用、表單和設定草稿由應用管理。
+- `store.reload(&mut board)` 重讀檔案，可用 `board.undo()` 取回讀回前的排列。另一個視窗先儲存時，寫入會回傳 `storage.conflict`。先讓使用者讀回，再由使用者決定要保留哪一版。
+- 工作台名稱可用 1 到 64 個小寫英文字母、數字、短橫線或底線。展廳與雙欄範本分別使用 `board-journey.json` 和 `board-tickets.json`。不同專案可指定不同目錄。版面檔上限為 256 KiB。
+- 卡片鍵的文字表示須唯一且穩定，改標題不會影響重開。列舉可透過 `BoardStore::with_keys(dir, id, &mut board, encode)` 提供轉換。變更鍵集合時可改用新的版面名稱。未知格式、缺漏或多餘卡片會回報錯誤，應用應保留舊檔供修復。
+
+## 內建主頁與設定導覽
+
+將[工作區範例](examples/workspace.rs)複製到 `src/main.rs`。`Workspace::new(SettingsCenter::open()?).run("澄序", draw)` 負責視窗、字型、頁首、設定、返回和還原。`draw` 只繪製主頁內容，不需要再畫 `top_bar`。自有事件迴圈可以在建立視窗時呼叫 `skin::fonts(ctx)`，之後每幀使用 `workspace.show(ctx, title, draw)`。同一個工作區物件與應用資料須保留到下次更新。
+
+初次啟動採用冰川展廳。設定一經儲存，主頁與展廳啟動時會套用名稱、明暗、品牌、材質、圓角及密度。從設定返回會清除暫時套用的內建主題，保留尚未儲存的草稿。多個視窗同時編輯時，後存者如遇版本衝突會保留草稿，重新開啟可載入先前寫入的內容。應用如需獨立資料目錄，可改用 `SettingsCenter::at(directory)?`。
+
+## 整合紀錄瀏覽器
+
+[工作區範例](examples/workspace.rs)已在 `Workspace::new(center)` 後加上 `.with_records()?`。移除這一行即可只保留自己的主頁和設定中心。展廳的「紀錄瀏覽器」與快速命令都能進入紀錄頁，搜尋「航班比較」可以直接捲到展廳的航班表格。
+
+- 想單獨開窗可以直接用 [`run_records()`](examples/records.rs)。內建資料為 14 筆本機印件，列表、卡片、表格共用搜尋、排序、選取與翻頁狀態。取消的印件可查看明細。只有確認匯出才會在資料目錄建立檔案。
+- 自有視窗安裝字型後，建立並保留 `RecordBrowser::from_settings(&center)?`。再次切入前以 `browser.sync_settings(&center)?` 同步同一目錄的正式設定。每幀呼叫 `browser.show(ctx)`，回傳 `true` 時下幀再畫自己的主頁。獨立載入也可以使用 `RecordBrowser::at(directory)?`。
+- 正式設定未變更時，紀錄頁內臨時切換的深淺模式會保留到關閉視窗。設定中心按下儲存後，下一次進入會套用新外觀。應用可用 `workspace.records()` 取得已掛載的頁面，從 `query()` 與 `model()` 讀取查詢、選取及當前頁。
+
+## 使用自己的資料列
+
+下例只需本套件，可關閉預設功能。用資料庫主鍵等穩定值識別資料列。同一張卡片內避免重複使用同一個鍵，排序時也保留原鍵。`ListEvent::Toggle` 交回新勾選值，`ListEvent::Open` 交由應用決定顯示的內容。
+
+```rust
+use rust_ui_bricks::prelude::*;
+
+/// <summary>使用應用自己的項目與選取狀態。停用勾選時仍可檢視詳細內容。</summary>
+fn main() -> AppResult {
+    let mut items = [(17, "設計提案", true, false), (23, "樣品交付", false, false)];
+    let mut detail = "點選明細查看項目";
+    run("今日工作", move |page| {
+        page.compact_card("tasks", |ui| {
+            ui.title("今日工作");
+            for (id, title, available, selected) in &mut items {
+                let row = ListRow::new(title, *selected)
+                    .caption("設計組")
+                    .status(if *available { "進行中" } else { "已結案" })
+                    .selectable(*available);
+                match ui.list_row(*id, row) {
+                    Some(ListEvent::Toggle(value)) => { *selected = value; }
+                    Some(ListEvent::Open) => { detail = *title; }
+                    None => {}
+                }
+            }
+            ui.note(detail);
+        });
+    })
+}
+```
+
+## 單獨使用材質與配色
+
+[材質圖鑑](examples/surfaces.rs)供比較十二種背景、輪廓和陰影。下面的呼叫可放在 `run` 的主頁閉包內。這些樣式不需要開啟 `settings` 功能。
+
+```rust
+let style = Palette::brand(BrandPreset::Plum, ThemeMode::Dark)
+    .with_surface(SurfaceStyle::Glass, RadiusScale::Soft, Density::Compact);
+page.styled(style, |area| {
+    area.card("details", |ui| {
+        ui.title("行程摘要");
+        ui.metric("6 天 5 晚");
+    });
+});
+```
+
+`styled` 的作用範圍只到閉包結束。一般卡片會調整內距與分欄，三階欄距分別是 12、16、20 點。固定座標展廳保留參考欄寬並調整卡片縱向間距。核心圓角規則會讓像素材質維持直角、漫畫保留 4 點圓角、圓角卡片至少保留 16 點。玻璃使用半透明色和高光。自行填寫 `Palette` 結構時需提供新增的 `cards` 欄位，亦可使用 `..Theme::Frost.palette()` 保留其餘預設值。
+
+## 使用原生設定中心
+
+將以下程式放進 `src/main.rs`，沿用預設功能即可開啟原生設定視窗。回傳型別同時涵蓋設定檔與視窗啟動錯誤。
+
+```rust
+//! 原生設定中心。獨立應用和展廳由同一個套件提供畫面。
+use rust_ui_bricks::prelude::*;
+
+/// <summary>使用套件內建的設定檔、輸入與命令處理。</summary>
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    run_settings()
+}
+```
+
+[獨立設定視窗](examples/settings.rs)只需從本套件呼叫 `run_settings()`。展廳、工作區和獨立視窗共用同一份畫面、欄位識別與儲存流程。桌面寬度足夠時左右分欄，窄窗改成單欄並保留頂部操作。色票對應 18 套品牌，材質有 12 種，預覽會反映草稿的材質、圓角和間距。
+
+- 按 ⌘K 或 Ctrl+K（控制鍵加 K）開啟命令。搜尋站名或地區後，方向鍵移動，確認鍵選取。暫停服務的站點不能提交。
+- 按「儲存設定」或 ⌘S 後才會寫入。預設位置為 `~/.rust-ui-bricks/settings.json`。設定 `BRICKS_DATA_DIR` 可更換目錄。既有版本的名稱、站點、模式、品牌、材質、圓角和間距沿用原格式。無法讀取時會回報錯誤。
+- 嵌入現有原生應用時，建立視窗後呼叫一次 `rust_ui_bricks::skin::fonts(ctx)`。保留 `SettingsCenter::at(directory)?` 的回傳值，進入此頁的每一幀呼叫 `center.show(ctx)`。它會佔用當前主面板，按左上角返回時回傳 `true`。下一幀再繪製原頁，避免同一幀建立兩個主面板。
+- `center.draft()` 供即時預覽，`center.saved()` 是最後成功儲存的內容。`page.styled(center.palette(), content)` 可將已存的配色、材質與版面套到其他區域。展廳返回後沿用已存色盤和名稱，保留未儲存的草稿至當次視窗關閉。點選四種內建外觀可切回展廳配色。
+- 只要組裝自己的設定畫面，可直接使用 `section`、`input_response`、`toolbar_button` 和 `option_grid`。用 `OptionTile::new(key, label, selected)` 指定穩定的業務鍵，再加上 `.swatch(color)` 或 `.disabled(true)`。選項會依文字寬度換行，點擊後回傳原始索引。無須設定頁與檔案操作時，可在套件相依指定 `default-features = false`。這些組裝元件仍可使用。
+
+## 重用旅程資訊卡
+
+四張卡片均可放在任意欄位。展廳與旅程範本沿用同一份繪製和輸入處理。換算和選單用 `MountId::from_raw(1)` 等非零、非保留的穩定識別。同頁不同實例應使用不同識別。
+
+| 卡片 | 呼叫 | 資料與結果 |
+|---|---|---|
+| 天氣預報 | `ui.weather_card(&report, current, &icons)` | `WeatherCardSpec` 提供地區、溫度和每日預報。點擊回傳日期索引，缺少圖示時保留文字 |
+| 金額換算 | `ui.currency_swap(&mut quote)` | `CurrencySwapSpec` 保存兩組名稱與金額。點擊或按空白鍵會更新 `swapped`，保留原始值 |
+| 票價趨勢 | `ui.price_trend_card(&mut trend)` | `PriceTrendCardSpec` 提供數列與焦點索引。滑鼠或方向鍵選點，應用依回傳索引更新價格與明細 |
+| 操作選單 | `ui.context_menu_card(&menu, &icons)` | `ContextMenuSpec` 提供標籤、語義色和目前項目。只回傳意圖，應用自行處理收藏或確認 |
+
+旅程範本以固定示範比例 `ExchangeRate::new(1, 20)` 換算兩個整數金額。若左側單位是分，右側是元，100 分對應 20 元時應用 `ExchangeRate::new(100, 20)`。`convert` 在半個最小單位時往遠離零的方向取整，超出範圍回傳 `None`。`AmountText::new(50001, 2)` 會顯示 `500.01`。只有改從另一側輸入時才用 `inverse()`，互換顯示位置不需重算。
+
+## 直接開啟範例
+
+在精簡包根目錄依需要選一條命令。使用原工程時，可改用右欄的腳本。
+
+| 想查看的內容 | 解壓後 | 工程根目錄 |
+|---|---|---|
+| [最小表單](examples/quick_start.rs) | `cargo run --locked --example quick_start` | `hosts/run.zsh quick-start` |
+| [可儲存的雙欄工作台](examples/board.rs) | `cargo run --locked --example board` | `hosts/run.zsh board` |
+| [工作區與設定](examples/workspace.rs) | `cargo run --locked --example workspace` | `hosts/run.zsh workspace` |
+| [原生紀錄瀏覽器](examples/records.rs) | `cargo run --locked --example records` | `hosts/run.zsh records` |
+| [元件圖鑑](examples/catalog.rs) | `cargo run --locked --example catalog` | `hosts/run.zsh catalog` |
+| 圖鑑搜尋、複製與寬度檢查 | `cargo run --locked --example catalog -- --check` | `hosts/run.zsh catalog --check` |
+| [材質圖鑑](examples/surfaces.rs) | `cargo run --locked --example surfaces` | `hosts/run.zsh surfaces` |
+| [原生設定中心](examples/settings.rs) | `cargo run --locked --example settings` | `hosts/run.zsh settings` |
+| [三欄旅程範本](examples/bento_start.rs) | `cargo run --locked --example bento_start` | `hosts/run.zsh bento-start` |
+| [澄序展廳](examples/egui_bento.rs) | `cargo run --locked --example egui_bento` | `hosts/run.zsh bento` |
+| 獨立空間預約 | `cargo run --locked --manifest-path dashboard/Cargo.toml` | `hosts/run.zsh dashboard` |
+| 三種寬度與操作檢查 | `cargo run --locked --manifest-path dashboard/Cargo.toml -- --check` | `hosts/run.zsh dashboard --check` |
+| 元件及展廳測試 | `cargo test --locked -- --test-threads=1` | `cargo test --manifest-path hosts/Cargo.toml --locked -p rust-ui-bricks -- --test-threads=1` |
+
+## 直接重用展廳的互動
+
+展廳用 `Sheet`（手動排版）對齊設計稿。一般應用用 `View`（自動排版）就能組合相同控制項，連按鍵、焦點、主題和互動狀態都由元件處理。[獨立預約範例](../consumers/dashboard/src/main.rs)示範如何把同一份資料連到多個控制項。
+
+| 要做的事 | 每幀呼叫 | 應用保留的資料與回傳值 |
+|---|---|---|
+| 快速搜尋 | `ui.commands(hint, &mut palette, &items)` | `CommandPalette::default()`。用字串或 `Command` 指定標題、關鍵字與停用狀態。點擊或按 ⌘K、Ctrl+K 開啟，確認後回傳原始清單索引 |
+| 清單調序 | `ui.sortable(&mut order, labels)` | `SortableEngine::<N>::default()`。資料換批時才呼叫 `set_items` 傳入唯一識別。`opened` 是點擊的識別，`changed` 為真時讀 `committed_slice()` 保存新順序 |
+| 檔案拖放 | `ui.documents(hint, &mut files)` | `Documents::<4>::default()`。從 `entries()` 讀取來源。`clicked` 可接應用的檔案選擇器，用 `add_path` 加入結果。`accepted`、`rejected`、`last_error` 和 `removed` 分開回報 |
+| 數字過渡 | `ui.number_flow(&mut number, total, "¥", "")` | `AnimatedNumber::new(192450, 2)` 表示 1,924.50。更新目標時可中途轉向。`reduced_motion = true` 可立即到位。計價使用原始目標，不讀動畫中間值 |
+| 錨點說明 | `ui.help("說明", tip, Placement::TopCenter)` | 懸停或聚焦展開，按退出鍵收起。回傳實際方位與箭頭位置。自訂繪製可搭配 `tooltip_plan` 與 `Sheet::tooltip` |
+
+下面是一份可以直接放進 `src/main.rs` 的小型工作區。把手支援拖動，也可以按空白鍵選起、上下鍵移動、空白鍵放下，或按退出鍵還原。
+
+```rust
+use rust_ui_bricks::prelude::*;
+
+/// <summary>資料與命令由應用決定，繪製與輸入沿用展廳的原生元件。</summary>
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut commands = CommandPalette::default();
+    let mut files = Documents::<3>::default();
+    let mut count = AnimatedNumber::new(0, 0);
+    let mut order = SortableEngine::<2>::default();
+    order.set_items(&[1, 2]).map_err(|_| "工作項識別重複")?;
+    let tasks = [("確認需求", "設計"), ("核對報價", "採購")];
+    let mut notices = Notices::default();
+    run("專案工作區", move |page| {
+        let bar = NavBar::new("專案工作區", &[], 0).commands();
+        match page.top_bar(bar) {
+            Some(NavAction::Commands) => { commands.open(); }
+            Some(NavAction::Home) => { page.scroll_to_top(); }
+            _ => {}
+        }
+        page.intro("需求與採購", "工作安排", "拖動把手調整順序，或開啟命令搜尋工作項目。");
+        if let Some(i) = page.commands("搜尋工作項目", &mut commands, &["確認需求", "核對報價"]) {
+            notices.push(tasks[i].1);
+        }
+        page.weighted_grid("work", &[665, 459], 320, |i, col| {
+            if i == 0 {
+                col.card("tasks", |ui| {
+                    ui.title("工作順序");
+                    let event = ui.sortable(&mut order, |id| tasks[id as usize - 1]);
+                    if event.changed {
+                        notices.push("順序已更新");
+                    }
+                    if let Some(id) = event.opened {
+                        notices.push(tasks[id as usize - 1].1);
+                    }
+                });
+            } else {
+                col.card("files", |ui| {
+                    ui.title("參考資料");
+                    let event = ui.documents("拖入 PDF 或 PNG，或點擊加入範例", &mut files);
+                    if event.clicked && files.sample_pdf("設計稿.pdf", 8192).is_err() {
+                        notices.push("請先移除一份資料");
+                    }
+                    if let Some(reason) = event.last_error {
+                        notices.push(reason.to_string());
+                    }
+                    ui.number_flow(&mut count, files.len() as i64, "", " 份");
+                    ui.help("附件說明", "檔案只在本機使用", Placement::TopCenter);
+                });
+            }
+        });
+        page.notices(&mut notices);
+    })?;
+    Ok(())
+}
+```
+
+預設單檔上限 10 MiB。`DocumentSource::Sample` 只有展示資料，`Path` 保存當時的來源路徑，`Bytes` 保存共用的原始內容。路徑日後可能指向其他內容，開啟前請重新驗證。畫面顯示名稱不應直接用作儲存路徑。
+
+## 從一張卡片組成一頁
+
+- `page.grid(3, 300., |i, col| { … })` 依可用寬度排成一到三欄。`col.card("booking", |ui| { … })` 用穩定的鍵區分輸入和焦點。清單重排時請使用資料識別值。
+- `ui.title`、`label`、`note`、`metric`、`badge`、`progress` 共用字級、留白和色彩。`page.themes()` 提供冰川清透、北歐原木、深空冰川、紫韻通透四種選擇。要改品牌色，可複製 `page.palette()`，改動 `blue` 與 `on`，再以 `page.styled(palette, |ui| { … })` 套用至一個區域。
+- `input`、`segments`、`switch`、`stepper`、`slider` 接收應用的可變資料。`button` 在觸發時回傳真值。`slider` 的上下界差值必須整除步距。
+- `carousel` 接收封面、標題、副標題和選取索引。`Cover::Snow` 等六種風景由 Rust 繪製。自訂封面請用 `Cover::Texture(handle.id())`，應用保留同一視窗的紋理控制代碼。可把輪播和分段選擇綁定同一個索引。
+- `calendar`、`code`、`seats` 分別使用 `CalendarEngine`、`OtpEngine`、`SeatMapEngine`。日期可用單日或區間模式。座位名稱由應用提供。`trend` 接收整數序列，按下時傳回資料索引。
+- `table` 內建搜尋、欄位顯隱、排序、分頁和橫向捲動。按住 Shift（多選鍵）可建立多欄優先順序。小型資料表用 `Table::new(4)` 每頁四筆。大資料可直接使用 `rust_ui_bricks::list` 的列表與視窗計算。
+- `Notices::default()` 建立三則堆疊通知，`push` 加入文字，`pending` 與 `finish` 用相同識別更新等待結果。每幀最後呼叫 `page.notices`。指向堆疊時展開並暫停倒數。
+- 已有原生視窗時，建立上下文後呼叫一次 `skin::fonts`，每幀呼叫 `show` 或在現有面板使用 `View::new`。`native` 提供目前的原生區域。需要與設計稿對齊時可使用 `skin::Sheet`。此入口與自動排版元件共用繪製和操作邏輯。
+
+以下資料可以來自任何業務。將 `table` 與 `rows` 建立在繪製閉包之外，每幀只需呼叫最後一行。
+
+```rust
+let mut table = Table::new(4);
+let rows = [
+    [Cell::text("雪山廳"), Cell::number(120, "¥120")],
+    [Cell::text("海岸廳"), Cell::number(90, "¥90")],
+];
+page.table(&["會議室", "每小時"], &rows, &mut table);
+```
+
+## 本機驗證範圍
+
+已使用支援 2024 版次的 Rust 1.100.1，在 Apple 晶片的 macOS 上開窗。預設從系統載入中文字型，亦可透過 `BRICKS_FONT` 指定本機字型路徑。其他系統的字型、輸入法與讀屏仍需實測。套件沒有附帶系統字型，並未發布到套件登錄站。
+
+展廳中的航班資料、票價、驗證碼、預約和通知都在本機示範。拖入憑證只檢查類型、檔頭和大小，不上傳、解析文件內容或掃描病毒。展廳保留航班資料、行程圖示與導覽動作。調序、附件、命令搜尋、數字過渡和提示定位由元件庫提供。核心的配置量測僅涵蓋指定路徑，文字、繪圖和表格等呈現層仍會配置記憶體。
