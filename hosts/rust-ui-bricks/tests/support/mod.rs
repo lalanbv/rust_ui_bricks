@@ -70,16 +70,27 @@ impl<S> Window<S> {
     }
     /// <summary>完整按下、移動與放開。</summary>
     pub fn drag(&mut self, start: Pos2, end: Pos2) {
+        self.interrupted_drag(start, end, egui::PointerButton::Primary, Vec::new());
+    }
+    /// <summary>從實際畫面坐標出發，可在放開當幀插入焦點或裝置事件。</summary>
+    pub fn interrupted_drag(
+        &mut self,
+        start: Pos2,
+        end: Pos2,
+        button: egui::PointerButton,
+        mut before_up: Vec<Event>,
+    ) {
         let event = |pos, pressed| Event::PointerButton {
             pos,
-            button: egui::PointerButton::Primary,
+            button,
             pressed,
             modifiers: Modifiers::NONE,
         };
         self.frame(vec![Event::PointerMoved(start)]);
         self.frame(vec![event(start, true)]);
         self.frame(vec![Event::PointerMoved(end)]);
-        self.frame(vec![event(end, false)]);
+        before_up.push(event(end, false));
+        self.frame(before_up);
         self.frame(vec![]);
     }
     /// <summary>點選已排版的控制項中央。</summary>

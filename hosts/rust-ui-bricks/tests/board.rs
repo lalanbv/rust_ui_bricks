@@ -319,3 +319,44 @@ fn scroll_while_dragging_to_hidden_column() -> Result<()> {
     assert_eq!(w.state.layout()[9], (0, 1, false));
     Ok(())
 }
+
+/// <summary>MAN-22、MAN-U。跨欄操作使用相同的原生中斷矩陣，不可新增歷史或留下被抓起的卡片。</summary>
+#[test]
+fn interrupted_board_drag_cannot_move_a_card() -> Result<()> {
+    for (button, events) in [
+        (egui::PointerButton::Secondary, Vec::new()),
+        (egui::PointerButton::Primary, vec![egui::Event::PointerGone]),
+        (
+            egui::PointerButton::Primary,
+            vec![Window::<State>::key(Key::Tab, true)],
+        ),
+        (
+            egui::PointerButton::Primary,
+            vec![Window::<State>::key(Key::Escape, true)],
+        ),
+        (
+            egui::PointerButton::Primary,
+            vec![egui::Event::Touch {
+                device_id: egui::TouchDeviceId(1),
+                id: egui::TouchId(1),
+                phase: egui::TouchPhase::Cancel,
+                pos: egui::Pos2::ZERO,
+                force: None,
+            }],
+        ),
+        (
+            egui::PointerButton::Primary,
+            vec![egui::Event::WindowFocused(false)],
+        ),
+    ] {
+        let mut w = window()?;
+        let before = w.state.board.layout();
+        let from = w.rect(FLIGHT)?.center();
+        let to = w.rect(HOTEL)?.center();
+        w.interrupted_drag(from, to, button, events.clone());
+        assert_eq!(w.state.commits, 0, "{button:?} {events:?}");
+        assert_eq!(w.state.board.layout(), before);
+        assert_eq!(w.state.board.moving(), None);
+    }
+    Ok(())
+}

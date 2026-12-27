@@ -158,3 +158,100 @@ fn png_is_exclusive() -> Result<()> {
     assert_eq!(std::fs::read(path)?, before);
     Ok(())
 }
+
+/// <summary>MAN-22、MAN-U。已出現有效預覽後，最後一幀的越界、取消及切換焦點都優先於放開。</summary>
+#[test]
+fn invalid_release_never_publishes_a_schedule() -> Result<()> {
+    let first = "調整第 1 項順序，空白鍵取放，上下鍵移動";
+    let last = "調整第 3 項順序，空白鍵取放，上下鍵移動";
+    let mut w = fixture()?;
+    let from = w.rect(first)?.center();
+    let to = w.rect(last)?.center();
+    w.drag(from, egui::pos2(-10., to.y));
+    assert_eq!(w.state.commits, 0, "離開畫布");
+    for (button, events) in [
+        (egui::PointerButton::Secondary, Vec::new()),
+        (egui::PointerButton::Primary, vec![egui::Event::PointerGone]),
+        (
+            egui::PointerButton::Primary,
+            vec![Window::<Schedule>::key(Key::Tab, true)],
+        ),
+        (
+            egui::PointerButton::Primary,
+            vec![Window::<Schedule>::key(Key::Escape, true)],
+        ),
+        (
+            egui::PointerButton::Primary,
+            vec![egui::Event::Touch {
+                device_id: egui::TouchDeviceId(1),
+                id: egui::TouchId(1),
+                phase: egui::TouchPhase::Cancel,
+                pos: egui::Pos2::ZERO,
+                force: None,
+            }],
+        ),
+        (
+            egui::PointerButton::Primary,
+            vec![egui::Event::WindowFocused(false)],
+        ),
+    ] {
+        let mut w = fixture()?;
+        w.interrupted_drag(from, to, button, events.clone());
+        assert_eq!(w.state.commits, 0, "{button:?} {events:?}");
+        assert_eq!(w.state.order.active_id(), None);
+        assert_eq!(w.state.order.preview_slice(), [97, 42, 89]);
+    }
+    Ok(())
+}
+
+/// <summary>鍵盤拾起後按 Tab，未提交的預覽復原，框架仍能移動焦點。</summary>
+#[test]
+fn tab_keeps_default_focus_navigation() -> Result<()> {
+    let mut w = fixture()?;
+    w.click("調整第 1 項順序，空白鍵取放，上下鍵移動")?;
+    let before = w.ctx.memory(|m| m.focused());
+    w.press(Key::ArrowDown);
+    w.press(Key::Tab);
+    assert!(before.is_some());
+    assert_ne!(before, w.ctx.memory(|m| m.focused()));
+    assert_eq!(w.state.order.active_id(), None);
+    assert_eq!(w.state.order.committed_slice(), [97, 42, 89]);
+    assert_eq!(w.state.commits, 0);
+    Ok(())
+}
+
+/// <summary>MAN-20、MAN-N、MAN-O。重播每次按鍵的輔助樹。拾起、移動、取消與放下後，同一個把手保有焦點及即時狀態。</summary>
+#[test]
+fn live_updates_follow_the_focused_item() -> Result<()> {
+    let mut w = fixture()?;
+    w.click("調整第 1 項順序，空白鍵取放，上下鍵移動")?;
+    let focused = w.ctx.memory(|m| m.focused()).ok_or("未聚焦")?;
+    let mut node_id = None;
+    for (key, message) in [
+        (None, "移動中，第 1 項，共 3 項"),
+        (Some(Key::ArrowDown), "移動中，第 2 項，共 3 項"),
+        (Some(Key::Escape), "已取消，第 1 項，共 3 項"),
+        (Some(Key::Space), "移動中，第 1 項，共 3 項"),
+        (Some(Key::ArrowDown), "移動中，第 2 項，共 3 項"),
+        (Some(Key::ArrowDown), "移動中，第 3 項，共 3 項"),
+        (Some(Key::Space), "已放下，第 3 項，共 3 項"),
+    ] {
+        let out = w.frame(key.map_or_else(Vec::new, |k| vec![App::key(k, true)]));
+        let tree = out.platform_output.accesskit_update.ok_or("缺少輔助樹")?;
+        let (id, node) = tree
+            .nodes
+            .iter()
+            .find(|(_, n)| n.value() == Some(message))
+            .ok_or(message)?;
+        assert_eq!(node.live(), Some(egui::accesskit::Live::Polite));
+        assert_eq!(*node_id.get_or_insert(*id), *id);
+        assert_eq!(tree.focus, *id);
+        assert_eq!(w.ctx.memory(|m| m.focused()), Some(focused));
+        if let Some(k) = key {
+            w.frame(vec![App::key(k, false)]);
+        }
+    }
+    assert_eq!(w.state.order.committed_slice(), [42, 89, 97]);
+    assert_eq!(w.state.commits, 1);
+    Ok(())
+}
