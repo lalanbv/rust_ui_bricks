@@ -39,6 +39,7 @@ pub struct ComboboxEngine {
     // 索引只供目前版面使用。資料重排後必須同時核對選項鍵。
     active_key: Option<u64>,
     composing: bool,
+    edit_generation: u64,
 }
 
 impl ComboboxEngine {
@@ -50,6 +51,7 @@ impl ComboboxEngine {
             active_index: None,
             active_key: None,
             composing: false,
+            edit_generation: 0,
         }
     }
 
@@ -69,7 +71,19 @@ impl ComboboxEngine {
         self.active_index
     }
 
+    /// <summary>只記錄可能使提交過期的操作。展開、導覽與收合不改版，耗盡後須重新掛載。</summary>
+    pub const fn submission_generation(&self) -> Option<u64> {
+        if self.edit_generation == u64::MAX {
+            return None;
+        }
+        Some(self.edit_generation)
+    }
+
+    /// <summary>每段組字只更新一次，避免繪製期間重複回報導致版次前進。</summary>
     pub fn set_composing(&mut self, composing: bool) {
+        if composing && !self.composing {
+            self.edit_generation = self.edit_generation.saturating_add(1);
+        }
         self.composing = composing;
         if composing {
             self.phase = ComboboxPhase::Closed;
@@ -93,6 +107,9 @@ impl ComboboxEngine {
     pub fn on_edit(&mut self) -> ComboboxDecision {
         if self.composing {
             return ComboboxDecision::Ignored;
+        }
+        if !self.unresolved {
+            self.edit_generation = self.edit_generation.saturating_add(1);
         }
         self.unresolved = true;
         self.phase = ComboboxPhase::Open;
@@ -193,6 +210,9 @@ impl ComboboxEngine {
         if !opt.enabled || options.iter().filter(|other| other.id == opt.id).count() != 1 {
             return ComboboxDecision::BlockedDisabledOrEmpty;
         }
+        if opt.id != self.confirmed_id {
+            self.edit_generation = self.edit_generation.saturating_add(1);
+        }
         self.confirmed_id = opt.id;
         self.unresolved = false;
         self.phase = ComboboxPhase::Closed;
@@ -224,6 +244,6 @@ impl ComboboxEngine {
 
     /// 表單提交守門點：存在未解草稿時阻擋提交。
     pub const fn can_submit(&self) -> bool {
-        !self.unresolved && !self.composing
+        !self.unresolved && !self.composing && self.submission_generation().is_some()
     }
 }

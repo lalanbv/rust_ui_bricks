@@ -190,3 +190,23 @@ fn sustained_overload_drains_in_order() -> Result<(), BricksError> {
     assert_eq!(f.value(), "恢復");
     Ok(())
 }
+
+/// <summary>相同掛載號及相同輪次的兩個控制式欄位，不得互相確認、重設或取消提議。</summary>
+#[test]
+fn independent_text_owners_cannot_settle_matching_stamps() -> Result<(), BricksError> {
+    let mount = MountId::try_from(1)?;
+    let mut a = TextField::new(mount, FieldOwnership::Controlled, "甲")?;
+    let mut b = TextField::new(mount, FieldOwnership::Controlled, "乙")?;
+    let mut q = TextQueue::<2>::default();
+    a.edit(a.stamp(), "丙", &mut q)?;
+    b.edit(b.stamp(), "丁", &mut q)?;
+    let old = q.pop().ok_or(BricksError::invalid("missing.a"))?.stamp;
+    let live = q.pop().ok_or(BricksError::invalid("missing.b"))?.stamp;
+    assert!(b.resolve(old, true).is_err());
+    assert!(b.reset(old, "戊").is_err());
+    assert!(b.cancel(old).is_err());
+    assert_eq!(b.value(), "乙");
+    assert!(b.resolve(live, true)?);
+    assert_eq!(b.value(), "丁");
+    Ok(())
+}

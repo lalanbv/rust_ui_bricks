@@ -3,6 +3,17 @@
 //! 整合 Element Plus / Ant Design / Vuetify 欄位註冊與驗證規則，全部熱路徑固定容量零配置。
 
 use bricks_tokens::{ActionId, BricksError, FieldKey, MountId, RequestId};
+use core::sync::atomic::{AtomicU64, Ordering};
+
+// 各執行期可以從相同的掛載號開始。首個欄位登錄時取得跨執行期唯一的來源，熱路徑只比較整數。
+static NEXT_FORM: AtomicU64 = AtomicU64::new(1);
+
+/// <summary>原表單及該表單的單次凍結世代。應用可保存或比對，不可自行組裝。</summary>
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SubmissionKey {
+    owner: u64,
+    serial: u64,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FieldOwnership {
@@ -34,6 +45,8 @@ pub struct FieldMeta {
 /// <summary>非同步驗證票，綁定全部 6 個版本維度，任一過期則零公開效果（INV-26）。</summary>
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ValidationTicket {
+    // 由表單簽發。相同的掛載、請求及版次在另一個視窗中仍不具回填資格。
+    owner: u64,
     pub request: RequestId,
     pub form_mount: MountId,
     pub field: FieldKey,
@@ -59,8 +72,16 @@ pub struct SubmissionSnapshot {
 /// <summary>交付前的驗證證據。只有建立者能修改欄位清單。</summary>
 #[derive(Debug)]
 pub struct SubmissionReview<const MAX_FIELDS: usize> {
+    key: SubmissionKey,
     snapshot: SubmissionSnapshot,
     fields: [Option<FieldMeta>; MAX_FIELDS],
+}
+
+impl<const N: usize> SubmissionReview<N> {
+    /// <summary>將儲存、確認與回覆關聯到同一份候選，不以欄位內容或請求號猜測來源。</summary>
+    pub const fn key(&self) -> SubmissionKey {
+        self.key
+    }
 }
 
 /// <summary>固定容量零配置表單核心引擎（支援靜態編譯期欄位上限 `MAX_FIELDS`）。</summary>
@@ -75,9 +96,12 @@ pub struct FormEngine<const MAX_FIELDS: usize> {
     registration_revision: u64,
     composing_field: Option<FieldKey>,
     active_submission: Option<SubmissionSnapshot>,
+    submission: SubmissionKey,
+    composition_interrupted: bool,
 }
 
 impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
+    /// <summary>保留常量建構。尚未登錄任何欄位時沒有可供外部回覆的表單身分。</summary>
     pub const fn new(form_mount: MountId) -> Self {
         Self {
             form_mount,
@@ -89,6 +113,11 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
             registration_revision: 1,
             composing_field: None,
             active_submission: None,
+            composition_interrupted: false,
+            submission: SubmissionKey {
+                owner: 0,
+                serial: 0,
+            },
         }
     }
 
@@ -124,6 +153,11 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
         }
         if self.len >= MAX_FIELDS {
             return Err(BricksError::quota("form.max_fields"));
+        }
+        if self.submission.owner == 0 {
+            self.submission.owner = NEXT_FORM
+                .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+                .map_err(|_| BricksError::quota("form.owner_exhausted"))?;
         }
         self.fields[self.len] = Some(FieldMeta {
             key,
@@ -185,6 +219,8 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
     pub fn set_composing(&mut self, field: Option<FieldKey>) {
         // 過期欄位的組字事件不能鎖死目前表單或取消另一個正組字的欄位。
         if field.is_none_or(|key| self.find_index(key).is_some()) {
+            // 已凍結的候選一旦經過組字便過期。組字取消或正式值相同也不能復用舊確認。
+            self.composition_interrupted |= field.is_some() && self.active_submission.is_some();
             self.composing_field = field;
         }
     }
@@ -231,7 +267,7 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
     }
 
     /// <summary>撤銷全部在途驗證，保留已結案的警告與外部錯誤。</summary>
-    fn invalidate_pending(&mut self) {
+    pub fn invalidate_pending(&mut self) {
         self.pending_requests.fill(None);
         for slot in &mut self.fields[..self.len] {
             if let Some(f) = slot
@@ -290,11 +326,16 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
         let f = self.fields[idx]
             .as_mut()
             .ok_or_else(|| BricksError::stale("form.field_not_found"))?;
-        f.validation_revision = f.validation_revision.saturating_add(1);
-        let rev = f.validation_revision;
+        // 即使同號驗證重試，耗盡後也不可重新發出與舊票相同的版次。
+        let rev = f
+            .validation_revision
+            .checked_add(1)
+            .ok_or_else(|| BricksError::quota("form.validation_exhausted"))?;
+        f.validation_revision = rev;
         f.validation = FieldValidationState::Validating { ticket_rev: rev };
         self.pending_requests[idx] = Some(request);
         Ok(ValidationTicket {
+            owner: self.submission.owner,
             request,
             form_mount: self.form_mount,
             field: f.key,
@@ -306,13 +347,14 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
         })
     }
 
-    /// 套用驗證結果：必須 6 個維度完全相符、處於對應 `Validating` 票且單次消耗防重放（INV-26、INV-30）。
+    /// <summary>套用驗證結果時，來源、掛載、版本與請求須完全相符，且每張驗證票只能結案一次（INV-26、INV-30）。</summary>
     pub fn apply_validation(
         &mut self,
         ticket: ValidationTicket,
         outcome: FieldValidationState,
     ) -> bool {
-        if ticket.form_mount != self.form_mount
+        if ticket.owner != self.submission.owner
+            || ticket.form_mount != self.form_mount
             || ticket.rule_revision != self.rule_revision
             || ticket.registration_revision != self.registration_revision
         {
@@ -405,6 +447,7 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
     ) -> Result<SubmissionReview<MAX_FIELDS>, BricksError> {
         let snapshot = self.begin_submission(action, request)?;
         Ok(SubmissionReview {
+            key: self.submission,
             snapshot,
             fields: self.fields,
         })
@@ -413,7 +456,10 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
     /// <summary>交付前依鍵核對，不以陣列位置判斷資格。單純排序不會使值失效。</summary>
     pub fn check_review(&self, review: &SubmissionReview<MAX_FIELDS>) -> Result<(), BricksError> {
         let s = review.snapshot;
-        if self.active_submission != Some(s) || self.form_mount != s.form_mount {
+        if self.submission != review.key
+            || self.active_submission != Some(s)
+            || self.form_mount != s.form_mount
+        {
             return Err(BricksError::stale("form.stale_submission"));
         }
         if self.registration_revision != s.registration_revision {
@@ -425,7 +471,8 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
         if self.edit_revision != s.edit_revision {
             return Err(BricksError::stale("form.edited"));
         }
-        if self.is_composing()
+        if self.composition_interrupted
+            || self.is_composing()
             || review
                 .fields
                 .iter()
@@ -458,6 +505,15 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
         if self.first_error_field().is_some() {
             return Err(BricksError::invalid("form.has_errors"));
         }
+        if self.len == 0 {
+            return Err(BricksError::invalid("form.empty"));
+        }
+        // 每次成功凍結才前進。取消後以相同動作與請求重試，原確認內容也不能復用。
+        self.submission.serial = self
+            .submission
+            .serial
+            .checked_add(1)
+            .ok_or_else(|| BricksError::quota("form.submission_exhausted"))?;
         let snap = SubmissionSnapshot {
             form_mount: self.form_mount,
             action,
@@ -467,11 +523,26 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
             registration_revision: self.registration_revision,
             field_count: self.len,
         };
+        self.composition_interrupted = false;
         self.active_submission = Some(snap);
         Ok(snap)
     }
 
-    /// 結案提交：回傳 `Ok(is_draft_still_fresh)`，同時核對編輯、規則與註冊三個版次。
+    /// <summary>跨回合使用凍結識別結案。後續編輯不影響已交付的寫入，但舊提交不再有權解鎖新提交。</summary>
+    pub fn complete_review(&mut self, key: SubmissionKey) -> Result<bool, BricksError> {
+        let active = self
+            .active_submission
+            .filter(|_| self.submission == key)
+            .ok_or_else(|| BricksError::stale("form.stale_submission"))?;
+        self.complete_submission(active.request)
+    }
+
+    /// <summary>只撤回原來一輪，拒絕誤送到新候選或其他表單的取消。</summary>
+    pub fn abort_review(&mut self, key: SubmissionKey) -> bool {
+        self.submission == key && self.abort_submission()
+    }
+
+    /// <summary>同一表單同步結案，回傳 `Ok(is_draft_still_fresh)`，同時核對編輯、規則與註冊三個版次。跨回合請用 `complete_review`。</summary>
     pub fn complete_submission(&mut self, request: RequestId) -> Result<bool, BricksError> {
         let Some(active) = self.active_submission else {
             return Err(BricksError::stale("form.no_active_submission"));

@@ -170,3 +170,129 @@ fn completion_and_cleanup_have_separate_lifetimes() -> Result<(), BricksError> {
     }
     Ok(())
 }
+
+/// <summary>ARCH-19。兩個執行期會各自從第一個掛載和請求開始，遲到的成功與失敗都不能解鎖新頁。</summary>
+#[test]
+fn independent_windows_cannot_settle_each_others_save() -> Result<(), BricksError> {
+    for succeeded in [true, false] {
+        let mut old = settings(&mut IdAllocator::new())?;
+        let mut current = settings(&mut IdAllocator::new())?;
+        assert_eq!(old.form.form_mount, current.form.form_mount);
+        let request = RequestId::try_from(77)?;
+        old.edit_name("舊草稿")?;
+        current.edit_name("新草稿")?;
+        let stale = old.freeze_save(request)?;
+        let live = current.freeze_save(request)?;
+        old.deliver_save(stale, false)?;
+        drop(old);
+        current.deliver_save(live, false)?;
+        let before = current.baseline.clone();
+        assert_eq!(
+            current.settle_save(stale, succeeded),
+            Err(BricksError::stale("settings.stale_result"))
+        );
+        assert!(current.save_slot.is_busy());
+        assert_eq!(current.baseline, before);
+        assert!(current.settle_save(live, true)?);
+        assert_eq!(current.baseline.name, "新草稿");
+    }
+    Ok(())
+}
+
+/// <summary>FORM-08。各版次和請求號完全相同也不能把別張表單的欄位回覆當成自己的。</summary>
+#[test]
+fn independent_windows_cannot_consume_each_others_validation() -> Result<(), BricksError> {
+    let mut old = settings(&mut IdAllocator::new())?;
+    let mut live = settings(&mut IdAllocator::new())?;
+    let request = RequestId::try_from(91)?;
+    let a = old.form.begin_field_validation(NAME, request)?;
+    let b = live.form.begin_field_validation(NAME, request)?;
+    assert!(!live.form.apply_validation(a, FieldValidationState::Valid));
+    assert!(live.form.has_validating_fields());
+    assert!(live.form.apply_validation(b, FieldValidationState::Valid));
+    Ok(())
+}
+
+/// <summary>FORM-12。兩次凍結即使值完全一致也不可復活先前已拋棄的候選。</summary>
+#[test]
+fn cancelled_review_never_revives_on_repeated_identifiers() -> Result<(), BricksError> {
+    let mut presenter = settings(&mut IdAllocator::new())?;
+    let request = RequestId::try_from(5)?;
+    let action = presenter.save_slot.action;
+    let a = presenter.form.freeze(action, request)?;
+    assert!(presenter.form.abort_submission());
+    let b = presenter.form.freeze(action, request)?;
+    assert_eq!(
+        presenter.form.check_review(&a),
+        Err(BricksError::stale("form.stale_submission"))
+    );
+    assert!(!presenter.form.abort_review(a.key()));
+    assert!(presenter.form.complete_review(a.key()).is_err());
+    presenter.form.check_review(&b)?;
+    assert!(presenter.form.complete_review(b.key())?);
+    assert!(presenter.form.complete_review(b.key()).is_err());
+    Ok(())
+}
+
+/// <summary>FORM-05。零欄位無法形成有效提交，拒絕時沒有需要額外清理的候選。</summary>
+#[test]
+fn empty_form_has_no_successful_submission() -> Result<(), BricksError> {
+    let mut ids = IdAllocator::new();
+    let mut form = bricks_behavior::FormEngine::<4>::new(ids.next_id()?);
+    assert!(form.freeze(ids.next_id()?, ids.next_id()?).is_err());
+    assert!(!form.abort_submission());
+    Ok(())
+}
+
+/// <summary>FORM-23。公開偵錯格式不得包含已存名稱、草稿及待交付快照的原文。</summary>
+#[test]
+fn submission_diagnostics_omit_values() -> Result<(), BricksError> {
+    let mut presenter = settings(&mut IdAllocator::new())?;
+    presenter.baseline.name = "前一個敏感樣本".into();
+    presenter.edit_name("新的敏感樣本")?;
+    presenter.freeze_save(RequestId::try_from(11)?)?;
+    assert!(!format!("{presenter:?}").contains("敏感樣本"));
+    Ok(())
+}
+
+/// <summary>搜尋、組字或變更外觀設定再還原都不能復活舊確認，單純檢視清單則不影響資格。</summary>
+#[test]
+fn transient_edits_retire_undelivered_reviews() -> Result<(), BricksError> {
+    for mode in 0..5 {
+        let mut presenter = settings(&mut IdAllocator::new())?;
+        presenter.edit_name("可儲存")?;
+        let pending = presenter.freeze_save(RequestId::try_from(12)?)?;
+        match mode {
+            0 => {
+                presenter.combobox.on_edit();
+                presenter.combobox.escape();
+            }
+            1 => {
+                presenter.form.set_composing(Some(NAME));
+                assert!(presenter.form.finish_composing(NAME));
+            }
+            2 => {
+                presenter.combobox.set_composing(true);
+                presenter.combobox.blur();
+            }
+            3 => {
+                presenter.preview_mode(bricks_tokens::ThemeMode::Dark)?;
+                presenter.preview_mode(bricks_tokens::ThemeMode::Light)?;
+            }
+            _ => {
+                presenter.combobox.open();
+                presenter.combobox.escape();
+            }
+        }
+        assert_eq!(
+            presenter.deliver_save(pending, true).is_ok(),
+            mode == 4,
+            "情境 {mode}"
+        );
+        if mode == 4 {
+            assert!(presenter.settle_save(pending, true)?);
+        }
+        assert!(!presenter.save_slot.is_busy());
+    }
+    Ok(())
+}

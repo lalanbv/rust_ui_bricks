@@ -4,11 +4,15 @@
 use crate::FieldOwnership;
 use bricks_tokens::{BricksError, MountId};
 use core::fmt;
+use core::sync::atomic::{AtomicU64, Ordering};
+
+// 視窗可以各自重用掛載號，但同號的兩個控制式編輯器不可互相接受回覆。
+static NEXT_TEXT: AtomicU64 = AtomicU64::new(1);
 
 pub const TEXT_BYTES: usize = 256;
 
 #[derive(Clone, Copy)]
-struct Value {
+pub(crate) struct Value {
     data: [u8; TEXT_BYTES],
     len: usize,
 }
@@ -22,7 +26,7 @@ impl fmt::Debug for Value {
 
 impl Value {
     /// <summary>只拷貝完整 UTF-8 字串。先檢查長度，超出容量時完全不寫入。</summary>
-    fn copy(text: &str) -> Result<Self, BricksError> {
+    pub(crate) fn copy(text: &str) -> Result<Self, BricksError> {
         if text.len() > TEXT_BYTES {
             return Err(BricksError::limit_exceeded("text.too_many_bytes"));
         }
@@ -35,7 +39,7 @@ impl Value {
     }
 
     /// <summary>所有寫入皆來自完整字串，讀回時重新以安全介面檢查編碼。</summary>
-    fn get(&self) -> &str {
+    pub(crate) fn get(&self) -> &str {
         core::str::from_utf8(&self.data[..self.len]).unwrap_or_default()
     }
 }
@@ -43,6 +47,7 @@ impl Value {
 /// <summary>每次掛載由執行期配發唯一識別。同值重設僅作廢舊票，不推進正式版次。</summary>
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TextStamp {
+    owner: u64,
     mount: MountId,
     revision: u64,
     generation: u64,
@@ -157,14 +162,19 @@ impl TextField {
         if !mount.is_valid() || ownership == FieldOwnership::BorrowedSemantics {
             return Err(BricksError::invalid("text.invalid_owner"));
         }
+        let official = Value::copy(initial)?;
+        let owner = NEXT_TEXT
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+            .map_err(|_| BricksError::quota("text.owner_exhausted"))?;
         Ok(Self {
             stamp: TextStamp {
+                owner,
                 mount,
                 revision: 1,
                 generation: 1,
             },
             ownership,
-            official: Value::copy(initial)?,
+            official,
             proposal: None,
             blocked: None,
         })

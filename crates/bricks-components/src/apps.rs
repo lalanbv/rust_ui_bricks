@@ -17,7 +17,7 @@ use bricks_tokens::{
 應用一：設定中心（MVP Presenter）
 ========================================================================== */
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct WorkspaceSettings {
     pub name: String,
     pub station_id: u64,
@@ -26,6 +26,16 @@ pub struct WorkspaceSettings {
     pub surface: SurfaceStyle,
     pub radius: RadiusScale,
     pub density: Density,
+}
+
+impl core::fmt::Debug for WorkspaceSettings {
+    /// <summary>設定基準、編輯草稿與凍結副本共用遮蔽規則，避免診斷帶出名稱或站點。</summary>
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("WorkspaceSettings")
+            .field("mode", &self.mode)
+            .field("surface", &self.surface)
+            .finish_non_exhaustive()
+    }
 }
 
 impl WorkspaceSettings {
@@ -116,6 +126,7 @@ pub const FIELD_STATION: FieldKey = match FieldKey::from_raw(2) {
 /// <summary>交付候選綁定表單掛載與唯一請求。延後確認必須保留原票。</summary>
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SaveTicket {
+    key: bricks_behavior::form::SubmissionKey,
     mount: MountId,
     request: RequestId,
 }
@@ -126,6 +137,8 @@ struct PendingSave {
     review: bricks_behavior::form::SubmissionReview<4>,
     value: WorkspaceSettings,
     delivered: bool,
+    station_generation: u64,
+    appearance_edited: bool,
 }
 
 #[derive(Debug)]
@@ -141,6 +154,7 @@ pub struct SettingsPresenter {
 }
 
 impl SettingsPresenter {
+    /// <summary>在設定可操作前完成兩個欄位的登錄，重新建立時取得獨立的表單身分。</summary>
     pub fn new(
         form_mount: MountId,
         name_mount: MountId,
@@ -194,6 +208,11 @@ impl SettingsPresenter {
         let mut next = self.publisher.current().appearance;
         next.mode = mode;
         self.publisher.publish_appearance(next)?;
+        if self.draft.mode != mode
+            && let Some(pending) = self.pending_snapshot.as_mut()
+        {
+            pending.appearance_edited = true;
+        }
         self.draft.mode = mode;
         Ok(())
     }
@@ -214,6 +233,16 @@ impl SettingsPresenter {
             ..ThemeSpec::default()
         };
         self.publisher.publish_spec(&spec)?;
+        if (
+            self.draft.brand,
+            self.draft.surface,
+            self.draft.radius,
+            self.draft.density,
+        ) != (brand, surface, radius, density)
+            && let Some(pending) = self.pending_snapshot.as_mut()
+        {
+            pending.appearance_edited = true;
+        }
         self.draft.brand = brand;
         self.draft.surface = surface;
         self.draft.radius = radius;
@@ -248,6 +277,10 @@ impl SettingsPresenter {
         if !self.is_dirty() {
             return Err(BricksError::invalid("settings.not_dirty"));
         }
+        let station_generation = self
+            .combobox
+            .submission_generation()
+            .ok_or_else(|| BricksError::quota("settings.station_generation"))?;
         if !self.combobox.can_submit() {
             return Err(BricksError::invalid("settings.station_unresolved"));
         }
@@ -289,6 +322,7 @@ impl SettingsPresenter {
             return Err(err);
         }
         let ticket = SaveTicket {
+            key: review.key(),
             mount: self.form.form_mount,
             request,
         };
@@ -298,6 +332,8 @@ impl SettingsPresenter {
             review,
             value: self.draft.clone(),
             delivered: false,
+            station_generation,
+            appearance_edited: false,
         });
         Ok(ticket)
     }
@@ -317,7 +353,11 @@ impl SettingsPresenter {
             self.cancel_save(ticket.request);
             return Err(error);
         }
-        if pending.value != self.draft || !self.combobox.can_submit() {
+        if pending.appearance_edited
+            || pending.value != self.draft
+            || !self.combobox.can_submit()
+            || Some(pending.station_generation) != self.combobox.submission_generation()
+        {
             self.cancel_save(ticket.request);
             return Err(BricksError::stale("settings.draft_changed"));
         }
@@ -342,12 +382,14 @@ impl SettingsPresenter {
 
     /// <summary>同一掛載內結案儲存。成功僅更新該次快照至 baseline，保留儲存途中新增的草稿（設定 06 契約）。</summary>
     pub fn finish_save(&mut self, request: RequestId, ok: bool) -> Result<bool, BricksError> {
-        if !self.pending_snapshot.as_ref().is_some_and(|p| {
-            p.delivered && p.ticket.request == request && p.ticket.mount == self.form.form_mount
-        }) {
-            return Err(BricksError::stale("settings.stale_result"));
-        }
-        let still_clean = self.form.complete_submission(request)?;
+        let pending = self
+            .pending_snapshot
+            .as_ref()
+            .filter(|p| {
+                p.delivered && p.ticket.request == request && p.ticket.mount == self.form.form_mount
+            })
+            .ok_or_else(|| BricksError::stale("settings.stale_result"))?;
+        let still_clean = self.form.complete_review(pending.ticket.key)?;
         self.save_slot.complete(request);
         if let Some(pending) = self.pending_snapshot.take()
             && ok
@@ -359,17 +401,27 @@ impl SettingsPresenter {
 
     /// <summary>取消視窗持有的指定提交。舊請求不得解除新請求，已交付的業務工作由應用自行結案。</summary>
     pub fn cancel_save(&mut self, request: RequestId) -> bool {
-        if !self
+        let Some(pending) = self
             .pending_snapshot
             .as_ref()
-            .is_some_and(|p| p.ticket.request == request)
-        {
+            .filter(|p| p.ticket.request == request)
+        else {
             return false;
-        }
-        self.form.abort_submission();
+        };
+        self.form.abort_review(pending.ticket.key);
         self.pending_snapshot = None;
         self.save_slot.cancel();
         true
+    }
+
+    /// <summary>撤銷畫面持有的全部票與組字，不執行寫入或改變基準。已交付工作的歸還由宿主處理。</summary>
+    pub fn retire_interactions(&mut self) {
+        self.form.set_composing(None);
+        self.form.invalidate_pending();
+        self.form.abort_submission();
+        self.save_slot.cancel();
+        self.pending_snapshot = None;
+        self.combobox.unmount();
     }
 
     /// 明確放棄變更：還原至 baseline、清除全部欄位回饋與在途儲存，並同步回滾明暗與外觀預覽。
@@ -391,10 +443,7 @@ impl SettingsPresenter {
 
     /// <summary>同步或分階段發布基準外觀後，才還原欄位與撤銷舊票。</summary>
     pub fn restore_fields_after_publication(&mut self) -> Result<(), BricksError> {
-        self.form.set_composing(None);
-        let _ = self.form.abort_submission();
-        self.save_slot.cancel();
-        self.pending_snapshot = None;
+        self.retire_interactions();
         self.draft = self.baseline.clone();
         self.combobox = ComboboxEngine::new(self.baseline.station_id);
         self.form.clear_feedback(FIELD_WORKSPACE_NAME)?;
