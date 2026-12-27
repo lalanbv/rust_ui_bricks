@@ -73,7 +73,7 @@ pub(crate) fn trip_page() -> Result<impl FnMut(&mut View<'_>), &'static str> {
         AmountText::new(i64::from(n), 0).map_or_else(|| n.to_string(), |v| v.as_str().to_owned())
     };
     Ok(move |page: &mut View<'_>| {
-        match page.top_bar(NavBar::new("澄序", &tabs, trip)) {
+        match page.top_bar(NavBar::new("鏽磚", &tabs, trip)) {
             Some(NavAction::Section(i)) => {
                 trip = i;
             }
@@ -83,7 +83,7 @@ pub(crate) fn trip_page() -> Result<impl FnMut(&mut View<'_>), &'static str> {
             _ => {}
         }
         page.intro(
-            "澄序旅遊",
+            "鏽磚旅遊",
             "我的旅程",
             "選擇行程或滑動風景圖，查看同行旅費。",
         );

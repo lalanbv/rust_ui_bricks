@@ -66,7 +66,7 @@ pub(crate) fn preferences() -> Result<impl FnMut(&mut View<'_>), &'static str> {
     let mut notices = Notices::default();
     Ok(move |page: &mut View<'_>| {
         page.intro(
-            "澄序  /  我的旅程",
+            "鏽磚  /  我的旅程",
             "旅程偏好",
             "設定接駁與住宿條件，確認後可在這裡查看上次選擇。",
         );
@@ -189,6 +189,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             preferences()?,
         );
     }
-    run("澄序 · 旅程偏好", preferences()?)?;
+    run("鏽磚 · 旅程偏好", preferences()?)?;
     Ok(())
 }

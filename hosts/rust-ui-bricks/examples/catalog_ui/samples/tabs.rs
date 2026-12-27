@@ -8,7 +8,7 @@ pub(crate) fn demo() -> impl FnMut(&mut View<'_>) {
             NavItem::new(Icon::Calendar, "行程"),
             NavItem::new(Icon::Records, "訂單"),
         ];
-        match ui.top_bar(NavBar::new("澄序", &tabs, current)) {
+        match ui.navigation(NavBar::new("鏽磚", &tabs, current)) {
             Some(NavAction::Home) => {
                 current = 0;
             }

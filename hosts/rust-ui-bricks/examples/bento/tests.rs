@@ -231,7 +231,7 @@ fn wrap_and_scale() -> Result<(), Box<dyn Error>> {
                         text.pos
                     );
                     if [
-                        "Bento 匠藝",
+                        content::HEADLINE,
                         "往返總價",
                         "第 2 天",
                         "預算上限",
@@ -288,8 +288,8 @@ fn settings_round_trip() -> Result<(), Box<dyn Error>> {
     f.click(1129., 390.);
     let quote = f.app.total();
     f.click(510., 33.);
-    assert!(f.app.editing);
-    f.viewport = vec2(760., 720.);
+    assert!(f.app.route == Route::Settings);
+    f.viewport = vec2(760., 785.);
     f.frame(vec![]);
     let press = |f: &mut Fixture, label: &str| -> Result<(), Box<dyn Error>> {
         let tree = f
@@ -345,7 +345,7 @@ fn settings_round_trip() -> Result<(), Box<dyn Error>> {
         BrandPreset::Sage
     );
     press(&mut f, "返回上一頁")?;
-    assert!(!f.app.editing && f.app.workspace_theme);
+    assert!(f.app.route != Route::Settings && f.app.workspace_theme);
     assert_eq!(f.app.total(), quote);
     assert_eq!(
         f.app.settings.as_ref().ok_or("無設定")?.palette().blue,
@@ -397,7 +397,7 @@ fn records_and_flights_are_distinct_destinations() -> Result<(), Box<dyn Error>>
     f.click(1129., 390.);
     let quote = f.app.total();
     f.click(397., 33.);
-    assert!(f.app.browsing);
+    assert!(f.app.route == Route::Records);
     f.click_label("全選本頁")?;
     f.click_label("查閱 PK-2414 明細")?;
     f.frame(vec![]);
@@ -413,7 +413,7 @@ fn records_and_flights_are_distinct_destinations() -> Result<(), Box<dyn Error>>
     );
     f.press(Key::Escape);
     f.click_label("返回上一頁")?;
-    assert!(!f.app.browsing);
+    assert!(f.app.route != Route::Records);
     assert_eq!(f.app.total(), quote);
     f.viewport = vec2(1180., 920.);
     f.frame(vec![]);
@@ -421,7 +421,7 @@ fn records_and_flights_are_distinct_destinations() -> Result<(), Box<dyn Error>>
     f.click(389., 253.);
     f.frame(vec![Event::Text("紀錄瀏覽器".into())]);
     f.press(Key::Enter);
-    assert!(f.app.browsing);
+    assert!(f.app.route == Route::Records);
     assert_eq!(
         f.app
             .records
@@ -451,36 +451,40 @@ fn records_and_flights_are_distinct_destinations() -> Result<(), Box<dyn Error>>
         })
         .ok_or("航班標題未進入視窗")?;
     assert!((65.0..220.).contains(&y), "航班標題在 {y}");
-    assert!(!f.app.browsing);
+    assert!(f.app.route != Route::Records);
     assert_eq!(std::fs::read_dir(dir.path())?.count(), 0);
     Ok(())
 }
 
-/// <summary>由導覽列及命令開啟同一個圖鑑。返回保留先前的旅費與選座，預覽主題不影響展廳。</summary>
+/// <summary>由導覽列及命令開啟同一個圖鑑。返回保留先前的旅費與選座，切換主題後各頁同步更新。</summary>
 #[test]
 fn catalog_routes() -> Result<(), Box<dyn Error>> {
     let mut f = Fixture::new()?;
     f.click(1129., 390.);
-    let initial = (f.app.total(), f.app.selected, f.app.theme);
+    let initial = (
+        f.app.total(),
+        f.app.selected,
+        rust_ui_bricks::Theme::Midnight as usize,
+    );
     f.click(610., 32.);
-    assert!(f.app.exploring);
+    assert!(f.app.route == Route::Catalog);
     f.click_label("深空冰川")?;
     assert_eq!(f.app.catalog_theme, Some(rust_ui_bricks::Theme::Midnight));
     f.click_label("返回上一頁")?;
-    assert!(!f.app.exploring);
+    assert!(f.app.route != Route::Catalog);
     assert_eq!((f.app.total(), f.app.selected, f.app.theme), initial);
     f.frame(vec![]);
     f.click(389., 253.);
     f.frame(vec![Event::Text("元件圖鑑".into())]);
     f.press(Key::Enter);
-    assert!(f.app.exploring);
+    assert!(f.app.route == Route::Catalog);
     assert_eq!(
         f.app.catalog_theme,
         Some(rust_ui_bricks::Theme::ALL[initial.2])
     );
     f.click_label("展廳快速定位")?;
     f.click_label("輪播、行程與趨勢")?;
-    assert!(!f.app.exploring);
+    assert!(f.app.route != Route::Catalog);
     assert_eq!((f.app.total(), f.app.selected, f.app.theme), initial);
     Ok(())
 }
@@ -491,6 +495,16 @@ fn studio_uses_shared_controls() -> Result<(), Box<dyn Error>> {
     let mut f = Fixture::new()?;
     f.click(731., 32.);
     assert!(f.app.modal == Some(Panel::Studio));
+    f.click_label("播放標誌動畫")?;
+    assert!(rust_ui_bricks::svg::paused(&f.ctx));
+    rust_ui_bricks::svg::seek(&f.ctx, Duration::from_millis(4680));
+    f.frame(vec![]);
+    assert_eq!(
+        rust_ui_bricks::svg::position(&f.ctx),
+        Duration::from_millis(4680)
+    );
+    f.click_label("播放標誌動畫")?;
+    assert!(!rust_ui_bricks::svg::paused(&f.ctx));
     f.click_label("票價數字平滑過渡")?;
     assert!(!f.app.motion);
     f.press(Key::Escape);
@@ -507,7 +521,7 @@ fn workbench_keeps_live_state() -> Result<(), Box<dyn Error>> {
     let total = f.app.total();
     let selected = f.app.selected;
     f.click_label("工作台")?;
-    assert!(f.app.working);
+    assert!(f.app.route == Route::Board);
     f.click_label("只看直飛")?;
     assert_eq!(f.app.total(), total - 200);
     f.click_label("置頂 往返日期")?;
@@ -523,7 +537,7 @@ fn workbench_keeps_live_state() -> Result<(), Box<dyn Error>> {
     f.click_label("重做")?;
     assert_eq!(f.app.board.layout(), moved);
     f.click_label("返回展廳")?;
-    assert!(!f.app.working);
+    assert!(f.app.route != Route::Board);
     assert_eq!(f.app.total(), total - 200);
     assert_eq!(f.app.selected, selected);
     f.click_label("工作台")?;
@@ -532,7 +546,7 @@ fn workbench_keeps_live_state() -> Result<(), Box<dyn Error>> {
     assert_eq!(f.app.board.layout(), original);
     assert!(!f.app.direct);
     f.click_label("查看航班")?;
-    assert!(!f.app.working);
+    assert!(f.app.route != Route::Board);
     Ok(())
 }
 
@@ -613,5 +627,61 @@ fn board_stale_window() -> Result<(), Box<dyn Error>> {
     b.click_label("儲存版面")?;
     a.click_label("讀回版面")?;
     assert_eq!(a.app.board.layout(), local);
+    Ok(())
+}
+
+/// <summary>用收合導覽跨頁，檢查主題、查詢與行程保留，確認小視窗仍能捲到設定頁底部。</summary>
+#[test]
+fn unified_narrow_routes() -> Result<(), Box<dyn Error>> {
+    let dir = rust_ui_bricks::desktop::PreviewDirectory::new()?;
+    let mut f = Fixture::new()?;
+    f.app
+        .restore(rust_ui_bricks::SettingsCenter::at(dir.path()));
+    f.viewport = vec2(450., 580.);
+    f.app.start_at("bricks.date_range_picker")?;
+    f.frame(vec![]);
+    assert_eq!(
+        f.app.catalog.as_ref().and_then(|c| c.current()),
+        Some("bricks.date_range_picker")
+    );
+    f.click_label("導覽選單，元件圖鑑")?;
+    f.click_label("設定中心")?;
+    assert_eq!(f.app.route, Route::Settings);
+    for _ in 0..9 {
+        f.frame(vec![
+            Event::PointerMoved(pos2(212., 452.)),
+            Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: vec2(0., -520.),
+                modifiers: Modifiers::NONE,
+            },
+        ]);
+    }
+    for _ in 0..32 {
+        f.frame(vec![]);
+    }
+    f.click_label("表面材質 · 玻璃")?;
+    assert_eq!(
+        f.app.settings.as_ref().ok_or("缺少設定")?.draft().surface,
+        bricks_tokens::SurfaceStyle::Glass
+    );
+    f.click_label("放棄變更")?;
+    f.click_label("導覽選單，設定中心")?;
+    assert_eq!(f.app.route, Route::Settings);
+    f.press(Key::Escape);
+    f.click_label("導覽選單，設定中心")?;
+    f.click_label("範本")?;
+    assert_eq!(f.app.route, Route::Templates);
+    f.click_label("旅程偏好")?;
+    f.click_label("導覽選單，範本")?;
+    f.click_label("元件圖鑑")?;
+    assert_eq!(f.app.route, Route::Catalog);
+    assert_eq!(
+        f.app.catalog.as_ref().and_then(|c| c.current()),
+        Some("bricks.date_range_picker")
+    );
+    assert!(!dir.path().join("settings.json").exists());
+    assert!(f.app.start_at("bricks.void").is_err());
+    assert_eq!(f.app.route, Route::Catalog);
     Ok(())
 }

@@ -160,7 +160,7 @@ impl Gallery {
         self.price.reduced_motion = !self.motion;
         let price = self.price.text(s.ui.ctx(), self.total(), "¥", "");
         s.number(279, 59, L, &price, 28., t.text);
-        let over = self.total() > self.budget.into();
+        let over = self.total() > i64::from(self.budget);
         let badge = if over { t.danger } else { t.ok };
         s.tile((279, 85, 74, 22), 11, mix(t.paper, badge, 0.10), CLEAR);
         s.text(

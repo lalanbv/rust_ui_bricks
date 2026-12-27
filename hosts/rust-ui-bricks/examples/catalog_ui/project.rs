@@ -32,6 +32,7 @@ fn template(id: &str) -> io::Result<Template> {
     let (code, features) = match id {
         "quick-start" => (include_str!("../quick_start.rs"), lean),
         "bento-start" => (include_str!("../bento_start.rs"), lean),
+        "surfaces" => (include_str!("../surfaces.rs"), lean),
         "dates" => (include_str!("../dates.rs"), lean),
         "preferences" => (include_str!("../preferences.rs"), lean),
         "workspace" => (include_str!("../workspace.rs"), ""),
@@ -144,6 +145,10 @@ fn package_name(id: &str, directory: &std::ffi::OsStr) -> String {
 pub fn create(id: &str, dir: &Path) -> io::Result<()> {
     let template = template(id)?;
     let kit = current_kit()?;
+    // 開發包和完整工程都以同一名稱引用。從目前解壓副本定位，不能回退至編譯時的舊路徑。
+    if !kit.join("Cargo.toml").is_file() {
+        return Err(io::Error::new(ErrorKind::NotFound, "缺少鏽磚套件"));
+    }
     let name = dir
         .file_name()
         .ok_or_else(|| io::Error::new(ErrorKind::InvalidInput, "請指定新專案的目錄名稱"))?;

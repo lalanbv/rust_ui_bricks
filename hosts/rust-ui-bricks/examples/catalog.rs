@@ -57,7 +57,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(path) = capture {
         return rust_ui_bricks::snapshot(path, [1120, 820], draw);
     }
-    run("澄序 · 元件圖鑑", draw)?;
+    run("鏽磚 · 元件圖鑑", draw)?;
     Ok(())
 }
 
@@ -80,7 +80,7 @@ fn export_is_exclusive() -> Result<(), Box<dyn std::error::Error>> {
     let bins = dir.path().join("bin");
     catalog_ui::export(&bins)?;
     let slide = bins.join("slides.rs");
-    assert!(std::fs::read_to_string(&slide)?.contains("run(\"澄序\", demo())"));
+    assert!(std::fs::read_to_string(&slide)?.contains("run(\"鏽磚\", demo())"));
     std::fs::write(&slide, "已編輯")?;
     assert!(
         matches!(catalog_ui::export(&bins), Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists)
@@ -109,6 +109,7 @@ fn project_is_standalone() -> Result<(), Box<dyn std::error::Error>> {
         .map(|(v, _)| v)
         .ok_or("缺少相依路徑")?;
     let kit = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).canonicalize()?;
+    assert!(read.contains("rust-ui-bricks = { path = "));
     if root.canonicalize()?.components().next() == kit.components().next() {
         assert!(std::path::Path::new(path).is_relative());
     }

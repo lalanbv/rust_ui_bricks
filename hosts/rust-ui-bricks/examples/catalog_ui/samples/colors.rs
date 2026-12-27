@@ -14,7 +14,9 @@ pub(crate) fn demo() -> impl FnMut(&mut View<'_>) {
         ui.styled(selected.palette(), |panel| {
             panel.card("preview", |card| {
                 card.title("海岸設計室");
-                card.badge("已同步");
+                card.badge(
+                    ["冰川已同步", "原木已同步", "深空已同步", "紫韻已同步"][selected as usize],
+                );
             });
         });
     }

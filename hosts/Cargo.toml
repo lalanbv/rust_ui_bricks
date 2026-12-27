@@ -1,8 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["rust-ui-bricks", "workbench", "bricks-egui", "bricks-gtk4", "bricks-iced", "bricks-gpui"]
+members = ["bricks-svg", "rust-ui-bricks", "workbench", "bricks-egui", "bricks-gtk4", "bricks-iced", "bricks-gpui"]
 exclude = ["bricks-tauri"]
-default-members = ["rust-ui-bricks", "workbench", "bricks-egui"]
+default-members = ["bricks-svg", "rust-ui-bricks", "workbench", "bricks-egui"]
 
 [workspace.package]
 version = "0.1.0"
@@ -29,3 +29,14 @@ panic = "deny"
 
 [profile.dev]
 debug = 0
+
+# 軟體畫布逐像素合成，開發時也要能在原生事件迴圈內即時更新。
+[profile.dev.package.rust-ui-bricks]
+opt-level = 2
+
+# iced 在開發組態也要逐幀縮放高密度視窗的軟體影像。
+[profile.dev.package.tiny-skia]
+opt-level = 3
+
+[profile.dev.package.iced_tiny_skia]
+opt-level = 2

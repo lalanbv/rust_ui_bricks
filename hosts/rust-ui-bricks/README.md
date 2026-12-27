@@ -1,4 +1,4 @@
-# 鏽磚原生 Rust 元件庫
+# Rust UI Bricks（鏽磚）原生元件庫
 
 應用只需宣告一個直接相依。視窗、中文字型、按鍵、主題、陰影、圓角和元件狀態由套件提供。應用持有資料，按自己的流程決定何時確認、儲存或連線。原生路徑採用 egui（即時模式介面）與 eframe（桌面視窗整合）0.33.3，無需瀏覽器。
 
@@ -52,9 +52,49 @@ fn main() -> AppResult {
 }
 ```
 
+## 原生向量動畫
+
+執行 `cargo run --locked --example vector` 查看[原生範例](examples/vector.rs)。可把 [orbit.svg](examples/orbit.svg) 放入新專案的 `examples` 目錄，將下列程式存成 `src/main.rs`。只需上方的單一相依。檔案路徑相對於呼叫端的套件根目錄。
+
+```rust
+//! 獨立應用只需將 orbit.svg 放在專案的 examples 目錄。
+use rust_ui_bricks::prelude::*;
+static ORBIT: svg::Asset = include_svg!("examples/orbit.svg");
+
+/// <summary>範例保留文字與操作，關閉動效仍有完整語義。</summary>
+fn main() -> AppResult {
+    run("Rust UI Bricks（鏽磚）", |page| {
+        page.heading("向量動畫");
+        ORBIT.show(
+            page.native(),
+            rust_ui_bricks::egui::vec2(96., 96.),
+            "軌道示意",
+        );
+        let mut playing = !svg::paused(page.native().ctx());
+        if page.switch("播放動畫", &mut playing) {
+            svg::set_paused(page.native().ctx(), !playing);
+        }
+    })
+}
+```
+
+`include_svg!` 在建置時解析向量檔和動畫軌道，將原始視野框、來源路徑、SHA-256（內容摘要）、時間配方和圖層嵌入應用。執行時不需要網頁檢視元件、網路或原檔。編譯器拒絕外部引用、腳本及不支援的動效。請以審核過的專案資產建置。檔案上傳不執行任意向量文字。
+
+| 項目 | 支援範圍 |
+| --- | --- |
+| 圖形 | 需有 `viewBox`（視野框），支援路徑、基本形狀、群組、漸層、模糊與陰影。字型請預先轉輪廓 |
+| CSS（樣式動畫） | 單一類別使用無限循環的百分比關鍵幀，支援透明度、平移、等比縮放、角度旋轉和固定變換中心。各屬性獨立插值，可用線性或三次貝茲曲線 |
+| SVG（向量圖）宣告動畫 | `animate` 的透明度和 `animateTransform` 的平移、固定中心旋轉或等比縮放，採線性無限循環。可給起迄值或多個值與時間點。複合動效分到父子群組，同一檔案選一種動畫語法 |
+| 資源限制 | 每份原檔最多 256 KiB、4,096 個節點、16 個動效類別、每個屬性 64 個關鍵幀、32 個繪製層。靜態層長邊取樣 256 像素，適合小圖示。水平裁剪掃光取樣 49 個位置，其他旋轉、縮放、位移及透明度按當前時間計算 |
+| 播放 | `show` 等比置中，傳入名稱供輔助技術使用，裝飾圖留空。`paint` 接受由宿主指定的時間，`sample` 可在無視窗狀態取樣。`svg::set_paused` 與 `svg::seek` 控制目前視窗 |
+| 系統 | macOS 在前景跟隨系統減少動作設定。無法取得偏好時預設停用非必要自動播放。手動定位仍可檢查單幀。視窗失焦、縮小、裁剪到畫面外時不為該圖排程重繪 |
+
+`cargo test --locked --test svg -- --nocapture` 核對畫布變化、同圖紋理重用、長幀恢復、暫停及十萬幀時間取樣的配置計數。首次解碼、紋理上傳和框架繪製另有成本。
+
+
 ## 從元件圖鑑取得可以執行的程式
 
-在開發包根目錄執行 `cargo run --locked --example catalog`。也可以在澄序展廳選「元件圖鑑」。試著搜尋「輪播」、`slider` 或「日期」，選取項目後操作右側的實際控制項。窄窗的預覽位於清單下方。切換配色會保留操作狀態，「重設範例」會還原當前資料。展廳的「自定義工坊」也使用相同的色票、開關與滑桿，提供行程外觀和預算的即時調整。
+在開發包根目錄執行 `cargo run --locked --example catalog`。也可以在鏽磚展廳選「元件圖鑑」。試著搜尋「輪播」、`slider` 或「日期」，選取項目後操作右側的實際控制項。窄窗的預覽位於清單下方。切換配色會保留操作狀態，「重設範例」會還原當前資料。展廳的「自定義工坊」也使用相同的色票、開關與滑桿，提供行程外觀和預算的即時調整。
 
 1. 從「全部」、「應用」、「遊戲」篩選，選取項目後按「複製程式碼」。將完整內容放進上面新專案的 `src/main.rs` 並執行 `cargo run`。每份程式只有一個直接相依，關閉 `settings` 也能建置。
 2. 想加到自己的頁面，可取出 `demo()`。在視窗建立時呼叫一次，保留回傳的閉包，在頁面或卡片中逐幀呼叫。每次建立新閉包都會重設示範資料。
@@ -183,7 +223,7 @@ cargo run --manifest-path ../my-saved-board/Cargo.toml
 
 ## 內建主頁與設定導覽
 
-將[工作區範例](examples/workspace.rs)複製到 `src/main.rs`。`Workspace::new(SettingsCenter::open()?).run("澄序", draw)` 負責視窗、字型、頁首、設定、返回和還原。`draw` 只繪製主頁內容，不需要再畫 `top_bar`。自有事件迴圈可以在建立視窗時呼叫 `skin::fonts(ctx)`，之後每幀使用 `workspace.show(ctx, title, draw)`。同一個工作區物件與應用資料須保留到下次更新。
+將[工作區範例](examples/workspace.rs)複製到 `src/main.rs`。`Workspace::new(SettingsCenter::open()?).run("鏽磚", draw)` 負責視窗、字型、頁首、設定、返回和還原。`draw` 只繪製主頁內容，不需要再畫 `top_bar`。自有事件迴圈可以在建立視窗時呼叫 `skin::fonts(ctx)`，之後每幀使用 `workspace.show(ctx, title, draw)`。同一個工作區物件與應用資料須保留到下次更新。
 
 初次啟動採用冰川展廳。設定一經儲存，主頁與展廳啟動時會套用名稱、明暗、品牌、材質、圓角及密度。從設定返回會清除暫時套用的內建主題，保留尚未儲存的草稿。多個視窗同時編輯時，後存者如遇版本衝突會保留草稿，重新開啟可載入先前寫入的內容。應用如需獨立資料目錄，可改用 `SettingsCenter::at(directory)?`。
 
@@ -293,7 +333,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | [材質圖鑑](examples/surfaces.rs) | `cargo run --locked --example surfaces` | `hosts/run.zsh surfaces` |
 | [原生設定中心](examples/settings.rs) | `cargo run --locked --example settings` | `hosts/run.zsh settings` |
 | [三欄旅程範本](examples/bento_start.rs) | `cargo run --locked --example bento_start` | `hosts/run.zsh bento-start` |
-| [澄序展廳](examples/egui_bento.rs) | `cargo run --locked --example egui_bento` | `hosts/run.zsh bento` |
+| [鏽磚展廳](examples/egui_bento.rs) | `cargo run --locked --example egui_bento` | `hosts/run.zsh bento` |
 | 獨立空間預約 | `cargo run --locked --manifest-path dashboard/Cargo.toml` | `hosts/run.zsh dashboard` |
 | 三種寬度與操作檢查 | `cargo run --locked --manifest-path dashboard/Cargo.toml -- --check` | `hosts/run.zsh dashboard --check` |
 | 元件及展廳測試 | `cargo test --locked -- --test-threads=1` | `cargo test --manifest-path hosts/Cargo.toml --locked -p rust-ui-bricks -- --test-threads=1` |

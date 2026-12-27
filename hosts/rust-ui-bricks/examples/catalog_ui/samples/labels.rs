@@ -19,6 +19,15 @@ pub(crate) fn demo() -> impl FnMut(&mut View<'_>) {
                 near = true;
             }
         });
+        ui.note(&format!(
+            "符合條件 · {} 班",
+            match (direct, daytime) {
+                (true, true) => 2,
+                (true, false) => 5,
+                (false, true) => 4,
+                (false, false) => 8,
+            }
+        ));
         ui.tag_input("tags", "新增偏好", &mut tags);
         ui.note(&format!("自訂偏好  {} / 4", tags.values().len()));
     }

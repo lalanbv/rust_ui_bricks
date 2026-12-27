@@ -22,5 +22,10 @@ pub(crate) fn demo() -> impl FnMut(&mut View<'_>) {
         }
         ui.checkbox("登機提醒", &mut alerts[0]);
         ui.checkbox("票價異動", &mut alerts[1]);
+        ui.note(&format!(
+            "座位 · {}　已開啟 {} 項通知",
+            places[seat],
+            alerts.iter().filter(|&&a| a == Checked::On).count()
+        ));
     }
 }

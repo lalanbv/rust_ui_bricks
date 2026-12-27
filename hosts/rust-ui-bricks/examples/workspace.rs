@@ -8,7 +8,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut reminder = true;
     Workspace::new(center)
         .with_records()?
-        .run("澄序", move |page| {
+        .run("鏽磚", move |page| {
             page.heading("空間預約");
             page.grid(2, 260., |index, column| {
                 column.card(index, |ui| {

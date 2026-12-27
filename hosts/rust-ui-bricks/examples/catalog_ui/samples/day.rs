@@ -16,5 +16,8 @@ pub(crate) fn demo() -> impl FnMut(&mut View<'_>) {
         {
             ui.note("日期已更新，請重新選擇");
         }
+        if let Some((date, _)) = field.as_ref().and_then(|f| f.confirmed()) {
+            ui.note(&format!("出發日 {} 月 {} 日", date.month, date.day));
+        }
     }
 }

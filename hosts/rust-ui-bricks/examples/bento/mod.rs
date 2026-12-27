@@ -1,4 +1,4 @@
-//! 澄序原生展廳。沿用工程的日期、選座、數字、排序和拖放行為。
+//! 鏽磚原生展廳。沿用工程的日期、選座、數字、排序和拖放行為。
 mod art;
 mod board;
 pub mod content;
@@ -43,16 +43,23 @@ enum Panel {
     Trip(usize),
     Destination(usize),
 }
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Route {
+    Home,
+    Board,
+    Records,
+    Settings,
+    Catalog,
+    Templates,
+}
 pub struct Gallery {
+    route: Route,
+    templates: crate::catalog_ui::Templates,
     settings: Option<Box<rust_ui_bricks::SettingsCenter>>,
     catalog: Option<crate::catalog_ui::Catalog>,
-    exploring: bool,
-    working: bool,
     board: board::TripBoard,
     board_store: Option<board::TripStore>,
     catalog_theme: Option<rust_ui_bricks::Theme>,
-    editing: bool,
-    browsing: bool,
     records: Option<Box<rust_ui_bricks::RecordBrowser>>,
     workspace_theme: bool,
     theme: usize,
@@ -113,15 +120,13 @@ impl Gallery {
             SortableEngine::new(CollisionStrategy::ClosestCenter, AxisLock::Vertical, true);
         sort.set_items(&[1, 2, 3, 4]).map_err(|_| "行程無效")?;
         Ok(Self {
+            route: Route::Home,
+            templates: Default::default(),
             settings: None,
             catalog: None,
-            exploring: false,
-            working: false,
             board: board::create().map_err(|_| "工作台版面無效")?,
             board_store: None,
             catalog_theme: None,
-            editing: false,
-            browsing: false,
             records: None,
             workspace_theme: false,
             theme: 0,
@@ -254,25 +259,6 @@ impl Gallery {
     }
     /// <summary>導覽固定，內容以捲動視窗裁剪。重播時可指定捲動位置，不改動一般操作。</summary>
     pub fn draw(&mut self, ctx: &Context, capture: Option<f32>) -> f32 {
-        if self.browsing
-            && let Some(records) = self.records.as_mut()
-        {
-            if records.show(ctx) {
-                self.browsing = false;
-                ctx.request_repaint();
-            }
-            return 0.;
-        }
-        if self.editing
-            && let Some(center) = self.settings.as_mut()
-        {
-            if center.show(ctx) {
-                self.editing = false;
-                self.workspace_theme = center.has_saved_settings();
-                ctx.request_repaint();
-            }
-            return 0.;
-        }
         let t = if self.workspace_theme
             && let Some(center) = self.settings.as_ref()
         {
@@ -280,22 +266,8 @@ impl Gallery {
         } else {
             Palette::new(self.theme)
         };
-        if self.working {
-            rust_ui_bricks::show_styled(ctx, t, &mut None, |page| self.workbench(page));
-            return 0.;
-        }
-        if self.exploring {
-            use crate::catalog_ui::{Action, Catalog};
-            let catalog = self.catalog.get_or_insert_with(Catalog::gallery);
-            rust_ui_bricks::show_styled(ctx, t, &mut self.catalog_theme, |page| {
-                if let Some(action) = catalog.draw(page) {
-                    if let Action::Jump(index) = action {
-                        self.jump = Some(index);
-                    }
-                    self.exploring = false;
-                    ctx.request_repaint();
-                }
-            });
+        if self.route != Route::Home {
+            self.subpage(ctx, t);
             return 0.;
         }
         let width = ctx.content_rect().width();
@@ -319,14 +291,7 @@ impl Gallery {
         if narrow {
             height += 60.;
         }
-        let design = if narrow {
-            500.
-        } else if compact {
-            896.
-        } else {
-            1180.
-        };
-        let base = (width - design * z) / 2.;
+        let (_, design, base) = Self::header_geometry(width);
         if self.modal.is_none()
             && ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::K))
         {
@@ -389,7 +354,7 @@ impl Gallery {
                 });
             });
         self.overlays(ctx, t);
-        if self.editing || self.browsing || self.exploring || self.working {
+        if self.route != Route::Home {
             ctx.request_repaint();
         }
         offset

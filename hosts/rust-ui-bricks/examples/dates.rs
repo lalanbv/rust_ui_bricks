@@ -2,7 +2,7 @@
 use rust_ui_bricks::{prelude::*, tokens::IdAllocator};
 
 /// <summary>範例只在初次建立時設定日期。後續換色、寬度改變及重繪不會清掉草稿。</summary>
-fn dates() -> Result<impl FnMut(&mut View<'_>), rust_ui_bricks::tokens::BricksError> {
+pub(crate) fn dates() -> Result<impl FnMut(&mut View<'_>), rust_ui_bricks::tokens::BricksError> {
     let mut ids = IdAllocator::new();
     let pickup = CivilDate::new(2026, 12, 22)?;
     let mut day = CalendarEngine::new(CalendarMode::Single, pickup);
@@ -18,7 +18,7 @@ fn dates() -> Result<impl FnMut(&mut View<'_>), rust_ui_bricks::tokens::BricksEr
     let mut trip = DateRangeState::new(ids.next_id()?, trip)?;
     Ok(move |page: &mut View<'_>| {
         page.intro(
-            "澄序  /  旅程安排",
+            "鏽磚  /  旅程安排",
             "選擇日期",
             "用方向鍵移動，按確認鍵選取。換頁鍵切月，按住上檔鍵換年。",
         );
@@ -66,6 +66,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         return rust_ui_bricks::snapshot(args.next().ok_or("缺少路徑")?, [696, 568], dates()?);
     }
-    run("澄序 · 選擇日期", dates()?)?;
+    run("鏽磚 · 選擇日期", dates()?)?;
     Ok(())
 }

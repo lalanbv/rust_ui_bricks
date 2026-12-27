@@ -84,7 +84,8 @@ impl View<'_> {
             } else {
                 egui::Layout::left_to_right(egui::Align::Center)
             };
-            ui.with_layout(layout, |ui| {
+            // 水平群組只分配單列高度，避免在捲動頁裡用整頁的剩餘高度置中。
+            ui.allocate_ui_with_layout(vec2(width, 36.), layout, |ui| {
                 for (i, label) in spec.labels.iter().enumerate() {
                     let selected = spec.active_index == Some(i);
                     let mut radius = CornerRadius::same(t.cards.control_radius(12));

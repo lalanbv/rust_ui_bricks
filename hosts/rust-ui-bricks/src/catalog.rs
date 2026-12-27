@@ -52,6 +52,36 @@ pub fn export(dir: &std::path::Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// <summary>只顯示交付時附帶的實測紀錄，逐一核對宿主與狀態，不能用框架能力推算代替。</summary>
+pub(crate) fn evidence(id: &str) -> Option<(&'static str, &'static str)> {
+    const DATA: &str = include_str!("../../evidence/bricks-pairs.tsv");
+    let mut rows = DATA
+        .lines()
+        .skip(1)
+        .filter(|line| line.split_once('\t').is_some_and(|(name, _)| name == id));
+    let mut scenario = None;
+    for host in ["Egui", "Gtk4", "Iced", "Gpui", "Tauri"] {
+        let cells: Vec<_> = rows.next()?.split('\t').collect();
+        if cells.len() != 9
+            || cells[1] != host
+            || cells[2].parse::<usize>().ok()? == 0
+            || cells[3] == cells[4]
+            || cells[5] == cells[6]
+        {
+            return None;
+        }
+        let check = (cells[7], cells[8]);
+        if scenario.is_some_and(|s| s != check) {
+            return None;
+        }
+        scenario = Some(check);
+    }
+    if rows.next().is_some() {
+        return None;
+    }
+    scenario
+}
+
 /// <summary>由外層應用處理切頁，圖鑑不直接控制應用導覽。</summary>
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Action {
@@ -324,6 +354,14 @@ impl Catalog {
                     d.aria_role,
                     d.engine.unwrap_or("無獨立引擎")
                 ));
+                if let Some((script, check)) = evidence(d.id) {
+                    section.divider();
+                    section.badge("明暗操作通過 · 5 個宿主");
+                    section.note("macOS · egui、GTK4、iced、GPUI、Tauri");
+                    section.note("共用畫布，檢查操作前後的文字、位置和畫面變化。");
+                    section.note(&format!("操作　{}", script.replace('|', " → ")));
+                    section.note(&format!("判定　{}", check.replace('&', "、")));
+                }
             };
             if spec.is_some() {
                 card.accordion("spec", "元件規格", &mut self.meta, meta);
@@ -389,5 +427,59 @@ impl Catalog {
         }
         ui.notices(&mut self.notices);
         action
+    }
+}
+
+#[path = "../examples/catalog_ui/booking.rs"]
+pub mod booking;
+#[path = "../examples/dates.rs"]
+#[allow(dead_code)]
+mod dates;
+#[path = "../examples/preferences.rs"]
+#[allow(dead_code)]
+mod preferences;
+#[path = "../examples/surfaces.rs"]
+#[allow(dead_code)]
+mod surfaces;
+
+/// <summary>同一視窗中的四種完整組合。首次進入才建立，切換時保留每份表單和預約紀錄。</summary>
+#[derive(Default)]
+pub struct Templates {
+    index: usize,
+    pages: [Option<Draw>; 4],
+}
+impl Templates {
+    pub const TITLES: [&'static str; 4] = ["空間預約", "旅程偏好", "選擇日期", "卡片材質"];
+    /// <summary>依穩定的入口名稱指定頁面，未知入口保持原選擇。</summary>
+    pub fn select(&mut self, name: &str) -> bool {
+        if let Some(index) = ["dashboard", "preferences", "dates", "surfaces"]
+            .iter()
+            .position(|&id| id == name)
+        {
+            self.index = index;
+            return true;
+        }
+        false
+    }
+    /// <summary>各頁擁有各自的編輯狀態與掛載識別，外觀由呼叫端統一提供。</summary>
+    pub fn draw(&mut self, page: &mut View<'_>) {
+        page.segments(&Self::TITLES, &mut self.index);
+        let slot = &mut self.pages[self.index];
+        if slot.is_none() {
+            *slot = match self.index {
+                0 => Some(Box::new(booking::workspace(true))),
+                1 => preferences::preferences()
+                    .ok()
+                    .map(|draw| Box::new(draw) as Draw),
+                2 => dates::dates().ok().map(|draw| Box::new(draw) as Draw),
+                _ => Some(Box::new(surfaces::catalog())),
+            };
+        }
+        if let Some(draw) = slot {
+            // 各範本本身已有卡片和欄列，沿用頁面底色，避免整頁重複外框。
+            draw(page);
+        } else {
+            page.note("範本無法載入，請檢查日期與選項。");
+        }
     }
 }

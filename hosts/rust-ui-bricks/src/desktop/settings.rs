@@ -12,6 +12,11 @@ use egui::{Response, RichText, vec2};
 /// <summary>保留設定草稿、組字及命令狀態的原生頁面。離開後可保留物件供下次返回。</summary>
 pub struct SettingsCenter(pub(super) App);
 impl SettingsCenter {
+    /// <summary>組字或確認浮層進行中時，外層導覽必須保留此頁的焦點及輸入所有權。</summary>
+    pub fn can_leave(&self) -> bool {
+        !self.0.data.overlay_open() && !self.0.data.settings.form.is_composing()
+    }
+
     /// <summary>使用此設定中心的資料目錄，先載入具名工作台。未儲存的設定草稿不會隨版面寫入。</summary>
     pub fn board_store<K: Copy + Eq + ToString, const Z: usize, const N: usize>(
         &self,
@@ -32,7 +37,13 @@ impl SettingsCenter {
         Self::from_model(Workbench::at(Screen::Settings, directory.into())?)
     }
     /// <summary>沿用正式畫面的輸入緩衝區，不執行任何驗證劇本。</summary>
-    fn from_model(data: Workbench) -> Result<Self, BricksError> {
+    fn from_model(mut data: Workbench) -> Result<Self, BricksError> {
+        // 新工作區和展廳共用相同起始值。只初始化記憶體，保留已儲存的材質與品牌。
+        if !data.has_saved_settings() {
+            data.settings.baseline.brand = bricks_tokens::BrandPreset::Frost;
+            data.settings.baseline.surface = bricks_tokens::SurfaceStyle::Bento;
+            data.settings.discard_changes()?;
+        }
         let mut app = App::new(data, false)?;
         app.embedded = true;
         Ok(Self(app))
@@ -52,6 +63,11 @@ impl SettingsCenter {
     /// <summary>只有實際讀取或成功儲存過檔案才使用工作區外觀。首次啟動仍可展示預設主題。</summary>
     pub fn has_saved_settings(&self) -> bool {
         self.0.data.has_saved_settings()
+    }
+    /// <summary>設定頁的導覽與內容同步預覽。返回後才採用成功寫入的版本。</summary>
+    pub fn preview_palette(&self) -> Colors {
+        let d = self.draft();
+        Colors::brand(d.brand, d.mode).with_surface(d.surface, d.radius, d.density)
     }
     /// <summary>將已保存的明暗模式、品牌色、材質與版面帶回一般元件。</summary>
     pub fn palette(&self) -> Colors {
@@ -273,6 +289,11 @@ pub(super) fn draw(ctx: &Context, mut page: Page<'_>) -> Events {
     let t = Colors::brand(
         page.data.settings.draft.brand,
         page.data.settings.draft.mode,
+    )
+    .with_surface(
+        page.data.settings.draft.surface,
+        page.data.settings.draft.radius,
+        page.data.settings.draft.density,
     );
     let inset = if ctx.content_rect().width() < 500. {
         12

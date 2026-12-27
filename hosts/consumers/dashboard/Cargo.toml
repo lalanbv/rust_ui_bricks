@@ -8,7 +8,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
-rust-ui-bricks = { path = "../../rust-ui-bricks", default-features = false }
+rust-ui-bricks = { path = "../../rust-ui-bricks", default-features = false, features = ["catalog"] }
 
 [profile.dev]
 debug = 0

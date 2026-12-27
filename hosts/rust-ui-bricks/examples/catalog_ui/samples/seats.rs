@@ -7,6 +7,9 @@ pub(crate) fn demo() -> impl FnMut(&mut View<'_>) {
         ui.seats(&mut seats, |row, col| {
             format!("{}{}", row + 11, (b'A' + col as u8) as char)
         });
-        ui.note("最多選取兩個座位");
+        ui.note(&format!(
+            "已選 {} 席 · 最多選取兩個座位",
+            seats.selected_count()
+        ));
     }
 }

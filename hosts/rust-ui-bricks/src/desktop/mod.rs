@@ -20,6 +20,7 @@ use egui::{Context, Frame, Id, Key, Modifiers};
 pub struct App {
     data: Workbench,
     embedded: bool,
+    record_palette: Option<RowPalette>,
     go_back: bool,
     buffer: String,
     composition: bricks_egui::Composition,
@@ -67,6 +68,7 @@ impl App {
             composition: Default::default(),
             data,
             embedded: false,
+            record_palette: None,
             go_back: false,
             return_focus: None,
             handoff: None,
@@ -186,6 +188,7 @@ impl App {
                     data: &self.data,
                     view: &view,
                     embedded: self.embedded,
+                    palette: self.record_palette,
                     groups: &self.data.groups(),
                     main_id,
                     buffer: &mut self.buffer,
@@ -453,7 +456,7 @@ pub fn run(screen: Screen) -> Result<(), Box<dyn std::error::Error>> {
     let smoke = std::env::args().any(|a| a == "--smoke");
     let app = App::new(data, smoke)?;
     let opts = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
+        viewport: crate::branded_viewport()
             .with_inner_size([760., 720.])
             .with_min_inner_size([340., 400.]),
         ..Default::default()

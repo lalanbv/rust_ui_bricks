@@ -93,6 +93,9 @@ pub fn verify() -> Result<()> {
     let mut verified = Vec::new();
     for d in COMPONENT_REGISTRY {
         s.search(d.id)?;
+        if evidence(d.id).is_none() {
+            return Err(format!("圖鑑缺少實測記錄 {}", d.id).into());
+        }
         if s.catalog.selected != d.kind {
             return Err(format!("選取錯誤 {}", d.id).into());
         }

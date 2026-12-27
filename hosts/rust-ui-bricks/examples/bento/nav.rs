@@ -1,13 +1,14 @@
 use super::*;
-const MENU: [&str; 6] = [
+const MENU: [&str; 7] = [
     "Bento 展廳",
     "工作台",
     "紀錄瀏覽器",
     "設定中心",
     "元件圖鑑",
     "自定義工坊",
+    "範本",
 ];
-const COMMANDS: [&str; 17] = [
+const COMMANDS: [&str; 21] = [
     "Bento 展廳",
     "工作台",
     "紀錄瀏覽器",
@@ -25,17 +26,61 @@ const COMMANDS: [&str; 17] = [
     "機艙選座",
     "行程憑證上傳",
     "航班比較",
+    "空間預約",
+    "旅程偏好",
+    "選擇日期",
+    "卡片材質",
 ];
 impl Gallery {
+    /// <summary>啟動參數和導覽列經過相同切頁處理。未知元件鍵應回報錯誤，避免默默展示預設案例。</summary>
+    pub fn start_at(&mut self, page: &str) -> Result<(), &'static str> {
+        let index = match page {
+            "home" | "bento" | "workspace" => return Ok(()),
+            "board" => 1,
+            "records" => 2,
+            "settings" => 3,
+            "catalog" => 4,
+            "studio" => 5,
+            "dashboard" | "templates" => 17,
+            "preferences" => 18,
+            "dates" => 19,
+            "surfaces" => 20,
+            key if key.starts_with("bricks.") => {
+                let mut catalog = crate::catalog_ui::Catalog::gallery();
+                if !catalog.focus(key) {
+                    return Err("找不到元件鍵");
+                }
+                self.catalog = Some(catalog);
+                4
+            }
+            _ => return Err("找不到指定頁面"),
+        };
+        self.navigate(index);
+        if (index == 2 && self.route != Route::Records)
+            || (index == 3 && self.route != Route::Settings)
+        {
+            return Err("無法載入工作區");
+        }
+        Ok(())
+    }
+
     /// <summary>同一個導航入口供上方選單和搜尋結果呼叫。</summary>
-    fn navigate(&mut self, n: usize) {
+    pub(super) fn navigate(&mut self, n: usize) {
         self.modal = None;
+        if n != 5 {
+            self.board.cancel();
+            self.sort.cancel();
+            self.commands.close();
+        }
+        if matches!(n,0|6..=9|14..=16) {
+            self.route = Route::Home;
+        }
         match n {
             0 => self.jump = Some(0),
             1 => {
                 self.commands.close();
                 self.sort.cancel();
-                self.working = true;
+                self.route = Route::Board;
             }
             2 | 3 => {
                 self.sort.cancel();
@@ -48,7 +93,7 @@ impl Gallery {
                     }
                 }
                 if n == 3 {
-                    self.editing = true;
+                    self.route = Route::Settings;
                 } else if let Some(center) = self.settings.as_ref() {
                     // 保留紀錄搜尋、跨頁選取和欄位順序。只在切入時同步已儲存的外觀。
                     let result = if let Some(browser) = self.records.as_mut() {
@@ -58,8 +103,16 @@ impl Gallery {
                             self.records = Some(Box::new(browser));
                         })
                     };
+                    let result = result.and_then(|()| {
+                        if !self.workspace_theme
+                            && let Some(records) = self.records.as_mut()
+                        {
+                            records.preview_theme(rust_ui_bricks::Theme::ALL[self.theme])?;
+                        }
+                        Ok(())
+                    });
                     match result {
-                        Ok(()) => self.browsing = true,
+                        Ok(()) => self.route = Route::Records,
                         Err(error) => {
                             self.toast.push(format!("紀錄讀取失敗 · {}", error.code));
                         }
@@ -69,7 +122,7 @@ impl Gallery {
             4 => {
                 self.commands.close();
                 self.sort.cancel();
-                self.exploring = true;
+                self.route = Route::Catalog;
                 self.catalog_theme =
                     (!self.workspace_theme).then_some(rust_ui_bricks::Theme::ALL[self.theme]);
             }
@@ -85,8 +138,141 @@ impl Gallery {
             14 => self.jump = Some(3),
             15 => self.jump = Some(5),
             16 => self.jump = Some(4),
+            17..=20 => {
+                self.route = Route::Templates;
+                self.templates
+                    .select(["dashboard", "preferences", "dates", "surfaces"][n - 17]);
+            }
+            21 => self.route = Route::Templates,
             _ => {}
         }
+    }
+    /// <summary>所有次頁共用一列導覽。先交給目前頁面的編輯器處理組字與確認，再決定是否允許離頁。</summary>
+    pub(super) fn subpage(&mut self, ctx: &Context, base: Palette) {
+        let route = self.route;
+        let mut t = base;
+        let mut locked = self.modal.is_some();
+        if route == Route::Settings
+            && let Some(page) = &self.settings
+        {
+            locked |= !page.can_leave();
+            t = page.preview_palette();
+        } else if route == Route::Records
+            && let Some(page) = &self.records
+        {
+            locked |= !page.can_leave();
+            t = page.palette();
+        }
+        if !locked
+            && !matches!(route, Route::Records | Route::Settings)
+            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::K))
+        {
+            self.open(Panel::Commands);
+        }
+        let width = ctx.content_rect().width();
+        let (zoom, design, inset) = Self::header_geometry(width);
+        egui::TopBottomPanel::top("bricks-navigation")
+            .exact_height((65. * zoom).round())
+            .show_separator_line(false)
+            .frame(egui::Frame::NONE.fill(t.paper))
+            .show(ctx, |ui| {
+                if locked {
+                    ui.disable();
+                }
+                let origin = ui.max_rect().min + vec2(inset, 0.);
+                let mut sheet = Sheet {
+                    ui,
+                    origin,
+                    zoom,
+                    t,
+                    key: "nav",
+                };
+                self.nav(&mut sheet, design as i32);
+            });
+        if self.route != route {
+            ctx.request_repaint();
+            return;
+        }
+        match route {
+            Route::Settings => {
+                if let Some(center) = self.settings.as_mut() {
+                    let was_saved = center.has_saved_settings();
+                    let saved = center.saved().clone();
+                    let back = center.show(ctx);
+                    if center.has_saved_settings() && (!was_saved || *center.saved() != saved) {
+                        self.workspace_theme = true;
+                    }
+                    if back {
+                        self.route = Route::Home;
+                    }
+                }
+            }
+            Route::Records => {
+                if let Some(browser) = self.records.as_mut() {
+                    let dark = browser.dark();
+                    let back = browser.show(ctx);
+                    if dark != browser.dark() {
+                        self.workspace_theme = false;
+                        self.theme = if browser.dark() {
+                            rust_ui_bricks::Theme::Midnight as usize
+                        } else {
+                            rust_ui_bricks::Theme::Frost as usize
+                        };
+                    }
+                    if back {
+                        self.route = Route::Home;
+                    }
+                }
+            }
+            Route::Board => rust_ui_bricks::show_section(ctx, "board", base, &mut None, |page| {
+                self.workbench(page)
+            }),
+            Route::Catalog | Route::Templates => {
+                use crate::catalog_ui::{Action, Catalog};
+                self.catalog_theme =
+                    (!self.workspace_theme).then_some(rust_ui_bricks::Theme::ALL[self.theme]);
+                let key = if route == Route::Catalog {
+                    "catalog"
+                } else {
+                    "templates"
+                };
+                rust_ui_bricks::show_section(ctx, key, base, &mut self.catalog_theme, |page| {
+                    if route == Route::Templates {
+                        self.templates.draw(page);
+                    } else if let Some(action) =
+                        self.catalog.get_or_insert_with(Catalog::gallery).draw(page)
+                    {
+                        if let Action::Jump(index) = action {
+                            self.jump = Some(index);
+                        }
+                        self.route = Route::Home;
+                    }
+                });
+                if let Some(theme) = self.catalog_theme {
+                    self.theme = theme as usize;
+                    self.workspace_theme = false;
+                }
+            }
+            Route::Home => {}
+        }
+        if route != Route::Board || self.modal.is_some() {
+            self.overlays(ctx, t);
+        }
+        if self.route != route {
+            ctx.request_repaint();
+        }
+    }
+    /// <summary>內容換欄時仍共用同一套導覽座標，切換頁面不會讓指標下方的入口跳動。</summary>
+    pub(super) fn header_geometry(width: f32) -> (f32, f32, f32) {
+        let (zoom, _, _) = Self::layout(width);
+        let design = if width < 760. {
+            500.
+        } else if width < 1000. {
+            896.
+        } else {
+            1180.
+        };
+        (zoom, design, (width - design * zoom) / 2.)
     }
     /// <summary>固定導覽列。窄視窗保留品牌與命令入口，其他目的地可由命令選取。</summary>
     pub(super) fn nav(&mut self, s: &mut Sheet<'_>, w: i32) {
@@ -97,15 +283,30 @@ impl Gallery {
             Icon::Settings,
             Icon::Tiles,
             Icon::Layout,
+            Icon::Ticket,
         ];
-        let items: [NavItem; 6] = std::array::from_fn(|i| NavItem::new(icons[i], MENU[i]));
-        let bar = NavBar::new(content::BRAND, &items, 0).commands().account(
+        let items: [NavItem; 7] = std::array::from_fn(|i| NavItem::new(icons[i], MENU[i]));
+        let active = match self.route {
+            Route::Home => 0,
+            Route::Board => 1,
+            Route::Records => 2,
+            Route::Settings => 3,
+            Route::Catalog => 4,
+            Route::Templates => 6,
+        };
+        let bar = NavBar::new(content::BRAND, &items, active).account(
             self.settings
                 .as_ref()
                 .map_or("海岸設計室", |center| center.saved().name.as_str()),
         );
+        let bar = if matches!(self.route, Route::Records | Route::Settings) {
+            bar
+        } else {
+            bar.commands()
+        };
         match s.navigation(w, bar) {
-            Some(NavAction::Home) => self.jump = Some(0),
+            Some(NavAction::Home) => self.navigate(0),
+            Some(NavAction::Section(6)) => self.navigate(21),
             Some(NavAction::Section(i)) => self.navigate(i),
             Some(NavAction::Commands) => self.open(Panel::Commands),
             Some(NavAction::Account) => self.open(Panel::Summary),
@@ -119,24 +320,16 @@ impl Gallery {
         s.text(
             (0, 48),
             L,
-            "R U S T  U I  B R I C K S  V 6  ·  1 0  L I B S  ×  B E N T O  C R A F T",
+            "R U S T   U I   B R I C K S    /    B E N T O",
             9.7,
             true,
             t.blue,
         );
         s.text((0, 78), L, content::HEADLINE, 25.0, true, t.text);
-        let lines: &[&str] = if small {
-            &[
-                "融合 Sonner、cmdk、dnd-kit、TanStack Table、input-otp、",
-                "number-flow、Embla Carousel、DayPicker、Dropzone 與",
-                "Floating UI——全部對應純 Rust 0GC 行為引擎。",
-            ]
-        } else {
-            &[
-                "融合 Sonner、cmdk、dnd-kit、TanStack Table、input-otp、number-flow、Embla",
-                "Carousel、DayPicker、Dropzone 與 Floating UI——全部對應純 Rust 0GC 行為引擎。",
-            ]
-        };
+        let lines = [
+            "從一趟旅行，試用日期、選座、排序和即時報價。",
+            "在元件圖鑑搜尋 89 種元件，複製程式碼到自己的專案。",
+        ];
         for (i, line) in lines.iter().enumerate() {
             s.text((0, 109 + i as i32 * 22), L, line, 14., false, t.dim);
         }
@@ -194,6 +387,33 @@ impl Gallery {
                     panel.native().ctx().request_repaint();
                 }
                 panel.divider();
+                let raw = panel.native();
+                raw.horizontal(|ui| {
+                    rust_ui_bricks::brand_mark(t.paper.g() < 128).show(ui, vec2(68., 68.), "");
+                    ui.vertical(|ui| {
+                        ui.strong("Rust UI Bricks（鏽磚）");
+                        ui.label(if rust_ui_bricks::svg::reduced_motion() {
+                            "依系統偏好顯示靜態標誌"
+                        } else {
+                            "向量標誌 · 明暗主題同步"
+                        });
+                    });
+                });
+                let mut playing = !rust_ui_bricks::svg::paused(panel.native().ctx());
+                if panel.switch("播放標誌動畫", &mut playing) {
+                    rust_ui_bricks::svg::set_paused(panel.native().ctx(), !playing);
+                }
+                if !playing {
+                    // 開合 4.4 秒與掃光 6 秒，兩條軌道每 66 秒重新對齊。
+                    let mut ms = (rust_ui_bricks::svg::position(panel.native().ctx()).as_millis()
+                        % 66000) as i32;
+                    if panel.slider("標誌時間（毫秒）", &mut ms, 0..=65999, 1) {
+                        rust_ui_bricks::svg::seek(
+                            panel.native().ctx(),
+                            Duration::from_millis(ms as u64),
+                        );
+                    }
+                }
                 panel.switch("票價數字平滑過渡", &mut self.motion);
                 panel.switch("只看直飛", &mut self.direct);
                 panel.slider("預算上限 ¥", &mut self.budget, 1500..=12000, 100);
@@ -205,7 +425,7 @@ impl Gallery {
     pub(super) fn overlays(&mut self, ctx: &Context, t: Palette) {
         if let Some(panel) = self.modal {
             let mut close = false;
-            let modal = egui::Modal::new(egui::Id::new("澄序對話框"))
+            let modal = egui::Modal::new(egui::Id::new("鏽磚對話框"))
                 .frame(
                     egui::Frame::popup(&ctx.style())
                         .fill(t.paper)
@@ -264,7 +484,7 @@ impl Gallery {
                                 close = true;
                             }
                             if panel == Panel::Summary && ui.button("查看航班").clicked() {
-                                self.jump = Some(4);
+                                self.navigate(16);
                                 close = true;
                             }
                         }

@@ -1,4 +1,4 @@
-//! 原生澄序展廳。以 egui 和 eframe 建立系統視窗，無瀏覽器或網頁執行環境。
+//! 原生鏽磚展廳。以 egui 和 eframe 建立系統視窗，無瀏覽器或網頁執行環境。
 mod bento;
 pub mod catalog_ui;
 use bento::Gallery;
@@ -12,9 +12,75 @@ use std::{
 struct Window {
     gallery: Gallery,
     capture: Option<Snapshot>,
+    probe: Option<MotionProbe>,
 }
+/// <summary>只在驗收時記錄標誌範圍，避免其餘區塊的變化造成誤判。</summary>
+struct MotionProbe {
+    began: std::time::Instant,
+    result: Arc<OnceLock<Result<(), String>>>,
+    frames: Vec<Vec<egui::Color32>>,
+    pending: bool,
+}
+impl MotionProbe {
+    /// <summary>以原生視窗截圖確認實際開合、暫停與重繪後的像素。沒有取得焦點時不得假報通過。</summary>
+    fn update(&mut self, ctx: &Context) -> Result<bool, String> {
+        if self.began.elapsed() > std::time::Duration::from_secs(12) {
+            return Err("標誌未在前景完成播放".into());
+        }
+        if rust_ui_bricks::svg::reduced_motion() {
+            return Err("系統減少動作已開啟，未執行自動播放驗收".into());
+        }
+        let ms = rust_ui_bricks::svg::position(ctx).as_millis();
+        if let Some(image) = ctx.input(|i| {
+            i.events.iter().find_map(|e| match e {
+                egui::Event::Screenshot { image, .. } => Some(image.clone()),
+                _ => None,
+            })
+        }) {
+            let scale = ctx.pixels_per_point();
+            let side = (58. * scale) as usize;
+            if side > image.width() || side > image.height() {
+                return Err("視窗截圖尺寸異常".into());
+            }
+            let crop = image
+                .pixels
+                .chunks_exact(image.width())
+                .take(side)
+                .flat_map(|row| row[..side].iter().copied())
+                .collect();
+            self.frames.push(crop);
+            self.pending = false;
+            if self.frames.len() == 2 {
+                let changed = self.frames[0]
+                    .iter()
+                    .zip(&self.frames[1])
+                    .filter(|(a, b)| a != b)
+                    .count();
+                if changed < 12 {
+                    return Err("標誌未改變".into());
+                }
+                println!("原生動畫 {ms} 毫秒，標誌區域 {changed} 個像素改變");
+                rust_ui_bricks::svg::set_paused(ctx, true);
+            } else if self.frames.len() == 3 {
+                if self.frames[1] != self.frames[2] {
+                    return Err("標誌暫停後仍改變".into());
+                }
+                println!("暫停後圖示逐像素一致");
+                return Ok(true);
+            }
+        }
+        if !self.pending && (self.frames.len() != 1 || ms >= 2340) && ms > 0 {
+            ctx.send_viewport_cmd(ViewportCommand::Screenshot(Default::default()));
+            self.pending = true;
+        }
+        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        Ok(false)
+    }
+}
+
 struct Snapshot {
     path: PathBuf,
+    single: bool,
     frame: u32,
     rendered: usize,
     pixels: Vec<u8>,
@@ -24,6 +90,19 @@ impl Snapshot {
     /// <summary>逐段讀回實際視窗像素，扣除固定導覽列及最後一屏的重疊範圍。畫面只由應用繪製。</summary>
     fn append(&mut self, image: &egui::ColorImage, offset: f32, ppp: f32) -> Result<bool, String> {
         let width = image.width();
+        if self.single {
+            if image.pixels.is_empty() || image.pixels.iter().all(|p| *p == image.pixels[0]) {
+                return Err("沒有收到有效繪圖".into());
+            }
+            let rgba: Vec<_> = image
+                .pixels
+                .iter()
+                .flat_map(|p| p.to_srgba_unmultiplied())
+                .collect();
+            rust_ui_bricks::write_png(&self.path, width, image.height(), &rgba)
+                .map_err(|e| e.to_string())?;
+            return Ok(true);
+        }
         let height = (1910. * ppp).round() as usize;
         if width != (1180. * ppp).round() as usize {
             return Err(format!("視窗寬度不符合擷取設定 {width} {ppp}"));
@@ -74,7 +153,7 @@ impl Snapshot {
 impl eframe::App for Window {
     /// <summary>在框架計算滑鼠停留狀態之前排除真實輸入。</summary>
     fn raw_input_hook(&mut self, _: &egui::Context, input: &mut egui::RawInput) {
-        if self.capture.is_some() {
+        if self.capture.is_some() || self.probe.is_some() {
             rust_ui_bricks::prepare_capture_input(input);
         }
     }
@@ -83,6 +162,15 @@ impl eframe::App for Window {
     fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
         let Some(s) = &mut self.capture else {
             self.gallery.draw(ctx, None);
+            if let Some(probe) = self.probe.as_mut() {
+                match probe.update(ctx) {
+                    Ok(false) => {}
+                    other => {
+                        let _ = probe.result.set(other.map(|_| ()));
+                        ctx.send_viewport_cmd(ViewportCommand::Close);
+                    }
+                }
+            }
             return;
         };
         let shot = ctx.input(|i| {
@@ -120,53 +208,93 @@ impl eframe::App for Window {
 /// <summary>主視窗採用 1180 點寬的參考尺寸。擷取指令只建立新檔案。</summary>
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
-    if let [arg, path] = args.as_slice()
-        && arg == "--capture-board"
-    {
-        let mut app = Gallery::new(&Context::default())?;
-        // 擷取時以獨立目錄走完整設定與版面讀取，避免讀取或覆寫使用者的卡片排列。
-        let preview = rust_ui_bricks::desktop::PreviewDirectory::new()?;
-        app.restore(rust_ui_bricks::SettingsCenter::at(preview.path()));
-        return rust_ui_bricks::snapshot(path, [1120, 880], move |ui| app.workbench(ui));
-    }
     let result = Arc::new(OnceLock::new());
-    let capture = match args.as_slice() {
-        [] => None,
-        [arg, path]
-            if arg == "--capture"
-                && std::path::Path::new(path)
-                    .extension()
-                    .is_some_and(|e| e == "png") =>
-        {
-            Some(Snapshot {
-                path: path.into(),
-                frame: 0,
-                rendered: 0,
-                pixels: Vec::new(),
-                result: result.clone(),
-            })
-        }
-        _ => return Err("可用 --capture 或 --capture-board 加新檔名.png 擷取介面".into()),
-    };
+    let checking = args.len() == 1 && args[0] == "--check-animation";
+    let (page, target, single, width) =
+        match args.as_slice() {
+            [] => ("home", None, false, 1180.),
+            [_] if checking => ("home", None, false, 1180.),
+            [flag, page] if flag == "--page" || flag == "--open" => (
+                page.to_str().ok_or("請指定頁面或元件鍵")?,
+                None,
+                false,
+                1180.,
+            ),
+            [flag, path] if flag == "--capture" => ("home", Some(path), false, 1180.),
+            [flag, path] if flag == "--capture-board" => ("board", Some(path), true, 1180.),
+            [flag, page, path] if flag == "--capture-page" || flag == "--capture-narrow" => (
+                page.to_str().ok_or("請指定頁面")?,
+                Some(path),
+                true,
+                if flag == "--capture-narrow" {
+                    450.
+                } else {
+                    1180.
+                },
+            ),
+            _ => return Err(
+                "可用 --page 頁面、--open 元件鍵、--capture 新圖.png、--capture-page 頁面 新圖.png"
+                    .into(),
+            ),
+        };
+    if let Some(path) = target
+        && (std::path::Path::new(path)
+            .extension()
+            .is_none_or(|e| e != "png")
+            || std::path::Path::new(path).exists())
+    {
+        return Err("請指定尚未存在的 PNG 檔案".into());
+    }
+    let page = page.to_owned();
+    let capture = target.map(|path| Snapshot {
+        path: path.into(),
+        single,
+        frame: 0,
+        rendered: 0,
+        pixels: Vec::new(),
+        result: result.clone(),
+    });
     let saving = capture.is_some();
+    // 擷取時以獨立目錄走完整設定與版面讀取，避免讀取或覆寫使用者的卡片排列。
+    let preview = (saving || checking)
+        .then(rust_ui_bricks::desktop::PreviewDirectory::new)
+        .transpose()?;
+    let directory = preview.as_ref().map(|p| p.path().to_path_buf());
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1180., if saving { 760. } else { 920. }])
+        viewport: rust_ui_bricks::branded_viewport()
+            .with_inner_size([width, if saving { 760. } else { 920. }])
             .with_min_inner_size([450., 460.]),
         ..Default::default()
     };
+    let receipt = result.clone();
     eframe::run_native(
         bento::content::WINDOW_TITLE,
         options,
         Box::new(move |cc| {
+            if saving {
+                rust_ui_bricks::svg::set_paused(&cc.egui_ctx, true);
+            }
             let mut gallery = Gallery::new(&cc.egui_ctx)?;
-            if !saving {
+            if let Some(path) = directory {
+                gallery.restore(rust_ui_bricks::SettingsCenter::at(path));
+            } else {
                 gallery.restore(bento::content::settings());
             }
-            Ok(Box::new(Window { gallery, capture }))
+            gallery.start_at(&page)?;
+            let probe = checking.then(|| MotionProbe {
+                began: std::time::Instant::now(),
+                result: receipt,
+                frames: vec![],
+                pending: false,
+            });
+            Ok(Box::new(Window {
+                gallery,
+                capture,
+                probe,
+            }))
         }),
     )?;
-    if saving {
+    if saving || checking {
         result.get().ok_or("未能擷取展廳")?.clone()?;
     }
     Ok(())

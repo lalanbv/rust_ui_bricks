@@ -13,5 +13,6 @@ pub(crate) fn demo() -> impl FnMut(&mut View<'_>) {
         {
             rank = i + 1;
         }
+        ui.note(&format!("關注第 {rank} 名"));
     }
 }

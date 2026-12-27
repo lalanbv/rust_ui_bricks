@@ -77,7 +77,7 @@ impl Workspace {
         ];
         let count = if self.records.is_some() { 3 } else { 2 };
         let bar = NavBar::new(title, &tabs[..count], 0).account(&self.center.saved().name);
-        crate::page(ctx, &mut self.preview, t, |ui| {
+        crate::page(ctx, &mut self.preview, t, "workspace", |ui| {
             match ui.top_bar(bar) {
                 Some(NavAction::Section(1) | NavAction::Account) => {
                     self.active = Page::Settings;

@@ -17,7 +17,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut people = 2;
     let mut reminder = true;
     let mut notices = Notices::default();
-    Workspace::new(center).run("澄序", move |page| {
+    Workspace::new(center).run("鏽磚", move |page| {
         page.heading("雪山之旅");
         page.note(if store.changed(&board) {
             "版面尚未儲存。讀回後可按復原找回本次排列。"

@@ -84,10 +84,30 @@ impl Gallery {
         ];
         let ctx = page.native().ctx().clone();
         let save = ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::S));
-        let action = page.top_bar(NavBar::new(content::BRAND, &tabs, 1).disabled(&disabled));
+        let mut action = None;
+        page.toolbar(|bar| {
+            for (i, tab) in tabs.iter().enumerate() {
+                if i != 1
+                    && bar
+                        .toolbar_button(
+                            tab.label,
+                            if tab.label.chars().count() > 2 {
+                                88.
+                            } else {
+                                62.
+                            },
+                            i == 6,
+                            !disabled.contains(&i),
+                        )
+                        .clicked()
+                {
+                    action = Some(NavAction::Section(i));
+                }
+            }
+        });
         match action {
             Some(action @ (NavAction::Home | NavAction::Section(0 | 2))) => {
-                self.working = false;
+                self.route = Route::Home;
                 self.board.cancel();
                 self.sort.cancel();
                 self.jump = Some(if matches!(action, NavAction::Section(2)) {

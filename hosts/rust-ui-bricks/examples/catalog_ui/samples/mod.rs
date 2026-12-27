@@ -14,7 +14,7 @@ impl Sample {
     /// <summary>加上可直接執行的視窗入口。程式碼只引用元件庫，沒有依賴圖鑑內部狀態。</summary>
     pub fn program(&self) -> String {
         format!(
-            "{}\n/// <summary>建立原生視窗，保留互動狀態。</summary>\nfn main() -> AppResult {{\n    run(\"澄序\", demo())\n}}\n",
+            "{}\n/// <summary>建立原生視窗，保留互動狀態。</summary>\nfn main() -> AppResult {{\n    run(\"鏽磚\", demo())\n}}\n",
             self.code
         )
     }
@@ -129,7 +129,7 @@ examples! {
     files [Dropzone] "documents" "拖入本機檔案，或按一下加入示範附件。";
     help [Tooltip] "help" "將指標或鍵盤焦點移到提示上。";
     notices [Toast,SonnerStack] "notices" "連按三次，觀察通知堆疊和自動消失。";
-    tabs [Tabs] "top_bar" "切換兩個頁籤，按品牌標誌返回首項。";
+    tabs [Tabs] "navigation" "切換兩個頁籤，按品牌標誌返回首項。";
     book [Button,Badge] "button · badge" "按一下收藏，再按一次取消。";
     copy [CopyButton] "copy_button" "將範例印件編號交給系統剪貼簿。";
     card [Card,StatCard] "card · metric" "調整人數，卡片會重新計算總價。";

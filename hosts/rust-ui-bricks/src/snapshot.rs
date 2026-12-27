@@ -110,7 +110,7 @@ pub fn snapshot(
     let done = Arc::new(OnceLock::new());
     let result = done.clone();
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size(size.map(f32::from)),
+        viewport: crate::branded_viewport().with_inner_size(size.map(f32::from)),
         ..Default::default()
     };
     eframe::run_native(

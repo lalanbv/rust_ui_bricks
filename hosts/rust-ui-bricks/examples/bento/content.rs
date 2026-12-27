@@ -1,9 +1,9 @@
 //! 更換品牌、目的地、活動與航班請先從這裡開始。樣式與互動由 rust-ui-bricks 提供。
 use rust_ui_bricks::{SettingsCenter, tokens::BricksError};
 
-pub const WINDOW_TITLE: &str = "澄序 · Bento 展廳";
-pub const BRAND: &str = "澄序";
-pub const HEADLINE: &str = "Bento 匠藝美學與十庫互動展廳";
+pub const WINDOW_TITLE: &str = "Rust UI Bricks（鏽磚）";
+pub const BRAND: &str = "鏽磚";
+pub const HEADLINE: &str = "鏽磚原生元件展廳";
 
 /// <summary>首次載入和失敗後重試共用此入口。要單獨儲存新應用，可改用 SettingsCenter::at(資料目錄)。</summary>
 pub fn settings() -> Result<SettingsCenter, BricksError> {

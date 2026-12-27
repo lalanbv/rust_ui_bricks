@@ -9,8 +9,13 @@ use bricks_workbench::{ChoiceIntent, Group};
 use egui::{Response, vec2};
 
 /// <summary>保留搜尋、選取、欄位順序和當前頁的印件紀錄瀏覽器。只有確認匯出才會寫入資料。</summary>
-pub struct RecordBrowser(App);
+pub struct RecordBrowser(App, Option<Theme>);
 impl RecordBrowser {
+    /// <summary>組字或確認浮層進行中時，外層導覽必須保留此頁的焦點及輸入所有權。</summary>
+    pub fn can_leave(&self) -> bool {
+        !self.0.data.overlay_open() && !self.0.data.settings.form.is_composing()
+    }
+
     /// <summary>獨立載入預設工作區的正式外觀及匯出目錄。</summary>
     pub fn open() -> Result<Self, BricksError> {
         Self::loaded(Workbench::open(Screen::Records)?)
@@ -30,9 +35,39 @@ impl RecordBrowser {
         if self.0.data.directory != center.0.data.directory {
             return Err(BricksError::invalid("records.directory"));
         }
+        self.1 = None;
+        self.0.record_palette = None;
         self.0
             .data
             .sync_record_style(center.has_saved_settings().then(|| center.saved()))
+    }
+    /// <summary>切入時沿用主視窗選定的配色，不寫入持久設定。框架控制項同步明暗及品牌。</summary>
+    pub fn preview_theme(&mut self, theme: Theme) -> Result<(), BricksError> {
+        use bricks_tokens::BrandPreset;
+        let mut style = self
+            .0
+            .data
+            .record_style()
+            .cloned()
+            .unwrap_or_else(|| self.0.data.settings.baseline.clone());
+        style.mode = if theme == Theme::Midnight {
+            ThemeMode::Dark
+        } else {
+            ThemeMode::Light
+        };
+        style.brand = match theme {
+            Theme::Nordic => BrandPreset::Nordic,
+            Theme::Plum => BrandPreset::Plum,
+            _ => BrandPreset::Frost,
+        };
+        self.0.data.sync_record_style(Some(&style))?;
+        self.1 = Some(theme);
+        self.0.record_palette = Some(theme.palette());
+        Ok(())
+    }
+    /// <summary>工作區可在按下明暗開關後同步其他頁面，原本的正式設定仍留在磁碟。</summary>
+    pub fn dark(&self) -> bool {
+        self.0.data.theme().appearance.mode == ThemeMode::Dark
     }
     /// <summary>從目錄載入時先核對設定格式，不建立或覆寫現有檔案。</summary>
     fn loaded(mut data: Workbench) -> Result<Self, BricksError> {
@@ -43,10 +78,21 @@ impl RecordBrowser {
     fn new(data: Workbench) -> Result<Self, BricksError> {
         let mut app = App::new(data, false)?;
         app.embedded = true;
-        Ok(Self(app))
+        Ok(Self(app, None))
     }
     /// <summary>在現有視窗顯示。使用者按下返回時為真。保留物件即可在再次進入時延續查詢。</summary>
     pub fn show(&mut self, ctx: &Context) -> bool {
+        self.0.record_palette = self.1.map(|theme| {
+            if (theme == Theme::Midnight)
+                == (self.0.data.theme().appearance.mode == ThemeMode::Dark)
+            {
+                theme.palette()
+            } else if theme == Theme::Midnight {
+                Theme::Frost.palette()
+            } else {
+                Theme::Midnight.palette()
+            }
+        });
         self.0.show_embedded(ctx)
     }
     /// <summary>可讀取當前頁、排序和選取內容。編輯緩衝與確認票據由頁面持有。</summary>
@@ -59,7 +105,9 @@ impl RecordBrowser {
     }
     /// <summary>取得包含本頁暫時深淺模式的配色和材質。</summary>
     pub fn palette(&self) -> Colors {
-        colors(&self.0.data)
+        self.0
+            .record_palette
+            .unwrap_or_else(|| colors(&self.0.data))
     }
 }
 
@@ -81,6 +129,7 @@ pub(super) struct Page<'a> {
     pub data: &'a Workbench,
     pub view: &'a BricksUi<'a>,
     pub embedded: bool,
+    pub palette: Option<Colors>,
     pub groups: &'a [Group],
     pub main_id: Id,
     pub buffer: &'a mut String,
@@ -104,7 +153,7 @@ pub(super) struct Events {
 /// <summary>工具列固定在可見區。選取摘要、篩選、檢視方式、資料和匯出使用共用的緊湊卡片。</summary>
 pub(super) fn draw(ctx: &Context, mut app: Page<'_>) -> Events {
     let view = app.view;
-    let t = colors(app.data);
+    let t = app.palette.unwrap_or_else(|| colors(app.data));
     let mut theme = if app.data.theme().appearance.mode == ThemeMode::Dark {
         Theme::Midnight
     } else {

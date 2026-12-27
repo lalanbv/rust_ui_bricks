@@ -22,15 +22,21 @@ pub(crate) fn demo() -> impl FnMut(&mut View<'_>) {
             tone: SemanticTone::Warning,
         },
     ];
+    let mut online = true;
     move |ui| {
         ui.toolbar(|bar| {
             bar.avatar(AvatarSpec {
                 initials: "小澄",
-                online: true,
+                online,
                 tone: SemanticTone::Accent,
             });
-            bar.label("小澄的行程");
+            bar.label(if online {
+                "小澄 · 線上"
+            } else {
+                "小澄 · 離線"
+            });
         });
+        ui.switch("線上狀態", &mut online);
         ui.switch("最新在前", &mut reverse);
         ui.timeline(TimelineSpec {
             items: &items,

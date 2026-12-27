@@ -61,6 +61,12 @@ impl<'a> NavBar<'a> {
     }
 }
 impl Sheet<'_> {
+    /// <summary>沿用資產目錄的淺底或深底獨立標誌，品牌文字由應用指定。</summary>
+    fn bricks_mark(&self, x: i32, y: i32) {
+        let dark = self.t.paper.g() < 128;
+        crate::brand_mark(dark).animate(self.ui, self.rect((x - 3, y - 3, 34, 34)));
+    }
+
     /// <summary>以實際使用的字體量測文字，回傳設計座標中的寬度。</summary>
     fn nav_width(&self, label: &str, size: f32) -> i32 {
         let galley = self.ui.painter().layout_no_wrap(
@@ -140,7 +146,7 @@ impl Sheet<'_> {
             .clamp(72, 230)
             .min((right - inset - menu_space).max(0));
         if brand_w >= 28 {
-            Icon::Layers.draw(self, inset + 14, 32, t.blue);
+            self.bricks_mark(inset, 18);
             if brand_w > 47 {
                 self.leading(
                     (inset + 36, 5, brand_w - 36, 54),
@@ -251,6 +257,23 @@ impl Sheet<'_> {
     }
 }
 impl View<'_> {
+    /// <summary>內嵌導覽只占用卡片內的範圍，不會蓋住所在視窗的固定導覽列。</summary>
+    pub fn navigation(&mut self, bar: NavBar<'_>) -> Option<NavAction> {
+        let width = self.ui.available_width();
+        let (rect, _) = self
+            .ui
+            .allocate_exact_size(vec2(width, 65.), Sense::hover());
+        let mut inner = self.ui.new_child(egui::UiBuilder::new().max_rect(rect));
+        inner.shrink_clip_rect(rect);
+        let sheet = Sheet {
+            ui: &mut inner,
+            origin: rect.min,
+            zoom: 1.,
+            t: self.t,
+            key: "inline-nav",
+        };
+        sheet.navigation(width.floor() as i32, bar)
+    }
     /// <summary>在根頁面最先呼叫。工具列固定在視窗頂端，捲動內容及其命中區都裁切在工具列下方。</summary>
     pub fn top_bar(&mut self, bar: NavBar<'_>) -> Option<NavAction> {
         let t = self.palette();

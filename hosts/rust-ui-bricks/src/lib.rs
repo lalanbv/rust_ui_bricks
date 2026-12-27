@@ -16,8 +16,9 @@
 //! ~~~
 #![forbid(unsafe_code)]
 // 圖鑑中的範例同時也是外部專案的完整來源，兩種編譯位置共用公開套件名稱。
-#[cfg(feature = "catalog")]
 extern crate self as rust_ui_bricks;
+pub mod svg;
+pub use bricks_svg::include_svg;
 #[cfg(feature = "catalog")]
 pub mod catalog;
 #[cfg(feature = "settings")]
@@ -28,6 +29,22 @@ mod workspace;
 pub use desktop::{RecordBrowser, SettingsCenter, run_records, run_settings};
 #[cfg(feature = "settings")]
 pub use workspace::Workspace;
+mod brand;
+pub use brand::{brand_mark, branded_viewport};
+mod canvas;
+pub use canvas::Canvas;
+mod input;
+pub use input::Input;
+// 跨宿主診斷起點。精簡開發包保留畫布和輸入，省略其他框架及重播工具。
+#[cfg(feature = "acceptance")]
+pub mod acceptance;
+#[cfg(feature = "gtk")]
+pub mod gtk;
+#[cfg(feature = "iced")]
+pub mod ice;
+#[cfg(feature = "gpui")]
+pub mod zed;
+// 跨宿主診斷終點。
 mod actions;
 mod board;
 pub use board::Board;
@@ -141,6 +158,7 @@ pub mod prelude {
     pub use crate::{
         BoardStore, RecordBrowser, SettingsCenter, Workspace, run_records, run_settings,
     };
+    pub use crate::{brand_mark, include_svg, svg};
 }
 pub type AppResult = eframe::Result;
 struct Window<F> {
@@ -156,7 +174,7 @@ impl<F: FnMut(&mut View<'_>)> eframe::App for Window<F> {
 /// <summary>表單與完整工作區使用相同的初始視窗尺寸。</summary>
 fn window_options() -> eframe::NativeOptions {
     eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
+        viewport: crate::branded_viewport()
             .with_inner_size([1120., 760.])
             .with_min_inner_size([360., 400.]),
         ..Default::default()
@@ -179,7 +197,7 @@ pub fn run(title: &str, draw: impl FnMut(&mut View<'_>) + 'static) -> AppResult 
 /// <summary>已有原生事件迴圈時，每幀可直接呼叫此入口。建立上下文時先執行一次 skin::fonts。</summary>
 pub fn show(ctx: &egui::Context, theme: &mut Theme, draw: impl FnOnce(&mut View<'_>)) {
     let t = theme.palette();
-    page(ctx, theme, t, draw);
+    page(ctx, theme, t, "root", draw);
 }
 
 /// <summary>使用已保存的品牌與材質。選擇內建配色只修改暫時值，清除後即可切回工作區外觀。</summary>
@@ -190,20 +208,32 @@ pub fn show_styled(
     draw: impl FnOnce(&mut View<'_>),
 ) {
     let t = preview.map_or(base, Theme::palette);
-    page(ctx, preview, t, draw);
+    page(ctx, preview, t, "root", draw);
 }
 
+/// <summary>同一視窗各頁用不同的穩定鍵保留捲動位置與輸入焦點。</summary>
+pub fn show_section(
+    ctx: &egui::Context,
+    id: &str,
+    base: skin::Palette,
+    preview: &mut Option<Theme>,
+    draw: impl FnOnce(&mut View<'_>),
+) {
+    page(ctx, preview, base, id, draw);
+}
 /// <summary>根頁面一次取得完整色盤，捲動區、頁首和子控制項不會出現不同輪的外觀。</summary>
 fn page(
     ctx: &egui::Context,
     theme: &mut dyn view::ThemeTarget,
     t: skin::Palette,
+    id: &str,
     draw: impl FnOnce(&mut View<'_>),
 ) {
     egui::CentralPanel::default()
         .frame(egui::Frame::NONE.fill(t.bg).inner_margin(20))
         .show(ctx, |ui| {
             egui::ScrollArea::vertical()
+                .id_salt(id)
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     let mut page = View::using(ui, theme, t);

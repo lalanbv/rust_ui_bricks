@@ -20,7 +20,7 @@ fn note(style: SurfaceStyle) -> &'static str {
 }
 
 /// <summary>頁面持有密度及各開關的值。材質只套用到單張卡片，離開閉包自動還原。</summary>
-fn catalog() -> impl FnMut(&mut View<'_>) {
+pub(crate) fn catalog() -> impl FnMut(&mut View<'_>) {
     let mut enabled = [true; WORKSPACE_SURFACES.len()];
     let mut spacing = 1;
     let density = [Density::Compact, Density::Normal, Density::Comfortable];

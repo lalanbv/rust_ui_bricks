@@ -40,7 +40,7 @@ impl App {
                 ..Default::default()
             },
             |ctx| {
-                self.workspace.show(ctx, "澄序", |ui| {
+                self.workspace.show(ctx, "鏽磚", |ui| {
                     self.page = Some(ui.palette());
                     ui.themes();
                     ui.card("workspace-card", |card| {
@@ -194,6 +194,13 @@ fn persisted_defaults_are_distinct_from_missing_files() -> Result<()> {
     let file = dir.path().join("settings.json");
     let mut app = App::open(dir.path())?;
     app.click("設定中心")?;
+    assert_eq!(
+        app.workspace.settings().draft().surface,
+        SurfaceStyle::Bento
+    );
+    // 明確選回舊版預設值，重新開啟時不得以新版缺檔的預設外觀取代。
+    app.click("外觀與品牌 · 靛藍")?;
+    app.click("表面材質 · 簡潔")?;
     app.click("北站 · 港區")?;
     app.click("儲存設定")?;
     assert_eq!(
