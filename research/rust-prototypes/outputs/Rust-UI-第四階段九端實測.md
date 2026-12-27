@@ -1,4 +1,4 @@
-# 澄序　九端實測與設計修訂
+# Rust UI Bricks（鏽磚）　九端實測與設計修訂
 
 目前在 macOS 27.2.1、Apple Silicon、Rust 1.100.1 完成九個框架的兩頁研究原型，以及共用核心的首次輸入修正。其餘 GPUI、Xilem、Makepad 需另行建置、操作和取證。Windows、Linux 和行動裝置仍待實機測試。
 
