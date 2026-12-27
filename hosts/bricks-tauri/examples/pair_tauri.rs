@@ -89,6 +89,8 @@ fn main() -> tauri::Result<()> {
                 .title("鏽磚 · Tauri")
                 .inner_size(WIDTH as f64, HEIGHT as f64)
                 .resizable(false)
+                // 僅驗收視窗需要在受遮擋時繼續處理有限次的畫布讀回。一般工作台維持系統節流。
+                .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
                 .build()?;
             Ok(())
         })

@@ -64,7 +64,12 @@ impl Render for Desk {
                 if self.picture.is_none() {
                     std::process::exit(1);
                 }
-                window.request_animation_frame();
+                // 配對核對的是宿主取得的畫布與事件。視窗被遮住時，平台可能停止動畫時鐘。
+                // 讓本次繪製先退出，再執行下一次命中測試與繪製。逐輪歸還暫存區，避免遞迴。
+                window.defer(cx, |window, cx| {
+                    window.refresh();
+                    window.draw(cx).clear(cx);
+                });
             }
             Ok(None) => cx.quit(),
             Err(e) => {
