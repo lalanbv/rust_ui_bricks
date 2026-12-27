@@ -60,7 +60,7 @@ pub fn combobox<'a, Message: Clone + 'a>(
             if active && item.enabled {
                 cursor = Some(keys.len());
             }
-            let selected = state.active_key().is_none() && item.id == state.confirmed();
+            let selected = state.active_key().is_none() && Some(item.id) == state.confirmed_key();
             let title = format!("{}  {}", item.label, item.secondary);
             let enabled = item.enabled;
             let selected_fill = color(palette.accent);

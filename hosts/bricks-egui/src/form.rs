@@ -13,7 +13,9 @@ use bricks_components::{self as spec, style::Styles};
 ))]
 use bricks_components::{Component, Interaction};
 #[cfg(feature = "combobox")]
-pub use combobox::combobox;
+pub use combobox::{
+    ComboboxPalette, combobox, combobox_editor, combobox_editor_with_field, combobox_with_palette,
+};
 use egui::{Response, Ui};
 
 /// <summary>保留宿主原生的命中、鍵盤及無障礙支援，在局部作用域套用選中底色。</summary>

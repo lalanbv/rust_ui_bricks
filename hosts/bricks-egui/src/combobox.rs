@@ -15,6 +15,100 @@ pub fn combobox(
     state: &ComboboxState<String>,
     rows: &[ComboboxOption<'_>],
 ) -> (Response, Option<Proposal<Action<String>>>) {
+    let (response, change, _) = combobox_editor(ui, styles, label, summary, state, rows);
+    (response, change)
+}
+
+/// <summary>內嵌至表單或紀錄面板時，額外回傳是否仍有預編輯文字，供外層保護焦點與提交。</summary>
+pub fn combobox_editor(
+    ui: &mut Ui,
+    styles: Styles<'_>,
+    label: &str,
+    summary: &str,
+    state: &ComboboxState<String>,
+    rows: &[ComboboxOption<'_>],
+) -> (Response, Option<Proposal<Action<String>>>, bool) {
+    combobox_editor_with_field(
+        ui,
+        styles,
+        label,
+        summary,
+        state,
+        rows,
+        |ui, id, title, hint, text| {
+            let title = ui.label(title);
+            let height = ui.spacing().interact_size.y;
+            ui.add(
+                egui::TextEdit::singleline(text)
+                    .id(id)
+                    .desired_width(f32::INFINITY)
+                    .margin(egui::Margin::symmetric(11, 8))
+                    .min_size(egui::vec2(0., height))
+                    .hint_text(hint),
+            )
+            .labelled_by(title.id)
+        },
+    )
+}
+
+/// <summary>借用應用既有的單行欄位繪製標題與輸入區，候選、組字和確認仍由同一個搜尋元件管理。</summary>
+/// 欄位必須使用傳入的掛載識別和本輪文字，回傳實際編輯器的回應，不可將組字副本寫回表單。
+pub fn combobox_editor_with_field(
+    ui: &mut Ui,
+    styles: Styles<'_>,
+    label: &str,
+    summary: &str,
+    state: &ComboboxState<String>,
+    rows: &[ComboboxOption<'_>],
+    field: impl FnOnce(&mut Ui, egui::Id, &str, &str, &mut String) -> Response,
+) -> (Response, Option<Proposal<Action<String>>>, bool) {
+    let spec = state.spec(label, summary);
+    let paint = spec.style(
+        styles,
+        Interaction {
+            disabled: !ui.is_enabled() || !state.enabled(),
+            focus_visible: true,
+            ..Default::default()
+        },
+    );
+    combobox_with_palette(
+        ui,
+        ComboboxPalette {
+            colors: styles.scope.palette(styles.appearance.mode),
+            strong: styles.appearance.forced_colors || styles.appearance.high_contrast,
+            radius: paint.radius_px.min(255) as u8,
+        },
+        label,
+        summary,
+        state,
+        rows,
+        |ui, id, title, hint, text| {
+            field_paint(ui, paint);
+            ui.visuals_mut().override_text_color = Some(color(paint.foreground));
+            ui.spacing_mut().interact_size.y = f32::from(paint.min_height_px);
+            field(ui, id, title, hint, text)
+        },
+    )
+}
+
+/// <summary>讓內嵌表單的彈層借用所在區域的語義色、圓角和強對比選項，不改動全域外觀。</summary>
+#[derive(Clone, Copy, Debug)]
+pub struct ComboboxPalette<'a> {
+    pub colors: &'a bricks_tokens::SemanticPalette,
+    pub strong: bool,
+    pub radius: u8,
+}
+
+/// <summary>由外層傳入已解析的色盤與欄位。焦點、預編輯、候選定位和確認規則與輕量入口完全共用。</summary>
+pub fn combobox_with_palette(
+    ui: &mut Ui,
+    look: ComboboxPalette<'_>,
+    label: &str,
+    summary: &str,
+    state: &ComboboxState<String>,
+    rows: &[ComboboxOption<'_>],
+    field: impl FnOnce(&mut Ui, egui::Id, &str, &str, &mut String) -> Response,
+) -> (Response, Option<Proposal<Action<String>>>, bool) {
     let spec = state.spec(label, summary);
     let ctx = ui.ctx().clone();
     let id = ui.make_persistent_id(("bricks.combobox", spec.mount));
@@ -59,32 +153,20 @@ pub fn combobox(
             }
         });
     }
-    let response = ui
-        .scope(|ui| {
-            let paint = spec.style(
-                styles,
-                Interaction {
-                    disabled: !enabled,
-                    focus_visible: true,
-                    ..Default::default()
-                },
-            );
-            field_paint(ui, paint);
-            let title = ui.label(label);
-            composition.edit(&ctx, id, &mut draft, |text| {
-                ui.add_enabled(
-                    enabled,
-                    egui::TextEdit::singleline(text)
-                        .id(id)
-                        .desired_width(f32::INFINITY)
-                        .hint_text(if spec.unresolved { label } else { summary })
-                        .text_color(color(paint.foreground)),
-                )
-                .labelled_by(title.id)
-            })
+    let editor = ui.scope(|ui| {
+        if !enabled {
+            ui.disable();
+        }
+        let hint = if spec.unresolved { label } else { summary };
+        composition.edit(&ctx, id, &mut draft, |text| {
+            field(ui, id, label, hint, text)
         })
-        .inner;
-    composition.check_focus(&ctx);
+    });
+    // 輔助焦點留在真正的編輯器，清單則對齊包含左右內距的整個欄位。
+    let anchor = editor.response.rect;
+    let response = editor.inner;
+    debug_assert_eq!(response.id, id);
+    let preediting = composition.check_focus(&ctx).is_some();
     ctx.data_mut(|d| d.insert_temp(id, composition));
     let pending = spec.expanded || spec.unresolved;
     if response.has_focus() {
@@ -114,20 +196,88 @@ pub fn combobox(
         action = Some(Action::Open);
     }
     let mut open = enabled && spec.expanded;
+    // 只能延續同一列、同一幾何和同一發布的按壓。指標手勢和輔助技術的直接動作分開辨認。
+    let press_id = id.with("choice-press");
+    type Press = (
+        bricks_components::EditStamp,
+        egui::Id,
+        egui::Rect,
+        egui::Rect,
+    );
+    let (pressed, released, valid) = ctx.input(|i| {
+        (
+            i.pointer.primary_pressed(),
+            i.pointer.primary_released(),
+            i.focused
+                && !i.pointer.is_decidedly_dragging()
+                && !i.events.iter().any(|e| {
+                    matches!(
+                        e,
+                        egui::Event::Touch {
+                            phase: egui::TouchPhase::Cancel,
+                            ..
+                        } | egui::Event::MouseWheel { .. }
+                    )
+                }),
+        )
+    });
+    let held = ctx.data_mut(|d| d.remove_temp::<Option<Press>>(press_id).flatten());
+    let mut keep = None;
+    let mut visible_target = None;
+    let mut list = None;
     if open && !composing && !matches!(action, Some(Action::Cancel)) {
-        let palette = styles.scope.palette(styles.appearance.mode);
+        let palette = look.colors;
+        // 彈出層是獨立的原生區域，明暗和按鈕外觀不可沿用視窗根部的另一套預設。
+        let inherited = ui.style().clone();
+        let strong = look.strong;
+        let edge = color(if strong {
+            palette.text
+        } else {
+            palette.line_strong
+        });
         let frame = egui::Frame::popup(ui.style())
+            .stroke(egui::Stroke::new(1_f32, edge))
             .inner_margin(6)
             .fill(color(palette.surface))
-            .corner_radius(10);
+            .corner_radius(look.radius.min(13));
         egui::Popup::from_response(&response)
             .open_bool(&mut open)
-            .width(response.rect.width())
+            .anchor(anchor)
+            .width(anchor.width())
             .frame(frame)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| {
-                ui.set_width((response.rect.width() - 12.).max(1.));
-                ui.visuals_mut().override_text_color = Some(color(palette.text));
+                ui.set_style(inherited);
+                ui.set_width((anchor.width() - 14.).max(1.));
+                ui.spacing_mut().button_padding = egui::vec2(10., 6.);
+                let visuals = ui.visuals_mut();
+                visuals.override_text_color = Some(color(palette.text));
+                visuals.disabled_alpha = 1.;
+                visuals.selection.bg_fill = color(palette.chosen);
+                visuals.selection.stroke = egui::Stroke::new(1_f32, color(palette.marked));
+                for (item, hover) in [
+                    (&mut visuals.widgets.inactive, false),
+                    (&mut visuals.widgets.hovered, true),
+                    (&mut visuals.widgets.active, true),
+                    (&mut visuals.widgets.open, true),
+                ] {
+                    item.weak_bg_fill = color(if hover {
+                        palette.neutral
+                    } else {
+                        palette.surface
+                    });
+                    item.bg_fill = item.weak_bg_fill;
+                    item.bg_stroke = egui::Stroke::NONE;
+                    item.fg_stroke = egui::Stroke::new(1_f32, color(palette.text));
+                    item.corner_radius = look.radius.min(7).into();
+                    item.expansion = 0.;
+                }
+                let list_id = ui.unique_id();
+                list = Some(egui::accesskit::NodeId(list_id.value()));
+                ctx.accesskit_node_builder(list_id, |node| {
+                    node.set_role(egui::accesskit::Role::ListBox);
+                    node.set_label(label);
+                });
                 egui::ScrollArea::vertical()
                     .animated(false)
                     .max_height(196.)
@@ -139,26 +289,70 @@ pub fn combobox(
                             .filter(|(_, item)| state.visible(item))
                         {
                             count += 1;
-                            let selected = state.confirmed() == item.id;
+                            let selected = state.confirmed_key() == Some(item.id);
                             let active = state.active_key() == Some(item.id);
                             let title = format!("{}  {}", item.label, item.secondary);
                             let row = ui
                                 .push_id((item.id, index), |ui| {
-                                    let button = egui::Button::new(&title)
-                                        .selected(
-                                            active || (selected && state.active_key().is_none()),
-                                        )
-                                        .min_size(egui::vec2(ui.available_width(), 32.))
-                                        .wrap();
+                                    let highlighted = item.enabled
+                                        && (active || (selected && state.active_key().is_none()));
+                                    let ink = if !item.enabled {
+                                        palette.sub
+                                    } else if highlighted {
+                                        palette.marked
+                                    } else {
+                                        palette.text
+                                    };
+                                    let mut button = egui::Button::new(
+                                        egui::RichText::new(&title).color(color(ink)),
+                                    )
+                                    .frame(true)
+                                    .selected(highlighted)
+                                    .min_size(egui::vec2(ui.available_width(), 36.))
+                                    .wrap();
+                                    if highlighted {
+                                        button = button.stroke(egui::Stroke::new(
+                                            if strong { 2_f32 } else { 1_f32 },
+                                            color(ink),
+                                        ));
+                                    }
                                     ui.add_enabled(item.enabled, button)
                                 })
                                 .inner;
+                            // 只公開本輪可見且可用的真實列。尚待捲入時保留邏輯目標，不能預先確認。
+                            let exposed = active
+                                && item.enabled
+                                && ui.is_rect_visible(row.rect)
+                                && ui.clip_rect().contains(row.rect.center());
+                            if exposed {
+                                visible_target = Some(egui::accesskit::NodeId(row.id.value()));
+                            }
                             ctx.accesskit_node_builder(row.id, |node| {
                                 node.set_role(egui::accesskit::Role::ListBoxOption);
                                 node.set_label(title);
-                                node.set_selected(selected);
+                                node.set_selected(exposed);
                             });
-                            if row.clicked() && action.is_none() {
+                            let here = (state.stamp(), row.id, row.rect, ui.clip_rect());
+                            let same = if pressed {
+                                row.is_pointer_button_down_on()
+                                    || (released && row.clicked() && row.contains_pointer())
+                            } else {
+                                held == Some(here)
+                            };
+                            if valid
+                                && item.enabled
+                                && same
+                                && !released
+                                && row.is_pointer_button_down_on()
+                            {
+                                keep = Some(here);
+                            }
+                            if valid
+                                && item.enabled
+                                && row.clicked()
+                                && action.is_none()
+                                && (!released || same)
+                            {
                                 action = Some(Action::Choose(item.id));
                             }
                             if active && item.enabled {
@@ -186,6 +380,15 @@ pub fn combobox(
                     });
             });
     }
+    if matches!(action, Some(Action::Confirm)) && visible_target.is_none() {
+        action = None;
+    }
+    if open
+        && action.is_none()
+        && let Some(press) = keep
+    {
+        ctx.data_mut(|d| d.insert_temp(press_id, Some(press)));
+    }
     if state.enabled()
         && spec.expanded
         && action.is_none()
@@ -202,11 +405,25 @@ pub fn combobox(
     ctx.accesskit_node_builder(id, |node| {
         node.set_role(egui::accesskit::Role::EditableComboBox);
         node.set_label(label);
-        node.set_expanded(open && !composing);
+        node.set_has_popup(egui::accesskit::HasPopup::Listbox);
+        node.clear_controls();
+        node.clear_active_descendant();
+        let expanded = open && list.is_some() && !composing;
+        node.set_expanded(expanded);
+        if expanded && let Some(list_id) = list {
+            node.push_controlled(list_id);
+            if let Some(target) = visible_target {
+                node.set_active_descendant(target);
+            }
+        }
         node.set_description(summary);
     });
     if action.is_some() {
         ctx.request_repaint();
     }
-    (response, action.map(|a| state.stamp().propose(a)))
+    (
+        response,
+        action.map(|a| state.stamp().propose(a)),
+        preediting,
+    )
 }

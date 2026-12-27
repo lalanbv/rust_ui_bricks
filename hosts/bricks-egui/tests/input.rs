@@ -775,3 +775,512 @@ fn stat_cards_reflow_and_warning_survives_collapse() -> Result<(), BricksError> 
     }
     Ok(())
 }
+
+/// <summary>CMB-19。由真實候選節點送入分幀手勢，重排、幾何改變、觸控取消、捲動或整窗失焦皆撤回按壓。</summary>
+#[test]
+fn candidate_press_belongs_to_one_row_and_geometry() -> Result<(), Box<dyn std::error::Error>> {
+    use bricks_components::{ComboboxAction, ComboboxState, apps::STATIONS};
+    let theme = ThemePublisher::new(&ThemeSpec::default())?;
+    let styles = theme
+        .current()
+        .snapshot
+        .root
+        .styles(theme.current().appearance);
+    let mut ids = IdAllocator::new();
+    for case in 0..8 {
+        let ctx = Context::default();
+        ctx.enable_accesskit();
+        let mut state = ComboboxState::<String>::new(ids.next_id()?, 0)?;
+        let mut rows = STATIONS;
+        assert!(
+            state
+                .update(
+                    state.stamp().propose(ComboboxAction::Input("北".into())),
+                    &rows
+                )
+                .is_ok()
+        );
+        let draw =
+            |state: &mut ComboboxState<String>, rows: &[_], events, focused: bool, shift: f32| {
+                let mut proposal = None;
+                let out = ctx.run(
+                    RawInput {
+                        events,
+                        focused,
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            egui::vec2(480., 560.),
+                        )),
+                        ..Default::default()
+                    },
+                    |ctx| {
+                        egui::CentralPanel::default().show(ctx, |ui| {
+                            ui.add_space(shift);
+                            let (field, p) =
+                                bricks_egui::combobox(ui, styles, "取件站", "南站", state, rows);
+                            if !ctx.input(|i| i.pointer.any_down()) && focused {
+                                field.request_focus();
+                            }
+                            proposal = p;
+                        });
+                    },
+                );
+                if let Some(change) = proposal {
+                    assert!(state.update(change, rows).is_ok());
+                }
+                out
+            };
+        for _ in 0..3 {
+            draw(&mut state, &rows, vec![], true, 0.);
+        }
+        let tree = draw(&mut state, &rows, vec![], true, 0.)
+            .platform_output
+            .accesskit_update
+            .ok_or("缺少節點")?;
+        let rect = tree
+            .nodes
+            .iter()
+            .find(|(_, n)| {
+                n.role() == egui::accesskit::Role::ListBoxOption
+                    && n.label() == Some("北站  河東區")
+            })
+            .and_then(|(_, n)| n.bounds())
+            .ok_or("缺少候選座標")?;
+        let pos = egui::pos2(
+            (rect.x0 + rect.x1) as f32 / 2.,
+            (rect.y0 + rect.y1) as f32 / 2.,
+        );
+        let button = |pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        let touch = |phase, pos| Event::Touch {
+            device_id: egui::TouchDeviceId(1),
+            id: egui::TouchId(42),
+            phase,
+            pos,
+            force: None,
+        };
+        draw(&mut state, &rows, vec![Event::PointerMoved(pos)], true, 0.);
+        let mut down = vec![button(true)];
+        if matches!(case, 3 | 4) {
+            down.push(touch(egui::TouchPhase::Start, pos));
+        }
+        draw(&mut state, &rows, down, true, 0.);
+        assert_eq!(state.confirmed_key(), Some(0));
+        let mut shift = 0.;
+        match case {
+            1 => {
+                rows.swap(1, 3);
+            }
+            2 => {
+                shift = 5.;
+            }
+            3 => {
+                draw(
+                    &mut state,
+                    &rows,
+                    vec![touch(egui::TouchPhase::Cancel, pos)],
+                    true,
+                    0.,
+                );
+            }
+            4 => {
+                let moved = pos + egui::vec2(0., 32.);
+                draw(
+                    &mut state,
+                    &rows,
+                    vec![
+                        touch(egui::TouchPhase::Move, moved),
+                        Event::PointerMoved(moved),
+                    ],
+                    true,
+                    0.,
+                );
+            }
+            5 => {
+                draw(
+                    &mut state,
+                    &rows,
+                    vec![Event::WindowFocused(false)],
+                    false,
+                    0.,
+                );
+            }
+            6 => {
+                assert!(
+                    state
+                        .update(
+                            state.stamp().propose(ComboboxAction::Input("北".into())),
+                            &rows
+                        )
+                        .is_ok()
+                );
+            }
+            7 => {
+                draw(
+                    &mut state,
+                    &rows,
+                    vec![Event::MouseWheel {
+                        unit: egui::MouseWheelUnit::Point,
+                        delta: egui::vec2(0., -8.),
+                        modifiers: Modifiers::NONE,
+                    }],
+                    true,
+                    0.,
+                );
+            }
+            _ => {}
+        }
+        draw(&mut state, &rows, vec![button(false)], true, shift);
+        assert_eq!(
+            state.confirmed_key(),
+            Some(if case == 0 { 7 } else { 0 }),
+            "手勢 {case}"
+        );
+    }
+    Ok(())
+}
+
+/// <summary>CMB-21。反轉宿主背景，逐幀核對候選實際字色、底色、活動引用、縮放及雙向副標原文。</summary>
+#[test]
+fn popup_palette_and_accessible_target() -> Result<(), Box<dyn std::error::Error>> {
+    use bricks_components::{ComboboxAction as Action, ComboboxState, apps::STATIONS};
+    use egui::accesskit::Role;
+    let mut theme = ThemePublisher::new(&ThemeSpec::default())?;
+    let mut ids = IdAllocator::new();
+    let mut rows = STATIONS;
+    rows[3].secondary = "港區 · ميناء";
+    for mode in [ThemeMode::Light, ThemeMode::Dark] {
+        for forced in [false, true] {
+            let ctx = Context::default();
+            ctx.enable_accesskit();
+            ctx.set_visuals(if mode == ThemeMode::Dark {
+                egui::Visuals::light()
+            } else {
+                egui::Visuals::dark()
+            });
+            ctx.style_mut(|s| s.animation_time = 0.);
+            let mut appearance = theme.current().appearance;
+            appearance.mode = mode;
+            appearance.forced_colors = forced;
+            theme.publish_appearance(appearance)?;
+            let styles = theme.current().snapshot.root.styles(appearance);
+            let mut state = ComboboxState::<String>::new(ids.next_id()?, 0)?;
+            for action in [Action::Input("北".into()), Action::Next, Action::Next] {
+                assert!(state.update(state.stamp().propose(action), &rows).is_ok());
+            }
+            let draw = |model: &ComboboxState<String>| {
+                let mut input = RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(380., 520.),
+                    )),
+                    ..Default::default()
+                };
+                if let Some(view) = input.viewports.get_mut(&egui::ViewportId::ROOT) {
+                    view.native_pixels_per_point = Some(if forced { 2. } else { 1.25 });
+                }
+                ctx.run(input, |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        let before = ui.visuals().clone();
+                        let (field, _) =
+                            bricks_egui::combobox(ui, styles, "取件站", "南站", model, &rows);
+                        field.request_focus();
+                        assert_eq!(*ui.visuals(), before);
+                    });
+                })
+            };
+            for _ in 0..3 {
+                draw(&state);
+            }
+            let frame = draw(&state);
+            let tree = frame
+                .platform_output
+                .accesskit_update
+                .as_ref()
+                .ok_or("缺少節點")?;
+            let mut checked = 0;
+            for (index, shape) in frame.shapes.iter().enumerate() {
+                let egui::Shape::Text(t) = &shape.shape else {
+                    continue;
+                };
+                if !t.galley.text().starts_with("北站  ") {
+                    continue;
+                }
+                let center = t.pos + t.galley.size() * 0.5;
+                let bg = frame.shapes[..index]
+                    .iter()
+                    .rev()
+                    .find_map(|prior| {
+                        if let egui::Shape::Rect(r) = &prior.shape
+                            && r.rect.contains(center)
+                            && r.fill.is_opaque()
+                        {
+                            Some(r.fill)
+                        } else {
+                            None
+                        }
+                    })
+                    .ok_or("候選底色缺失")?;
+                let slot = t
+                    .galley
+                    .job
+                    .sections
+                    .first()
+                    .ok_or("候選字形缺失")?
+                    .format
+                    .color;
+                let fg = t
+                    .override_text_color
+                    .unwrap_or(if slot == egui::Color32::PLACEHOLDER {
+                        t.fallback_color
+                    } else {
+                        slot
+                    });
+                let rgb = |v: egui::Color32| bricks_tokens::Color::rgb(v.r(), v.g(), v.b());
+                let ratio = rgb(fg).contrast_ratio(rgb(bg)).ok_or("無法解析對比")?;
+                assert!(
+                    ratio >= 4.5,
+                    "{mode:?} {} {fg:?} / {bg:?} = {ratio}",
+                    t.galley.text()
+                );
+                let palette = styles.scope.palette(mode);
+                let (foreground, background) = match t.galley.text() {
+                    "北站  河東區" => (palette.text, palette.surface),
+                    "北站  港區 · ميناء" => (palette.marked, palette.chosen),
+                    _ => (palette.sub, palette.surface),
+                };
+                assert_eq!((rgb(fg), rgb(bg)), (foreground, background));
+                assert_eq!(t.opacity_factor, 1.);
+                checked += 1;
+            }
+            assert_eq!(checked, 3);
+            let (_, field) = tree
+                .nodes
+                .iter()
+                .find(|(_, n)| n.role() == Role::EditableComboBox)
+                .ok_or("缺少欄位")?;
+            let active = field.active_descendant().ok_or("缺少活動引用")?;
+            let (_, row) = tree
+                .nodes
+                .iter()
+                .find(|(id, _)| *id == active)
+                .ok_or("懸空引用")?;
+            assert_eq!(row.role(), Role::ListBoxOption);
+            assert_eq!(row.label(), Some("北站  港區 · ميناء"));
+            assert_eq!(row.is_selected(), Some(true));
+            assert_eq!(field.controls().len(), 1);
+            assert!(
+                tree.nodes
+                    .iter()
+                    .any(|(id, n)| *id == field.controls()[0] && n.role() == Role::ListBox)
+            );
+            assert!(
+                state
+                    .update(state.stamp().propose(Action::Cancel), &rows)
+                    .is_ok()
+            );
+            let closed = draw(&state)
+                .platform_output
+                .accesskit_update
+                .ok_or("缺少收合節點")?;
+            let (_, field) = closed
+                .nodes
+                .iter()
+                .find(|(_, n)| n.role() == Role::EditableComboBox)
+                .ok_or("收合後缺少欄位")?;
+            assert!(field.active_descendant().is_none() && field.controls().is_empty());
+            assert!(!closed.nodes.iter().any(|(id, _)| *id == active));
+        }
+    }
+    Ok(())
+}
+
+/// <summary>模擬一次獨立按鍵，不把按鍵重複標記當作新的表單意圖。</summary>
+fn popup_key(key: Key) -> Event {
+    Event::Key {
+        key,
+        physical_key: Some(key),
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    }
+}
+
+/// <summary>CMB-20。父對話框內的跨區候選保留焦點，預編輯和首次退出不穿透父層。</summary>
+#[test]
+fn popup_in_modal_consumes_ime_and_escape() -> Result<(), Box<dyn std::error::Error>> {
+    use bricks_components::{ComboboxState, apps::STATIONS};
+    use egui::ImeEvent;
+    let ctx = Context::default();
+    ctx.enable_accesskit();
+    let theme = ThemePublisher::new(&ThemeSpec::default())?;
+    let styles = theme
+        .current()
+        .snapshot
+        .root
+        .styles(theme.current().appearance);
+    let mut state = ComboboxState::<String>::new(IdAllocator::new().next_id()?, 0)?;
+    let draw = |field: &mut ComboboxState<String>, events| {
+        let mut outcome = None;
+        let _ = ctx.run(
+            RawInput {
+                events,
+                ..Default::default()
+            },
+            |ctx| {
+                let modal = egui::Modal::new(Id::new("search.parent")).show(ctx, |ui| {
+                    ui.set_width(300.);
+                    egui::ScrollArea::vertical()
+                        .max_height(100.)
+                        .show(ui, |ui| {
+                            bricks_egui::combobox_editor(
+                                ui,
+                                styles,
+                                "取件站",
+                                "南站",
+                                field,
+                                &STATIONS,
+                            )
+                        })
+                        .inner
+                });
+                let close = modal.should_close();
+                let (response, edit, composing) = modal.inner;
+                if let Some(change) = edit {
+                    assert!(field.update(change, &STATIONS).is_ok());
+                }
+                let submit = ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter));
+                assert!(!submit);
+                outcome = Some((response, composing, close));
+            },
+        );
+        outcome.ok_or("缺少對話框")
+    };
+    let (input, _, _) = draw(&mut state, vec![])?;
+    input.request_focus();
+    draw(&mut state, vec![])?;
+    let (r, composing, close) = draw(
+        &mut state,
+        vec![
+            Event::Ime(ImeEvent::Enabled),
+            Event::Ime(ImeEvent::Preedit("bei".into())),
+            popup_key(Key::Enter),
+        ],
+    )?;
+    assert!(r.has_focus() && composing && !close);
+    assert_eq!(state.query(), "");
+    let (r, composing, close) = draw(
+        &mut state,
+        vec![
+            Event::Ime(ImeEvent::Commit("北".into())),
+            Event::Ime(ImeEvent::Disabled),
+            popup_key(Key::Enter),
+        ],
+    )?;
+    assert!(r.has_focus() && !composing && !close && state.expanded());
+    assert_eq!(state.query(), "北");
+    draw(&mut state, vec![])?;
+    let (r, _, close) = draw(&mut state, vec![popup_key(Key::ArrowDown)])?;
+    assert_eq!(state.active_key(), Some(7));
+    assert_eq!(r.id, input.id);
+    assert!(r.has_focus() && !close);
+    let (r, _, close) = draw(&mut state, vec![popup_key(Key::Escape)])?;
+    assert!(!close && r.has_focus() && !state.expanded());
+    assert_eq!(state.confirmed_key(), Some(0));
+    assert_eq!(state.query(), "");
+    draw(&mut state, vec![])?;
+    let (_, _, close) = draw(&mut state, vec![popup_key(Key::Escape)])?;
+    assert!(close);
+    Ok(())
+}
+
+/// <summary>CMB-22。重建原生頁取得新掛載，重複確認不穿透預設提交，舊提議和舊確認不跨頁。</summary>
+#[test]
+fn popup_page_remount_rejects_old_ack_and_default_submit() -> Result<(), Box<dyn std::error::Error>>
+{
+    use bricks_components::{
+        ComboboxAction as Action, ComboboxCatalog, ControlledCombobox, EditError, apps::STATIONS,
+    };
+    use bricks_tokens::{CollectionId, RowIncarnation};
+    let theme = ThemePublisher::new(&ThemeSpec::default())?;
+    let styles = theme
+        .current()
+        .snapshot
+        .root
+        .styles(theme.current().appearance);
+    let mut ids = IdAllocator::new();
+    let epochs = [RowIncarnation::from_raw(1).ok_or("缺少列世代")?; 4];
+    let catalog = ComboboxCatalog::new(
+        CollectionId::from_raw(5).ok_or("缺少集合")?,
+        &STATIONS,
+        &epochs,
+        &[0, 2, 1, 3],
+    )
+    .map_err(|_| "無效目錄")?;
+    let ctx = Context::default();
+    let mut old = ControlledCombobox::<String>::new(ids.next_id()?, catalog, catalog.identity(0))
+        .map_err(|_| "缺少舊掛載")?;
+    for action in [Action::Input("北".into()), Action::Next] {
+        assert!(old.update(old.field().stamp().propose(action)).is_ok());
+    }
+    let draw = |model: &ControlledCombobox<'_, String>, events| {
+        let mut result = None;
+        let _ = ctx.run(
+            RawInput {
+                events,
+                ..Default::default()
+            },
+            |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let (field, change) = bricks_egui::combobox(
+                        ui,
+                        styles,
+                        "站點",
+                        "南站",
+                        model.field(),
+                        model.rows(),
+                    );
+                    assert!(!ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter)));
+                    result = Some((field, change));
+                });
+            },
+        );
+        result.ok_or("未繪製欄位")
+    };
+    let (first, _) = draw(&old, vec![])?;
+    first.request_focus();
+    for _ in 0..3 {
+        draw(&old, vec![])?;
+    }
+    let stamp = old.field().stamp();
+    let (_, confirm) = draw(&old, vec![popup_key(Key::Enter)])?;
+    let ticket = old
+        .update(confirm.ok_or("無確認")?)
+        .map_err(|_| "未收到選取")?
+        .ok_or("無選取提議")?;
+    assert!(old.freeze(true).is_err());
+    let (_, repeat) = draw(&old, vec![popup_key(Key::Enter)])?;
+    if let Some(input) = repeat {
+        assert_eq!(old.update(input), Err(EditError::Invalid));
+    }
+    assert!(old.freeze(true).is_err());
+    let mut fresh = ControlledCombobox::<String>::new(ids.next_id()?, catalog, old.value())
+        .map_err(|_| "新掛載失敗")?;
+    drop(old);
+    let (next, replay) = draw(&fresh, vec![])?;
+    assert!(replay.is_none() && !next.has_focus() && next.id != first.id);
+    assert_eq!(
+        fresh.update(stamp.propose(Action::Confirm)),
+        Err(EditError::ForeignMount)
+    );
+    assert_eq!(fresh.accept(ticket), Err(EditError::Stale));
+    assert_eq!(fresh.revision(), 0);
+    assert_eq!(fresh.value(), catalog.identity(0));
+    assert_eq!(fresh.field().query(), "");
+    assert!(fresh.freeze(true).is_ok());
+    Ok(())
+}
