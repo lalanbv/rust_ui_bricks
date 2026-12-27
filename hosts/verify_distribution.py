@@ -1,11 +1,14 @@
 """<summary>比對各個獨立建置的壓縮包。在沒有圖形環境的機器上也可重跑。</summary>"""
 from argparse import ArgumentParser
 from hashlib import sha256
+from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
+import plistlib
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 import kit
+import mac_preview
 import package
 import portable_kit
 
@@ -30,7 +33,38 @@ def verify_portable(delivered=False):
     print(f"按需開發包與工程相符，共 {len(files)} 個檔案")
 
 
-def executables(path, expected, *, pair_table=None):
+def verify_brand(archive, program, data):
+    """<summary>同時核對標準解壓後的檔名、系統顯示名、圖示與編譯進程式的兩份向量原稿摘要。</summary>"""
+    root = f"{mac_preview.NAME}/{mac_preview.TITLE}.app/Contents/"
+    if program.filename != root + "MacOS/" + mac_preview.BINARY or not (program.external_attr >> 16 & 0o100):
+        raise ValueError("應用中文名稱、位置或執行權限不符")
+    names = [entry.filename for entry in archive.infolist() if not entry.is_dir()]
+    expected = {root + name for name in ("Info.plist", "Resources/RustUIBricks.icns",
+                                        "MacOS/" + mac_preview.BINARY, "_CodeSignature/CodeResources")}
+    expected.add(mac_preview.NAME + "/使用說明.txt")
+    if len(names) != len(expected) or set(names) != expected:
+        raise ValueError("應用資源重複、缺少或包含舊版檔案")
+    info = plistlib.loads(archive.read(root + "Info.plist"))
+    settings = {"CFBundleName": mac_preview.TITLE, "CFBundleDisplayName": mac_preview.TITLE,
+                "CFBundleExecutable": mac_preview.BINARY, "CFBundleIdentifier": "dev.rust-ui-bricks.desktop",
+                "CFBundleIconFile": "RustUIBricks.icns", "CFBundlePackageType": "APPL"}
+    if not isinstance(info, dict) or any(info.get(k) != value for k, value in settings.items()):
+        raise ValueError("鏽磚名稱或應用資訊不符")
+    # 資源清單只供離線一致性核對。解壓後的完整簽章仍由 macOS 的 codesign 驗證。
+    icon = archive.read(root + "Resources/RustUIBricks.icns")
+    receipt = plistlib.loads(archive.read(root + "_CodeSignature/CodeResources"))
+    if (len(icon) <= 8 or icon[:4] != b"icns" or int.from_bytes(icon[4:8], "big") != len(icon)
+            or receipt.get("files2", {}).get("Resources/RustUIBricks.icns", {}).get("hash2") != sha256(icon).digest()):
+        raise ValueError("應用圖示與簽章資源清單不符")
+    logos = package.ROOT / "assets/logo"
+    if (logos / "native/mark-app.png").read_bytes() not in data:
+        raise ValueError("內嵌視窗圖示與鏽磚原稿不符")
+    for name in ("mark.svg", "mark-dark.svg"):
+        if sha256((logos / name).read_bytes()).hexdigest().encode("ascii") not in data:
+            raise ValueError(f"內嵌標誌與原稿不符 {name}")
+
+
+def executables(path, expected, *, pair_table=None, branded=False):
     """<summary>以包內執行檔名稱比對，不依賴解壓工具的中文目錄編碼。</summary>"""
     files = {}
     with ZipFile(path) as archive:
@@ -45,6 +79,8 @@ def executables(path, expected, *, pair_table=None):
             # 圖鑑用 include_str! 直接內嵌驗收表。即使畫面相同，先建置後換表的舊執行檔也不可交付。
             if pair_table is not None and (not pair_table or pair_table not in data):
                 raise ValueError(f"{path.name} 內嵌配對表與本次驗收不符")
+            if branded:
+                verify_brand(archive, item, data)
             files[name] = sha256(data).digest()
     if files.keys() != expected:
         raise ValueError(f"{path.name} 應用清單不符 {sorted(files)}")
@@ -55,7 +91,7 @@ def verify_mac():
     """<summary>只允許一個應用及一個主執行檔，拒絕誤送舊版多應用包。</summary>"""
     name = kit.NAME.removesuffix("-kit") + "-macos-arm64.zip"
     table = (kit.HOSTS / "evidence/bricks-pairs.tsv").read_bytes()
-    executables(kit.OUTPUT / name, {"rust-ui-bricks"}, pair_table=table)
+    executables(kit.OUTPUT / name, {mac_preview.BINARY}, pair_table=table, branded=True)
     print("單一鏽磚應用核對通過")
 
 
@@ -74,6 +110,18 @@ def delivery_manifest(directory, portable):
     return "".join(lines).encode()
 
 
+def verify_review(root):
+    """<summary>在工程內載入盤點產生器。交付目錄只提供被比對的資料，無須重新啟動任何視窗。</summary>"""
+    path = root / "驗收盤點.html"
+    if not path.exists() and not path.is_symlink():
+        return
+    spec = spec_from_file_location("review", package.ROOT / "research/acceptance-review/build.py")
+    review = module_from_spec(spec)
+    spec.loader.exec_module(review)
+    summary, count = review.verify(path)
+    print(f"離線盤點核對通過，{summary}，{count} 張元件畫布")
+
+
 def delivery(assemble):
     """<summary>組裝時只讀已建置的按需包，複驗時只讀交付副本，兩種模式都逐檔核對來源。</summary>"""
     root = kit.OUTPUT
@@ -83,6 +131,7 @@ def delivery(assemble):
     verify_source()
     verify_portable(delivered=not assemble)
     verify_mac()
+    verify_review(root)
     manifest = root / "SHA256SUMS"
     if assemble:
         # 在同一檔案系統暫存，先核對即將交付的副本。任何版本在檢查途中改變都拒絕更新。

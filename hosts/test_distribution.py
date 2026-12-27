@@ -4,6 +4,8 @@ from importlib.util import module_from_spec, spec_from_file_location
 from shutil import copyfile
 from subprocess import CompletedProcess
 import csv
+import os
+import plistlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -11,6 +13,7 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 import kit
+import mac_preview
 import pairs
 import package
 import portable_kit
@@ -164,6 +167,33 @@ class IntegratedEvidenceTest(unittest.TestCase):
 class PairEvidenceTest(unittest.TestCase):
     """<summary>由已通過的明暗證據複製錯誤樣本，每次只改一個條件。</summary>"""
 
+    def test_capture_order_and_source(self):
+        """<summary>同一組圖片交換次序、缺圖或配對版本變動，皆不能延用舊收據。</summary>"""
+        table = pairs.FILE.read_text(encoding="utf-8")
+        keys = list(pairs.cases())
+        # 只測試收據分隔及順序，圖片解碼與真實像素另交給瀏覽器回歸。
+        header = bytes.fromhex("89504e470d0a1a0a0000000d49484452000002300000026c0806")
+        end = bytes.fromhex("49454e44ae426082")
+        images = {key: [header + bytes([index, phase]) + end for phase in range(4)]
+                  for index, key in enumerate(keys)}
+        expected = pairs.canvas_proof(table, images)
+        self.assertEqual(expected, pairs.canvas_proof(table, dict(reversed(list(images.items())))))
+        first = images[keys[0]]
+        for changed in (first[::-1], images[keys[1]], [first[0], *first[:-1]]):
+            with patch.dict(images, {keys[0]: changed}):
+                self.assertNotEqual(expected, pairs.canvas_proof(table, images))
+        for invalid in (first[:3], [*first[:3], first[3][:-1]]):
+            with patch.dict(images, {keys[0]: invalid}), self.assertRaisesRegex(ValueError, "畫布"):
+                pairs.canvas_proof(table, images)
+        with self.assertRaisesRegex(ValueError, "畫布清單"):
+            pairs.canvas_proof(table, {keys[0]: first})
+        lines = table.splitlines()
+        for index in range(1, 6):
+            row = lines[index].split("\t")
+            row[2] = str(int(row[2]) + 1)
+            lines[index] = "\t".join(row)
+        self.assertNotEqual(expected, pairs.canvas_proof("\n".join(lines) + "\n", images))
+
     def test_broken_matrix(self):
         """<summary>少列、多列、宿主或劇本錯配都不能被其他配對補足。</summary>"""
         lines = pairs.FILE.read_text(encoding="utf-8").splitlines()
@@ -293,6 +323,59 @@ class DistributionTest(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "內嵌配對表"):
                 executables(path, {"demo"}, pair_table=invalid)
 
+    def app_sample(self):
+        """<summary>建立含中英名稱及原稿摘要的最小封裝素材，測試不需存取簽章憑證或啟動程式。</summary>"""
+        root = self.root / "sample" / mac_preview.NAME
+        app = root / (mac_preview.TITLE + ".app") / "Contents"
+        for folder in ("MacOS", "Resources", "_CodeSignature"):
+            (app / folder).mkdir(parents=True)
+        (root / "使用說明.txt").write_text(mac_preview.TITLE, encoding="utf-8")
+        info = {"CFBundleName": mac_preview.TITLE, "CFBundleDisplayName": mac_preview.TITLE,
+                "CFBundleExecutable": mac_preview.BINARY, "CFBundleIdentifier": "dev.rust-ui-bricks.desktop",
+                "CFBundleIconFile": "RustUIBricks.icns", "CFBundlePackageType": "APPL"}
+        (app / "Info.plist").write_bytes(plistlib.dumps(info))
+        icon = b"icns\0\0\0\x0csign"
+        (app / "Resources/RustUIBricks.icns").write_bytes(icon)
+        receipt = {"files2": {"Resources/RustUIBricks.icns": {"hash2": sha256(icon).digest()}}}
+        (app / "_CodeSignature/CodeResources").write_bytes(plistlib.dumps(receipt))
+        logos = package.ROOT / "assets/logo"
+        binary = app / "MacOS" / mac_preview.BINARY
+        binary.write_bytes(pairs.FILE.read_bytes() + (logos / "native/mark-app.png").read_bytes() +
+                           b"".join(sha256((logos / key).read_bytes()).hexdigest().encode("ascii")
+                                    for key in ("mark.svg", "mark-dark.svg")))
+        binary.chmod(0o755)
+        return root, app
+
+    def test_chinese_archive_and_brand(self):
+        """<summary>測試解壓後的名稱、顯示名、圖示、向量來源及權限，保留有效的配對表以隔離失敗原因。</summary>"""
+        root, app = self.app_sample()
+        path = self.root / "brand.zip"
+        mac_preview.archive_preview(root, path)
+        with ZipFile(path) as archive:
+            self.assertTrue(all(entry.flag_bits & 0x800 for entry in archive.infolist()))
+        expected = {mac_preview.BINARY}
+        executables(path, expected, pair_table=pairs.FILE.read_bytes(), branded=True)
+        binary = app / "MacOS" / mac_preview.BINARY
+        info = app / "Info.plist"
+        icon = app / "Resources/RustUIBricks.icns"
+        for index, (file, changed, reason) in enumerate((
+            (info, plistlib.dumps(dict(plistlib.loads(info.read_bytes()), CFBundleDisplayName="舊預覽")), "應用資訊"),
+            (binary, binary.read_bytes()[:-64], "mark-dark.svg"),
+            (binary, pairs.FILE.read_bytes() + binary.read_bytes()[-128:], "視窗圖示"),
+            (icon, icon.read_bytes()[:-1] + b"X", "應用圖示"),
+        )):
+            old = file.read_bytes()
+            file.write_bytes(changed)
+            archive = self.root / f"changed-{index}.zip"
+            mac_preview.archive_preview(root, archive)
+            file.write_bytes(old)
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
+                executables(archive, expected, pair_table=pairs.FILE.read_bytes(), branded=True)
+        app.parent.rename(root / "Old.app")
+        mac_preview.archive_preview(root, self.root / "old.zip")
+        with self.assertRaisesRegex(ValueError, "中文名稱"):
+            executables(self.root / "old.zip", expected, branded=True)
+
     def prepare_delivery(self):
         """<summary>組合五個最小壓縮包，只替換各種包的檔案來源和目標目錄。</summary>"""
         build = self.root / "build"
@@ -305,10 +388,8 @@ class DistributionTest(unittest.TestCase):
         source = build / "lib.rs"
         source.write_bytes(b"current")
         self.write(package.NAME, {"lib.rs": source.read_bytes()})
-        name = kit.NAME.removesuffix("-kit")
-        with ZipFile(self.root / (name + "-macos-arm64.zip"), "w") as archive:
-            archive.writestr("鏽磚.app/Contents/MacOS/rust-ui-bricks",
-                             b"single" + (kit.HOSTS / "evidence/bricks-pairs.tsv").read_bytes())
+        root, _ = self.app_sample()
+        mac_preview.archive_preview(root, self.root / (mac_preview.NAME + ".zip"))
         for module, directory, files in ((kit, self.root, self.files), (package, self.root, {"lib.rs": source}),
                                          (portable_kit, build, {"lib.rs": b"new"})):
             for replacement in (patch.object(module, "OUTPUT", directory),
@@ -343,6 +424,30 @@ class DistributionTest(unittest.TestCase):
             delivery(assemble=True)
         self.assertEqual(self.delivered.read_bytes(), b"previous")
         self.assertEqual(self.checksums.read_bytes(), b"old list")
+
+    def test_delivery_rebuilds_review_without_local_shots(self):
+        """<summary>允許未附元件圖的文字版。來源、程式與畫布都必須相符，即使重新算過整包摘要也一樣。</summary>"""
+        self.prepare_delivery()
+        spec = spec_from_file_location("review", package.ROOT / "research/acceptance-review/build.py")
+        review = module_from_spec(spec)
+        spec.loader.exec_module(review)
+        page = self.root / "驗收盤點.html"
+        original, _ = review.render()
+        page.write_text(original, encoding="utf-8")
+        with patch.dict(os.environ, {"BRICKS_SNAPSHOTS": str(self.root / "no-such-folder")}):
+            delivery(assemble=True)
+            delivery(assemble=False)
+        self.incoming.write_bytes(self.delivered.read_bytes())
+        for stale in ("過期錯誤資料", original.replace("ARCH-01", "ARCH-02", 1),
+                      original.replace('"images":[]', '"images":["AA=="]', 1),
+                      original.replace("const data=", "const obsolete=", 1)):
+            self.assertNotEqual(original, stale)
+            page.write_text(stale, encoding="utf-8")
+            self.checksums.write_bytes(delivery_manifest(self.root, self.delivered))
+            for assemble in (True, False):
+                with self.subTest(assemble=assemble), self.assertRaisesRegex(ValueError, "驗收盤點"):
+                    delivery(assemble)
+        self.assertEqual(self.delivered.read_bytes(), self.incoming.read_bytes())
 
 
 if __name__ == "__main__":

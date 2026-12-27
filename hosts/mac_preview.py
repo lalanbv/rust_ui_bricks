@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 from hashlib import sha256
+from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / "target" / "rust-ui-bricks"
@@ -66,6 +67,18 @@ def bundle(stage, title):
     command("/usr/bin/codesign", "--force", "--sign", "-", "--timestamp=none", contents.parent)
 
 
+def archive_preview(source, archive):
+    """<summary>以標準 UTF-8 檔名封裝簽章後的應用，保留主程式執行權限和資源原始位元組。</summary>"""
+    # 系統 ditto 寫入中文字節時未標示 UTF-8，其他解壓工具會把「鏽磚」當作舊字碼。
+    # 此應用只連結系統函式庫，沒有要複製的外部框架、資源分支或捷徑。
+    with ZipFile(archive, "x", compression=ZIP_DEFLATED) as output:
+        for path in sorted(source.rglob("*")):
+            if path.is_symlink():
+                raise ValueError(f"應用資源不可為連結 {path}")
+            if path.is_file():
+                output.write(path, path.relative_to(source.parent).as_posix())
+
+
 def main():
     """<summary>只交付經過解壓、簽章核對、實際開窗與畫面讀回的成品。</summary>"""
     if platform.system() != "Darwin" or platform.machine() != "arm64":
@@ -90,7 +103,7 @@ def main():
             "機票、附件與預約只作本機示範。程式使用 egui 0.33.3，只有本機臨時簽章，未經 Apple 公證。\n"
         )
         (source / "使用說明.txt").write_text(intro, encoding="utf-8")
-        command("/usr/bin/ditto", "-c", "-k", "--keepParent", source, archive)
+        archive_preview(source, archive)
         with tempfile.TemporaryDirectory(prefix="bricks-unpacked-") as extracted:
             command("/usr/bin/ditto", "-x", "-k", archive, extracted)
             app = Path(extracted) / NAME / (TITLE + ".app")
