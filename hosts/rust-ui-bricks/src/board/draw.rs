@@ -76,7 +76,7 @@ fn header(ui: &mut View<'_>, id: Id, title: &str, pinned: bool, active: bool) ->
                 format!("移動 {title}，空白鍵取放，方向鍵定位"),
             )
         });
-        if response.clicked() || response.drag_started() {
+        if response.clicked() || response.drag_started_by(egui::PointerButton::Primary) {
             response.request_focus();
         }
         if response.has_focus() {
@@ -105,8 +105,8 @@ fn header(ui: &mut View<'_>, id: Id, title: &str, pinned: bool, active: bool) ->
         }
         left += 21.;
         event.pickup = response.clicked();
-        event.dragged = response.drag_started();
-        event.released = response.drag_stopped();
+        event.dragged = response.drag_started_by(egui::PointerButton::Primary);
+        event.released = response.drag_stopped_by(egui::PointerButton::Primary);
     }
     painter
         .with_clip_rect(grip.intersect(ui.ui.clip_rect()))
@@ -197,18 +197,20 @@ impl View<'_> {
     ) -> bool {
         let root = self.ui.id().with(id);
         let rows = board.layout();
+        let interrupted =
+            crate::order::drag_interrupted(self.ui, board.lift.is_none_or(|l| l.pointer));
+        if interrupted && board.lift.is_some() {
+            self.ui
+                .input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
+        }
         let enabled = self.ui.is_enabled()
+            && !interrupted
             && self.ui.input(|i| i.focused)
             && self.ui.memory(|m| m.allows_interaction(self.ui.layer_id()));
         let mut scroll = false;
         if let Some(lift) = board.lift.as_mut() {
             let focus = root.with(lift.key).with("lift");
-            if !enabled
-                || !self.ui.memory(|m| m.has_focus(focus))
-                || self
-                    .ui
-                    .input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
-            {
+            if !enabled || !self.ui.memory(|m| m.has_focus(focus)) {
                 board.cancel();
             } else if !lift.pointer {
                 scroll = keyboard(self, lift, &rows, Z);
@@ -278,11 +280,13 @@ impl View<'_> {
                     if event.pin {
                         pin = Some((key, !pinned));
                     }
-                    if event.pickup && active
+                    if event.pickup && active && board.lift.is_some_and(|l| !l.pointer)
                         || event.released && active && board.lift.is_some_and(|l| l.pointer)
                     {
                         released = true;
-                    } else if event.pickup || event.dragged {
+                    } else if (event.pickup || event.dragged)
+                        && !board.lift.is_some_and(|l| l.pointer)
+                    {
                         start = Some(Lift {
                             key,
                             pointer: event.dragged,
@@ -338,10 +342,9 @@ impl View<'_> {
             // 窄窗會把欄位折到下一列。指標貼近可視邊緣時帶動外層捲動，越界放開仍取消。
             let clip = self.ui.clip_rect().intersect(self.ui.ctx().content_rect());
             if !released && let Some(p) = pointer.filter(|p| clip.contains(*p)) {
-                let velocity =
-                    (clip.top() + 35. - p.y).max(0.) - (p.y - clip.bottom() + 35.).max(0.);
+                let velocity = -crate::behavior::scroll_velocity(p.y - clip.top(), clip.height());
                 if velocity != 0. {
-                    let step = self.ui.input(|i| i.stable_dt.min(0.05)) * velocity * 18.;
+                    let step = self.ui.input(|i| i.stable_dt.min(0.05)) * velocity;
                     self.ui.scroll_with_delta(vec2(0., step));
                     self.ui.ctx().request_repaint();
                 }
