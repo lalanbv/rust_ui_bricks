@@ -67,6 +67,8 @@ bricks-components = { path = "../rust_ui_bricks/crates/bricks-components", defau
 
 建好五個包後，執行 `python3 -B hosts/verify_distribution.py --assemble`，確認來源一致後會把按需包複製到 `target/rust-ui-bricks` 並更新 `SHA256SUMS`。如目錄內已有交付說明及離線盤點，也會記錄這兩份檔案的校驗值。執行 `python3 -B hosts/verify_distribution.py --delivery` 可唯讀複驗交付副本，不依賴按需包的建置目錄。兩個命令都在本機執行。
 
+組裝和複驗都會檢查應用中文名稱、內嵌圖示與明暗標誌原稿。若隨附離線盤點，會從工程重建頁面並比對。帶圖版另核對 356 張畫布和配對表。[展廳比對與回歸方法](research/acceptance-review/README.md#頁面回歸)說明如何核對圖一的卡片邊界、明暗配色與操作差異。
+
 在工程根目錄執行下列命令即可建立[單一相依專案](hosts/rust-ui-bricks/README.md#從範本建立新專案)。把 `preferences` 換成 `bento-start`、`workspace`、`settings` 或 `bricks.combobox` 可選用其他入口。指定的新目錄必須尚未存在。
 
 ```sh
