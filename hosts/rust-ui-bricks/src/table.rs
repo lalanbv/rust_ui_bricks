@@ -1,7 +1,11 @@
 //! 欄位數由型別檢查，資料列由應用借出。索引保留原始列序，不需拆開業務物件排序。
 use crate::{
-    list::{ColumnPin, SortDirection, TableEngine, TablePagination},
+    list::{
+        ColumnDef, ColumnKey, ColumnLayoutEngine, ColumnPin, ColumnResized, ResizeMode,
+        SortDirection, TableEngine, TablePagination,
+    },
     skin::*,
+    tokens::ResizeTicket,
 };
 use std::{borrow::Cow, cmp::Ordering};
 
@@ -38,6 +42,10 @@ impl<'a> Cell<'a> {
 pub struct Table<const N: usize> {
     engine: TableEngine<N, N>,
     pub(crate) query: String,
+    layout: ColumnLayoutEngine<N>,
+    measured: Option<(i32, [i32; N])>,
+    drag: Option<(usize, ResizeTicket, f32, egui::Id)>,
+    resized: Option<ColumnResized>,
 }
 impl<const N: usize> Table<N> {
     /// <summary>預設全部顯示。每頁介於一至一百筆，避免一次繪製過多空列。</summary>
@@ -49,6 +57,10 @@ impl<const N: usize> Table<N> {
         Self {
             engine,
             query: String::new(),
+            layout: ColumnLayoutEngine::new(),
+            measured: None,
+            drag: None,
+            resized: None,
         }
     }
     /// <summary>使用從零起算的欄位索引。複選模式依操作先後保留各欄排序優先權。</summary>
@@ -115,7 +127,7 @@ impl<const N: usize> Table<N> {
     }
     /// <summary>將所有可用寬度分給顯示中的欄位，避免隱藏後仍需捲動。</summary>
     pub(crate) fn widths(&self, width: i32) -> [i32; N] {
-        let count = self.engine.visible_column_count() as i32;
+        let count = self.engine.visible_column_count().max(1) as i32;
         let mut spare = width % count;
         std::array::from_fn(|i| {
             if self.engine.columns()[i].visible {
@@ -134,6 +146,161 @@ impl<const N: usize> Table<N> {
     /// <summary>按可見欄位數決定最小內容寬度。</summary>
     pub(crate) fn width(&self) -> i32 {
         (self.engine.visible_column_count() as i32 * 116).max(320)
+    }
+
+    /// <summary>取得最近一次有變化的欄寬。欄鍵從一開始，對應原始資料欄，不隨顯隱重新編號。</summary>
+    pub fn take_resize(&mut self) -> Option<ColumnResized> {
+        self.resized.take()
+    }
+
+    /// <summary>取得自動排版的正式欄寬，隱藏欄及量測前為零。預覽不改變此結果。</summary>
+    pub fn column_widths(&self) -> [i32; N] {
+        let mut widths = [0; N];
+        for i in 0..self.layout.len() {
+            if let Some(c) = self.layout.geometry_of(i) {
+                widths[c.id as usize - 1] = c.width_px as i32;
+            }
+        }
+        widths
+    }
+
+    /// <summary>可見欄或視窗改變時重新分配寬度，丟棄舊座標的拖曳。相同量測沿用已確認的結果。</summary>
+    pub(crate) fn measure_columns(&mut self, viewport: i32) -> [i32; N] {
+        let widths = self.widths(viewport.max(self.width()));
+        if self.measured != Some((viewport, widths)) {
+            self.layout = ColumnLayoutEngine::new();
+            self.drag = None;
+            self.measured = Some((viewport, widths));
+            for (i, &width) in widths.iter().enumerate() {
+                if width > 0 {
+                    let column = ColumnDef {
+                        id: i as u32 + 1,
+                        width_px: width as u32,
+                        min_width_px: 72,
+                        max_width_px: 4096,
+                        pin: ColumnPin::None,
+                        resizable: true,
+                    };
+                    if self.layout.push_column(column).is_err() {
+                        self.measured = None;
+                        return widths;
+                    }
+                }
+            }
+        }
+        self.column_widths()
+    }
+
+    /// <summary>滑鼠與鍵盤共用核心的欄寬上下限。失焦、取消、換窗或視圖卸載不交付舊票。</summary>
+    pub(crate) fn column_grips(
+        &mut self,
+        s: &Sheet<'_>,
+        labels: &[&str; N],
+        widths: &[i32; N],
+        viewport: i32,
+    ) {
+        use egui::{Key, PointerButton, Sense};
+        let ui = &*s.ui;
+        let interrupted = !ui.is_enabled()
+            || !ui.input(|i| i.focused)
+            || crate::order::drag_interrupted(ui, true);
+        let mut policy = self.layout.resize_policy(viewport.max(0) as u32, 72);
+        let total = self.layout.total_width_px();
+        let mut edge = 0;
+        let mut alive = false;
+        for (i, &w) in widths.iter().enumerate() {
+            if w == 0 {
+                continue;
+            }
+            edge += w;
+            if policy.mode == ResizeMode::ShiftNeighbour && edge == total as i32 {
+                break;
+            }
+            // 水平捲動區的末欄只保留可見半邊，焦點框和輔助節點都不能超出視窗。
+            let grip = s
+                .rect((edge - 8, 1, if edge == total as i32 { 8 } else { 16 }, 43))
+                .intersect(ui.clip_rect());
+            if !grip.is_positive() {
+                continue;
+            }
+            let id = ui.id().with(("column-grip", i));
+            let r = ui
+                .interact(grip, id, Sense::click_and_drag())
+                .on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
+            r.widget_info(|| {
+                egui::WidgetInfo::slider(
+                    r.enabled(),
+                    f64::from(w),
+                    format!("調整欄寬 · {}", labels[i]),
+                )
+            });
+            if r.hovered() || r.has_focus() || r.dragged() {
+                s.path(&[(edge, 11), (edge, 35)], 2., s.t.blue);
+            }
+            if interrupted || !r.enabled() {
+                continue;
+            }
+            if r.clicked_by(PointerButton::Primary) {
+                r.request_focus();
+            }
+            let step = if r.has_focus() && self.drag.is_none() {
+                ui.input_mut(|input| {
+                    i32::from(input.consume_key(egui::Modifiers::NONE, Key::ArrowRight))
+                        - i32::from(input.consume_key(egui::Modifiers::NONE, Key::ArrowLeft))
+                })
+            } else {
+                0
+            };
+            if (r.drag_started_by(PointerButton::Primary) || step != 0) && self.drag.is_none() {
+                // 捲動表格縮到剛好容納內容為止。下一次拖曳會自動切回相鄰補償。
+                if policy.mode == ResizeMode::GrowTotal {
+                    let rest = total.saturating_sub(w as u32);
+                    policy.min_px = 72.max((viewport.max(320) as u32).saturating_sub(rest));
+                }
+                let start = ui.input(|i| i.pointer.press_origin()).map(|p| p.x);
+                if (step != 0 || start.is_some())
+                    && let Ok(ticket) = self.layout.begin_resize(ColumnKey(i as u32 + 1), policy)
+                {
+                    self.drag = Some((i, ticket, start.unwrap_or_default(), id));
+                    r.request_focus();
+                }
+            }
+            let Some((owner, ticket, start, source)) = self.drag else {
+                continue;
+            };
+            if owner != i || source != id {
+                continue;
+            }
+            let released = r.drag_stopped_by(PointerButton::Primary);
+            let delta = if step != 0 {
+                ui.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
+                step * 8
+            } else if (released || r.dragged_by(PointerButton::Primary))
+                && let Some(p) = r.interact_pointer_pos()
+            {
+                ((p.x - start) / s.zoom).round() as i32
+            } else {
+                continue;
+            };
+            let Ok(preview) = self.layout.preview_resize(ticket, delta) else {
+                continue;
+            };
+            if released || step != 0 {
+                self.drag = None;
+                if let Ok(Some(event)) = self.layout.finish_resize(ticket) {
+                    self.resized = Some(event);
+                    ui.ctx().request_repaint();
+                    break;
+                }
+            } else {
+                alive = true;
+                let x = edge + preview.offset_px as i32;
+                s.path(&[(x, 1), (x, self.height() - 42)], 2., s.t.blue);
+            }
+        }
+        if !alive && let Some((_, t, _, _)) = self.drag.take() {
+            self.layout.cancel_resize(t);
+        }
     }
 }
 impl Sheet<'_> {

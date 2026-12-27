@@ -48,6 +48,11 @@ impl View<'_> {
             max_second: available,
         };
         let (a, b) = solve_split_pane(constraints, *first);
+        // 每幀取走暫存，只在仍持有主指標時續存。改為直排或中斷時自然結案。
+        let capture = id.with("split-drag");
+        let mut active = self
+            .ui
+            .data_mut(|d| d.remove_temp::<(f32, i32, i32, i32, i32)>(capture));
         let mut bounds = [Rect::NOTHING; 2];
         self.ui.scope(|ui| {
             ui.spacing_mut().item_spacing.x = gap;
@@ -89,12 +94,42 @@ impl View<'_> {
             },
         );
         r.widget_info(|| egui::WidgetInfo::slider(r.enabled(), f64::from(a), "調整分欄"));
+        if !r.enabled()
+            || !self.ui.input(|i| i.focused)
+            || crate::order::drag_interrupted(self.ui, true)
+        {
+            return false;
+        }
+        let primary = egui::PointerButton::Primary;
+        if r.clicked_by(primary) {
+            r.request_focus();
+        }
         let step = direction(&r);
-        let desired = if r.dragged()
+        if r.drag_started_by(primary)
+            && let Some(start) = self.ui.input(|i| i.pointer.press_origin())
+        {
+            active = Some((start.x, a, *first, available, min));
+            r.request_focus();
+        }
+        let desired = if let Some((start, initial, before, space, floor)) = active
+            && before == *first
+            && available == space
+            && min == floor
+            && (r.dragged_by(primary) || r.drag_stopped_by(primary))
             && let Some(pos) = r.interact_pointer_pos()
         {
-            r.request_focus();
-            (pos.x - bounds[0].left() - gap * 0.5).round() as i32
+            let desired = initial.saturating_add((pos.x - start).round() as i32);
+            if !r.drag_stopped_by(primary) {
+                let (next, _) = solve_split_pane(constraints, desired);
+                let x = center.x + (next - a) as f32;
+                self.ui
+                    .painter()
+                    .vline(x, handle.y_range(), Stroke::new(2_f32, self.t.blue));
+                self.ui
+                    .data_mut(|d| d.insert_temp(capture, (start, initial, before, space, floor)));
+                return false;
+            }
+            desired
         } else if step != 0 {
             a + step * 8
         } else {

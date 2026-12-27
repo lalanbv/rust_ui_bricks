@@ -559,7 +559,9 @@ impl View<'_> {
         table: &mut crate::Table<N>,
         footer: bool,
     ) {
-        let width = (self.ui.available_width().floor() as i32).max(table.width());
+        let viewport = self.ui.available_width().floor() as i32;
+        let weights = table.measure_columns(viewport);
+        let width = weights.iter().sum::<i32>().max(320);
         let height = table.height() - if footer { 0 } else { 42 };
         let t = self.t;
         egui::ScrollArea::horizontal()
@@ -575,8 +577,8 @@ impl View<'_> {
                     zoom: 1.,
                     key: "table",
                 };
-                let weights = table.widths(width);
                 sheet.draw_table((0, 0), weights, labels, rows, table, footer);
+                table.column_grips(&sheet, labels, &weights, viewport);
             });
     }
 }
