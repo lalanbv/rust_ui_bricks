@@ -7,13 +7,16 @@
 //! - 可觀察過渡發布狀態機：`Stable → Preparing → Committing → AppliedAck → Stable`，重載進 `Recovering`。
 //! - 受控白名單 CSS 變數清單生成（無 `eval`、無任意選擇器）。
 
+use bricks_behavior::ManipulationEngine;
 use bricks_components::{CapabilityRecord, HostKind};
+mod preview;
 use bricks_resolve::{
     CatalogCoveragePolicy, CatalogVersion, ComponentVariant, PublishedTheme, Sha256, StyleQuery,
 };
 use bricks_tokens::{
     BricksError, EnvironmentRevision, IdAllocator, MountId, PageId, PublicationId, WindowId,
 };
+pub use preview::{DragPaint, DragStylePatch, DragVisual};
 
 pub const TAURI_PROTOCOL_MAJOR: u32 = 1;
 pub const TAURI_PROTOCOL_MINOR: u32 = 0;
@@ -91,6 +94,9 @@ pub struct TauriBridge<const MAX_MOUNTS: usize> {
     stable_pub: Option<(PublicationId, EnvironmentRevision)>,
     pending_pub: Option<(PublicationId, EnvironmentRevision)>,
     mount_seqs: [MountSeqSlot; MAX_MOUNTS],
+    // 操作識別和實體指標序號屬於視窗，頁面重載不能重設。
+    drag: ManipulationEngine,
+    paint_epoch: u64,
 }
 
 impl<const MAX_MOUNTS: usize> TauriBridge<MAX_MOUNTS> {
@@ -106,6 +112,8 @@ impl<const MAX_MOUNTS: usize> TauriBridge<MAX_MOUNTS> {
             stable_pub: None,
             pending_pub: None,
             mount_seqs: [MountSeqSlot::EMPTY; MAX_MOUNTS],
+            drag: ManipulationEngine::new(),
+            paint_epoch: 0,
         }
     }
 
@@ -148,6 +156,7 @@ impl<const MAX_MOUNTS: usize> TauriBridge<MAX_MOUNTS> {
 
     /// `on_page_load` 開始：立即失效舊 `PageId` 與 `PageToken`，拒絕其後所有舊頁訊息與 Ack（§8.3）。
     pub fn on_page_load(&mut self) {
+        self.drag.cancel(None);
         self.active_page = None;
         self.pending_pub = None;
         for slot in &mut self.mount_seqs {
@@ -180,12 +189,16 @@ impl<const MAX_MOUNTS: usize> TauriBridge<MAX_MOUNTS> {
         if self.coverage_policy == CatalogCoveragePolicy::RequireFullCatalog
             && req.frontend_has_uncovered_entries
         {
-            self.active_page = None;
+            self.on_page_load();
             self.phase = TauriBridgePhase::Degraded;
             return Err(BricksError::capability("tauri.full_catalog_required"));
         }
 
         let page_id = self.page_alloc.next_id::<PageId>()?;
+        // 即使先收到替換頁的握手，舊操作和在途發布亦不可越過頁面邊界。
+        if self.active_page.is_some() {
+            self.on_page_load();
+        }
         let was_recovering = self.phase == TauriBridgePhase::Recovering;
         self.active_page = Some((page_id, os_csprng_token));
         self.last_challenge = req.client_challenge;
@@ -289,6 +302,7 @@ impl<const MAX_MOUNTS: usize> TauriBridge<MAX_MOUNTS> {
                 return if header.payload_hash == slot.last_payload_hash {
                     Ok(MessageAccept::IdempotentReplay)
                 } else {
+                    self.drag.cancel(None);
                     self.phase = TauriBridgePhase::Degraded;
                     Err(BricksError::protocol("tauri.sequence_tamper"))
                 };
