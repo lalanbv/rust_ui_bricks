@@ -630,6 +630,14 @@ pub enum RangeThumb {
 }
 
 #[cfg(feature = "range_slider")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RangeSwap {
+    Allow,
+    #[default]
+    Forbid,
+}
+
+#[cfg(feature = "range_slider")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RangeSliderEngine {
     min: i32,
@@ -640,6 +648,10 @@ pub struct RangeSliderEngine {
     end: i32,
     pub active_thumb: RangeThumb,
     pub rtl: bool,
+    pub swap: RangeSwap,
+    /// <summary>按住 Shift 時的鍵盤格數，零沿用單格。</summary>
+    pub shift_step: u16,
+    marks: &'static [i32],
 }
 
 #[cfg(feature = "range_slider")]
@@ -666,6 +678,9 @@ impl RangeSliderEngine {
             end: max,
             active_thumb: RangeThumb::Start,
             rtl: false,
+            swap: RangeSwap::Forbid,
+            shift_step: 1,
+            marks: &[],
         };
         state.start = state.constrain(RangeThumb::Start, start);
         state.end = state.constrain(RangeThumb::End, end);
@@ -685,26 +700,36 @@ impl RangeSliderEngine {
                 } else {
                     (min + (top - min) / step * step) as i32
                 };
-                (self.min, stop)
+                let index = self.mark_index(top + 1);
+                let last = if index == 0 || stop >= self.marks[index - 1] {
+                    stop
+                } else {
+                    self.marks[index - 1]
+                };
+                (self.min, last)
             }
             RangeThumb::End => {
                 let bottom = self.start as i64 + self.min_gap as i64;
                 let lower = min + (bottom - min + step - 1) / step * step;
-                (
-                    if lower > self.max as i64 {
-                        self.max
-                    } else {
-                        lower as i32
-                    },
-                    self.max,
-                )
+                let index = self.mark_index(bottom);
+                let next = if index < self.marks.len() {
+                    self.marks[index]
+                } else {
+                    self.max
+                };
+                let first = if lower > next as i64 {
+                    next
+                } else {
+                    lower as i32
+                };
+                (first, self.max)
             }
         }
     }
     /// <summary>指標、鍵盤與初始化共用同一個裁切函式。</summary>
     const fn constrain(&self, thumb: RangeThumb, raw: i32) -> i32 {
         let (lo, hi) = self.limits(thumb);
-        let snapped = crate::snap_slider_value(self.min, self.max, self.step, raw);
+        let snapped = self.snap(raw);
         if snapped < lo {
             lo
         } else if snapped > hi {
@@ -718,6 +743,11 @@ impl RangeSliderEngine {
         self.step
     }
 
+    /// <summary>呼叫端可借用標記繪製刻度，不需再保存另一份順序。</summary>
+    pub const fn marks(&self) -> &'static [i32] {
+        self.marks
+    }
+
     /// <summary>以同一組有效邊界計算兩個把手的位置，避免宿主另外保存一份可能過期的範圍。</summary>
     pub const fn bounds(&self) -> (i32, i32) {
         (self.min, self.max)
@@ -729,6 +759,29 @@ impl RangeSliderEngine {
 
     pub fn set_thumb(&mut self, thumb: RangeThumb, raw_value: i32) -> (i32, i32) {
         self.active_thumb = thumb;
+        if self.swap == RangeSwap::Allow {
+            let next = self.snap(raw_value);
+            // 新的另一端仍在原格點。交越後也必須滿足間距，否則停在原側合法邊界。
+            let gap = i64::from(self.min_gap);
+            if thumb == RangeThumb::Start
+                && next > self.end
+                && i64::from(next) - i64::from(self.end) >= gap
+            {
+                self.active_thumb = RangeThumb::End;
+                self.start = self.end;
+                self.end = next;
+                return self.range();
+            }
+            if thumb == RangeThumb::End
+                && next < self.start
+                && i64::from(self.start) - i64::from(next) >= gap
+            {
+                self.active_thumb = RangeThumb::Start;
+                self.end = self.start;
+                self.start = next;
+                return self.range();
+            }
+        }
         let snapped = self.constrain(thumb, raw_value);
         match thumb {
             RangeThumb::Start => {
@@ -739,6 +792,88 @@ impl RangeSliderEngine {
             }
         }
         (self.start, self.end)
+    }
+
+    /// <summary>使用排序的靜態標記。不複製切片也不分配記憶體，與格點相同的標記不重複計步。</summary>
+    pub fn with_marks(mut self, marks: &'static [i32]) -> Result<Self, BricksError> {
+        if marks.windows(2).any(|w| w[0] >= w[1])
+            || marks.iter().any(|v| !(self.min..=self.max).contains(v))
+        {
+            return Err(BricksError::invalid("range_slider.invalid_marks"));
+        }
+        self.marks = marks;
+        let (start, end) = self.range();
+        self.end = self.max;
+        self.start = self.constrain(RangeThumb::Start, start);
+        self.end = self.constrain(RangeThumb::End, end);
+        Ok(self)
+    }
+
+    /// <summary>尋找首個不小於目標的標記。保留常數建構和邊界查詢能力。</summary>
+    const fn mark_index(&self, value: i64) -> usize {
+        let (mut a, mut b) = (0, self.marks.len());
+        while a < b {
+            let mid = a + (b - a) / 2;
+            if (self.marks[mid] as i64) < value {
+                a = mid + 1;
+            } else {
+                b = mid;
+            }
+        }
+        a
+    }
+
+    /// <summary>先裁切再取最近步階，只需比較插入點兩側的標記。等距時標記優先。</summary>
+    pub const fn snap(&self, raw: i32) -> i32 {
+        let value = if raw < self.min {
+            self.min
+        } else if raw > self.max {
+            self.max
+        } else {
+            raw
+        };
+        let mut best = crate::snap_slider_value(self.min, self.max, self.step, value);
+        let i = self.mark_index(value as i64);
+        let mut j = i.saturating_sub(1);
+        while j <= i && j < self.marks.len() {
+            let m = self.marks[j];
+            if value.abs_diff(m) <= value.abs_diff(best) {
+                best = m;
+            }
+            j += 1;
+        }
+        best
+    }
+
+    /// <summary>逐段合併兩種格點，消耗與標記數成正比，與跨度和步數無關。</summary>
+    fn marked_step(&self, cur: i32, delta: i64) -> i32 {
+        let min = i64::from(self.min);
+        let step = i64::from(self.step);
+        let span = i64::from(self.max) - min;
+        let extra = || {
+            self.marks
+                .iter()
+                .copied()
+                .filter(|&v| v != self.max && (i64::from(v) - min) % step != 0)
+        };
+        let mut rank = (i64::from(cur) - min) / step
+            + i64::from(cur == self.max && span % step != 0)
+            + extra().take_while(|&v| v <= cur).count() as i64
+            + delta;
+        if rank <= 0 {
+            return self.min;
+        }
+        for mark in extra() {
+            let slot = (i64::from(mark) - min) / step + 1;
+            if rank == slot {
+                return mark;
+            }
+            if rank < slot {
+                break;
+            }
+            rank -= 1;
+        }
+        (min + rank.saturating_mul(step).min(span)) as i32
     }
 
     pub fn step_active(&mut self, delta_steps: i32) -> (i32, i32) {
@@ -752,6 +887,9 @@ impl RangeSliderEngine {
             RangeThumb::Start => self.start,
             RangeThumb::End => self.end,
         };
+        if !self.marks.is_empty() {
+            return self.set_thumb(self.active_thumb, self.marked_step(cur, delta));
+        }
         let min = i64::from(self.min);
         let step = i64::from(self.step);
         let span = i64::from(self.max) - min;

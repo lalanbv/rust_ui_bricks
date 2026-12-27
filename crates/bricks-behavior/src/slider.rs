@@ -18,8 +18,12 @@ pub const fn snap_slider_value(min: i32, max: i32, step: i32, raw: i32) -> i32 {
     let span = max64 - min64;
     let last_full = min64 + (span / step64) * step64;
     if clamped >= last_full {
-        let mid = last_full + (max64 - last_full) / 2;
-        return if clamped > mid { max } else { last_full as i32 };
+        // 最後一格也採等距向上。比較距離避免先取整中點，兼顧負值與奇數餘數。
+        return if clamped - last_full >= max64 - clamped {
+            max
+        } else {
+            last_full as i32
+        };
     }
     let offset = clamped - min64;
     let snapped = ((offset + step64 / 2) / step64) * step64;

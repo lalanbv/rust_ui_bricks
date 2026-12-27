@@ -164,6 +164,8 @@ pub struct ScaleDrag {
     origin: ScaleEditor,
     handle: ScaleHandle,
     preview: ScaleValue,
+    #[cfg(feature = "range_slider")]
+    grab_offset: u32,
 }
 
 #[cfg(feature = "range_slider")]
@@ -252,6 +254,17 @@ impl ScaleEditor {
     }
     /// <summary>方向鍵、首尾鍵與讀屏增減共用同一套合法格點。</summary>
     pub fn key(&mut self, handle: ScaleHandle, key: ScaleKey) -> Option<ScaleChange> {
+        self.key_steps(handle, key, 1)
+    }
+    /// <summary>一次鍵盤事件只交付一個變更。頁鍵和加速鍵在格點合併後才計步，星形評分仍為單步。</summary>
+    pub fn key_steps(
+        &mut self,
+        handle: ScaleHandle,
+        key: ScaleKey,
+        steps: u16,
+    ) -> Option<ScaleChange> {
+        #[cfg(not(feature = "range_slider"))]
+        let _ = steps;
         if !self.enabled() {
             return None;
         }
@@ -277,7 +290,12 @@ impl ScaleEditor {
                         s.set_thumb(thumb, hi);
                     }
                     _ => {
-                        s.step_active(if increase(s.rtl) != s.rtl { 1 } else { -1 });
+                        let count = i32::from(steps.max(1));
+                        s.step_active(if increase(s.rtl) != s.rtl {
+                            count
+                        } else {
+                            -count
+                        });
                     }
                 }
                 if s.range() == before {
@@ -322,6 +340,17 @@ impl ScaleEditor {
             origin: self,
             handle,
             preview: self.value,
+            #[cfg(feature = "range_slider")]
+            grab_offset: match self.value {
+                ScaleValue::Range(s) => {
+                    let (a, b) = range_points(s, width);
+                    let dx = x - if handle == ScaleHandle::First { a } else { b };
+                    // 半徑十二點，保留按下位置相對圓心的偏移，避免第一幀跳動。
+                    if dx.abs() <= 12. { dx.to_bits() } else { 0 }
+                }
+                #[cfg(feature = "rate")]
+                ScaleValue::Stars(_) => 0,
+            },
         };
         drag.move_to(self, x, width)?;
         Some(drag)
@@ -342,8 +371,19 @@ impl ScaleDrag {
     pub fn preview(self, editor: ScaleEditor) -> Option<ScaleValue> {
         (self.origin == editor).then_some(self.preview)
     }
-    /// <summary>指標捕捉期間保留最初的把手。</summary>
+    /// <summary>指標捕捉期間保留最初的把手，明確允許交越時對外回報交換後的焦點。</summary>
     pub fn handle(self) -> ScaleHandle {
+        #[cfg(feature = "range_slider")]
+        match self.preview {
+            ScaleValue::Range(s) if s.swap == crate::behavior::RangeSwap::Allow => {
+                return if s.active_thumb == RangeThumb::Start {
+                    ScaleHandle::First
+                } else {
+                    ScaleHandle::Last
+                };
+            }
+            _ => {}
+        }
         self.handle
     }
     /// <summary>每次都由按下時的正式值重算，避免評分在同一顆星內反覆清除。</summary>
@@ -357,13 +397,18 @@ impl ScaleDrag {
             #[cfg(feature = "range_slider")]
             ScaleValue::Range(s) => {
                 let pad = (width * 0.2).min(12.);
-                let fraction = f64::from(((x - pad) / (width - 2. * pad)).clamp(0., 1.));
+                let center = f64::from(x) - f64::from(f32::from_bits(self.grab_offset));
+                let fraction =
+                    ((center - f64::from(pad)) / f64::from(width - 2. * pad)).clamp(0., 1.);
                 let (min, max) = s.bounds();
                 let v = f64::from(min)
                     + (f64::from(max) - f64::from(min))
                         * if s.rtl { 1. - fraction } else { fraction };
                 // 非負偏移量四捨五入，全跨度使用雙精度，無須標準函式庫。
-                let offset = (v - f64::from(min) + 0.5) as i64;
+                let distance = v - f64::from(min);
+                let base = distance as i64;
+                // 指標恰在半點時保留較低的整數，越過才前進，避免末格在半點抖動。
+                let offset = base + i64::from(distance - base as f64 > 0.5);
                 s.set_thumb(self.handle.thumb(), (i64::from(min) + offset) as i32);
             }
             #[cfg(feature = "rate")]
