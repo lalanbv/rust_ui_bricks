@@ -2,6 +2,7 @@
 import base64
 import csv
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -69,21 +70,16 @@ def screenshots():
     """<summary>只嵌入本機擷取的固定畫面。比對影像簽名與像素尺寸，禁止把其他資源當成擷取結果。</summary>"""
     images = []
     for case, width, height, density, title, description in (
-        ("bento", 1180, 1910, 1, "澄序展廳", "原生視窗逐屏擷取，保留固定導覽列一次。輪播、選座、表格、通知均可在開發包中操作。"),
-        ("board", 1120, 880, 2, "行程工作台", "從展廳開啟工作台，七張卡可跨欄拖動、置頂、復原和重做。儲存後重開沿用排列。日期、預算和行程與首頁共用，不寫入版面。"),
-        ("bento-start", 1120, 760, 2, "旅程範本", "三欄範本共用展廳的天氣、趨勢、換算和選單。選取折線日期或調整人數，旅費明細和示範換算會一起更新。"),
-        ("surfaces", 1120, 760, 2, "材質圖鑑", "同一組原生卡片和開關，對照 12 種材質的輪廓、陰影與表面效果。"),
-        ("catalog", 1120, 820, 2, "元件圖鑑", "89 個登錄項目可依應用或遊戲篩選，全部可預覽和複製，共用 63 份原生 Rust 程式。"),
-        ("preferences", 1120, 690, 2, "旅程偏好", "三欄表單共用原生套件的搜尋式單選、分段選擇、整數步進器、時間、雙端滑桿、星級、標籤和通知。"),
-        ("dashboard", 1120, 760, 2, "空間預約", "獨立專案只直接引用一個套件，透過分欄與卡片組合出選座與預約畫面。"),
-        ("records", 760, 720, 2, "紀錄列表", "六個明細按鈕在首屏靠右對齊。五筆可勾選匯出，已取消的印件仍可查閱。"),
-        ("cards", 760, 720, 2, "深色卡片", "六張卡片分兩欄，停用的 2414 仍保留明細入口。"),
-        ("settings", 760, 720, 2, "設定中心", "獨立視窗與展廳共用原生設定頁。左欄調整工作區與版面，右欄預覽品牌與材質。"),
-        ("settings-dark", 760, 720, 2, "深色設定", "18 套色票和 12 種材質。儲存前只調整本次草稿。"),
-        ("settings", 340, 400, 2, "窄窗設定", "兩行工具列保持可見，內容改為可捲動的單欄。"),
-        ("records", 340, 400, 2, "窄窗紀錄", "摘要、進度和每頁筆數依序排列，向下捲動可查看印件。"),
-        ("palette", 340, 400, 2, "快速命令", "清單可垂直捲動，翻頁按鈕和操作提示留在視窗內。"),
-        ("confirm", 340, 400, 2, "確認匯出", "選取摘要下方保留取消和匯出檔案兩個入口。"),
+        ("bricks-home", 1180, 1910, 1, "鏽磚展廳", "原生視窗逐屏擷取，保留固定導覽列一次。試用輪播、選座、日期與航班表格。"),
+        ("bricks-board", 1180, 760, 2, "行程工作台", "跨欄拖動卡片，置頂、復原與重做。儲存後重開沿用排列。"),
+        ("bricks-catalog", 1180, 760, 2, "元件圖鑑", "89 種元件可預覽和複製，共用 63 份原生 Rust 程式。"),
+        ("bricks-studio", 1180, 760, 2, "自定義工坊", "直接調整範例元件，從主視窗開啟和返回。"),
+        ("bricks-dashboard", 1180, 760, 2, "空間預約", "用同一套卡片和控制項完成日期、選座和預約摘要。"),
+        ("bricks-records", 1180, 760, 2, "紀錄瀏覽器", "在清單、卡片與表格之間切換，保留選取和篩選。"),
+        ("bricks-settings", 1180, 760, 2, "設定中心", "左欄調整工作區與版面，右欄預覽品牌與材質。"),
+        ("bricks-catalog", 450, 760, 2, "窄窗圖鑑", "搜尋、篩選和項目預覽改成由上往下排列。"),
+        ("bricks-settings", 450, 760, 2, "窄窗設定", "兩行工具列保持可見，內容改為可捲動的單欄。"),
+        ("bricks-records", 450, 760, 2, "窄窗紀錄", "摘要、進度和每頁筆數依序排列，向下捲動可查看印件。"),
     ):
         file = ROOT / f"hosts/evidence/egui/{case}-{width}.png"
         if file.resolve() != file or file.stat().st_size > 2_000_000:
@@ -97,6 +93,79 @@ def screenshots():
         images.append({"title": title, "description": description, "width": width, "height": height,
                        "density": density, "png": base64.b64encode(art).decode("ascii")})
     return images
+
+
+def frames():
+    """<summary>一個元件只嵌入一份五宿主共用的畫布。指定了擷取目錄時，任一圖缺失就拒絕建置。</summary>"""
+    folder = os.environ.get("BRICKS_SNAPSHOTS")
+    result = {}
+    for row in records("hosts/evidence/bricks-pairs.tsv"):
+        key = row["元件識別"]
+        if key in result:
+            continue
+        images = []
+        hashes = []
+        for mode, theme in (("light", "淺色"), ("dark", "深色")):
+            for phase, state in (("before", "起始"), ("after", "完成")):
+                hashes.append(row[theme + state])
+                if not folder:
+                    continue
+                path = Path(folder).absolute() / mode / (key + "-" + phase + ".png")
+                if path.is_symlink() or not path.is_file() or path.stat().st_size > 2_000_000:
+                    raise ValueError(f"缺少或無效的畫布 {path}")
+                png = path.read_bytes()
+                if not png.startswith(b"\x89PNG\r\n\x1a\n") or png[16:24] != bytes.fromhex("000002300000026c"):
+                    raise ValueError(f"畫布規格不符 {path}")
+                images.append(base64.b64encode(png).decode("ascii"))
+        result[key] = {"images": images, "hashes": hashes, "events": row["輸入數"],
+                       "script": row["操作"], "expected": row["判定"]}
+    return result
+
+
+def requirements(tasks):
+    """<summary>逐列讀取九類原始規格。重複定義保留兩份來源，測試註解僅作追溯線索。</summary>"""
+    groups = {
+        "API": ("公開介面", 52, 0), "LC": ("生命週期", 56, 0), "INV": ("不變條件", 56, 0),
+        "TH": ("主題相容", 40, 0), "FORM": ("表單驗證", 26, 0), "CMB": ("搜尋單選", 24, 0),
+        "OVL": ("彈層", 36, 18), "LIST": ("資料列表", 36, 15), "MAN": ("直接操作", 40, 24),
+    }
+    expected = {}
+    for prefix, (label, count, letters) in groups.items():
+        indices = [f"{i:02}" for i in range(1, count+1)] + [chr(65+i) for i in range(letters)]
+        for index in indices:
+            expected[f"{prefix}-{index}"] = label
+    definitions, tests, links = {}, {}, {}
+    pattern = re.compile(r"^\| ((?:API|LC|INV|TH|FORM|CMB|OVL|LIST|MAN)-(?:[0-9]{2}|[A-Z])) \| (.+?) \|$")
+    for path in sorted((ROOT / "research/web-ui-component-libraries").glob("*.md")):
+        for line, text in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            match = pattern.match(text)
+            if match:
+                key, rule = match.groups()
+                definitions.setdefault(key, []).append((path.name + "#" + str(line), rule))
+    if set(definitions) != set(expected):
+        raise ValueError(f"規格編號異動 {sorted(set(definitions) ^ set(expected))}")
+    # 註解的範圍或清單不可直接視為每個子項都已通過，只收集明確提及的編號。
+    reference = re.compile(r"(?<![A-Z0-9])(?:API|LC|INV|TH|FORM|CMB|OVL|LIST|MAN)-(?:[0-9]{2}|[A-Z])(?![a-zA-Z0-9])")
+    for dirname in ["crates", "hosts", "research/combobox-contract-lab", "research/visual-contract-lab"]:
+        for path in sorted((ROOT / dirname).glob("**/tests/*.rs")):
+            if "target" in path.parts:
+                continue
+            for line, text in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                for key in set(reference.findall(text)):
+                    tests.setdefault(key, []).append(str(path.relative_to(ROOT)) + "#" + str(line))
+    for task in tasks:
+        for key in reference.findall(task[8]):
+            if key not in expected:
+                raise ValueError("案例引用未知規格 " + key)
+            links.setdefault(key, []).append(task[0])
+    rows = []
+    for key, label in expected.items():
+        rules = definitions[key]
+        rows.append([key, label, "測試有引用" if key in tests else "待核對", "、".join(links.get(key, [])) or "未直接列入原始案例",
+                     "　".join(t[0] for t in rules), rules[0][1].split(" | ")[0],
+                     "　".join(t[1] for t in rules), "　".join(tests.get(key, [])) or "無直接編號引用",
+                     "僅按文件、案例和測試原文建立索引，個別引用不代表完整通過。"])
+    return rows
 
 
 def build():
@@ -113,15 +182,19 @@ def build():
     date = re.search(r"^\d{4}-\d\d-\d\d(?: 至 \d{4}-\d\d-\d\d)?(?= 在 )", document, re.MULTILINE)
     if not date:
         raise ValueError("缺少取樣日期")
-    data = {"date": date[0], "items": items, "tasks": cases(document), "screens": screenshots()}
+    data = {"frames": frames(), "date": date[0], "items": items, "tasks": cases(document), "screens": screenshots()}
+    data["rules"] = requirements(data["tasks"])
     source = (HERE / "review.html").read_text(encoding="utf-8")
     if source.count("@@EVIDENCE@@") != 1:
         raise ValueError("模板缺少唯一資料位置")
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    output = ROOT / "target/distribution/驗收盤點.html"
+    output = ROOT / "target/rust-ui-bricks/驗收盤點.html"
     output.parent.mkdir(parents=True, exist_ok=True)
+    for key in ("mark", "mark-dark"):
+        image = (ROOT / "assets/logo/native" / (key + ".png")).read_bytes()
+        source = source.replace("@@" + key + "@@", base64.b64encode(image).decode("ascii"))
     output.write_text(source.replace("@@EVIDENCE@@", payload), encoding="utf-8")
-    print(f"{output}　{traces}/{combinations} 組有應用流程，{len(data['tasks'])} 項原始案例")
+    print(f"{output}　{traces}/{combinations} 組有應用流程，{len(data['tasks'])} 項原始案例，{len(data['rules'])} 項編號規格")
 
 
 if __name__ == "__main__":

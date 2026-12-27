@@ -1,4 +1,5 @@
 """<summary>以套件功能宣告、五種宿主資料和逐項驗收設計產生離線接入地圖。</summary>"""
+import base64
 import csv
 import json
 from pathlib import Path
@@ -75,6 +76,9 @@ def catalog():
 def render():
     """<summary>以 JSON 資料區嵌入靜態頁。先轉義 HTML 結束標記，瀏覽器僅以文字節點顯示來源。</summary>"""
     template = (HOSTS / "portable_map.html").read_text(encoding="utf-8")
+    for key in ("mark", "mark-dark"):
+        png = (ROOT / "assets/logo/native" / (key + ".png")).read_bytes()
+        template = template.replace("@@" + key + "@@", base64.b64encode(png).decode("ascii"))
     if template.count("__DATA__") != 1:
         raise ValueError("資料插槽必須唯一")
     data = json.dumps(catalog(), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")

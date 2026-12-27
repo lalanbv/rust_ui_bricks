@@ -26,6 +26,7 @@ def read(name):
 def workspace(name, members, extra=""):
     """<summary>保留套件版本與編譯規則。只移除打包範圍以外的工作區成員。</summary>"""
     settings = read(name).decode().split("[workspace.package]", 1)[1]
+    settings=settings.split("# 軟體畫布逐像素合成",1)[0]
     # 只有樣式、權杖和完整介面的轉接器仍由精簡宿主工作區繼承。
     omitted = ("bricks-workbench =", "bricks-behavior =", "bricks-components =", "bricks-list-data =")
     settings = "".join(line for line in settings.splitlines(keepends=True) if not line.startswith(omitted))
@@ -35,7 +36,7 @@ def workspace(name, members, extra=""):
 
 def sources():
     """<summary>宿主保留原生元件及完整相容介面，移除只供桌面示範和測試的相依。</summary>"""
-    yield "README.md", ("# 鏽磚元件開發包\n\n先讀[按需引用指南](hosts/按需引用.md)和[設計說明](hosts/元件設計與驗收.md)，再開啟[離線接入地圖](元件接入地圖.html)。"
+    yield "README.md", ("# 鏽磚按需開發包\n\n先讀[按需引用指南](hosts/按需引用.md)和[設計說明](hosts/元件設計與驗收.md)，再開啟[離線接入地圖](元件接入地圖.html)。"
                         "只需核心時保留根目錄的 Cargo.toml 和 crates 目錄即可。\n").encode()
     yield "元件接入地圖.html", render()
     yield "Cargo.toml", workspace("Cargo.toml", '"crates/*"', 'exclude = ["hosts"]\n')
@@ -52,7 +53,7 @@ def sources():
         library = manifest.split("[lints]", 1)[1].split("[dev-dependencies]", 1)[0]
         yield prefix + "Cargo.toml", (package + "\n\n[lints]" + library).encode()
         yield from rust_files(ROOT / prefix, "src", prefix)
-    for name in ("按需引用.md", "元件設計與驗收.md", "元件契約.tsv", "verify_features.py", "evidence/component-coverage.tsv",
+    for name in ("按需引用.md", "元件設計與驗收.md", "元件契約.tsv", "verify_features.py", "evidence/component-coverage.tsv", "evidence/bricks-pairs.tsv",
                  "consumers/portable/Cargo.toml", "consumers/portable/Cargo.lock"):
         yield "hosts/" + name, read("hosts/" + name)
     prefix = "hosts/consumers/portable/"

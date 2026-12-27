@@ -45,12 +45,12 @@ async function verify(page) {
             assert.equal(Boolean(test),direct.includes(key));
             assert.deepEqual(contract,contracts.get(key));
             assert.ok(contract.every(value=>value.trim().length>0));
-            assert.equal(audit,'待驗收');
+            assert.equal(audit,'明暗操作通過');
         }
         await page.locator('#level').selectOption('yes');
         assert.equal(await page.locator('#list button').count(),direct.length);
         await page.locator('#level').selectOption('flow');
-        const flows=host==='Egui'?40:25;
+        const flows=89;
         assert.equal(await page.locator('#list button').count(),flows);
         assert.equal(await page.locator('#flows').innerText(),String(flows));
         await page.locator('#reset').click();
