@@ -141,7 +141,7 @@ function show(row){
   const content=document.createElement('dl');
   const fields=tasks===2?[['規格原文',row[6]],['原始文件與行號',row[4]],['對應案例',row[3]],['測試引用',row[7]],['判讀方式',row[8]]]:tasks?[['目前缺口',row[3]],['前置條件',row[4]],['通過條件',row[6]],['必要證據',row[7]],['原規格',row[8]],['原始狀態',row[9]]]:
     [['分類',row[2]],['可重跑操作',row[5]==='—'?'目前沒有登錄可重跑流程':row[5]],['能力推算',row[6]],['材質推算',row[8]],
-     ['明暗操作',row[7]],['層級',row[9]],['核心引擎',row[10]],['規格角色',row[11]]];
+     ['明暗操作',row[7]],['核心層級',row[9]],['核心引擎',row[10]],['規格角色',row[11]]];
   for(const [key,value] of fields){
     const label=document.createElement('dt'),desc=document.createElement('dd');
     label.textContent=key;

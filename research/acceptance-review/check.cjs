@@ -156,7 +156,11 @@ async function inspect(browser, width, scheme) {
     await page.click('#reset');
     await page.selectOption('#category','搜尋單選');
     assert.match(await page.textContent('#count'), /共 24 筆/);
-    for(const [id, source] of [['CMB-06', /combobox_delivery\.rs/], ['CMB-15', /combobox-contract-lab\/src\/lib\.rs/]]){
+    for(const [id, source] of [['CMB-06', /combobox_delivery\.rs/], ['CMB-15', /combobox-contract-lab\/src\/lib\.rs/],
+        ['CMB-16', /combobox_selection\.rs/], ['CMB-17', /combobox_selection\.rs/],
+        ['CMB-18', /combobox_selection\.rs/], ['CMB-19', /bricks-egui\/tests\/input\.rs/],
+        ['CMB-20', /bricks-egui\/tests\/input\.rs/], ['CMB-21', /bricks-egui\/tests\/input\.rs/],
+        ['CMB-22', /bricks-egui\/tests\/input\.rs/], ['CMB-23', /combobox_selection\.rs/], ['CMB-24', /station_filter\.rs/]]){
         await page.fill('#query',id);
         await page.locator('summary').first().press('Enter');
         assert.match(await page.textContent('details[open]'),source);

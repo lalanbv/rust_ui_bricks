@@ -10,9 +10,9 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 GROUPS = {
-    "Actions": "操作", "Forms": "表單", "Navigation": "導覽", "DataDisplay": "資料呈現",
-    "Overlays": "彈層", "Feedback": "回饋", "DirectManipulation": "直接操作",
-    "DateTime": "日期時間", "LayoutTheme": "排版與主題", "StylizedGame": "遊戲介面",
+    "Actions": "操作", "Forms": "表單", "Navigation": "導覽", "DataDisplay": "資料",
+    "Overlays": "浮層", "Feedback": "回饋", "DirectManipulation": "互動",
+    "DateTime": "日期", "LayoutTheme": "版面", "StylizedGame": "遊戲",
 }
 HOSTS = {"Egui": "egui", "Gtk4": "GTK4", "Iced": "iced", "Gpui": "GPUI", "Tauri": "Tauri"}
 LAYERS = {
@@ -72,14 +72,14 @@ def screenshots():
     for case, width, height, density, title, description in (
         ("bricks-home", 1180, 1910, 1, "鏽磚展廳", "原生視窗逐屏擷取，保留固定導覽列一次。試用輪播、選座、日期與航班表格。"),
         ("bricks-board", 1180, 760, 2, "行程工作台", "跨欄拖動卡片，置頂、復原與重做。儲存後重開沿用排列。"),
-        ("bricks-catalog", 1180, 760, 2, "元件圖鑑", "89 種元件可預覽和複製，共用 63 份原生 Rust 程式。"),
-        ("bricks-studio", 1180, 760, 2, "自定義工坊", "直接調整範例元件，從主視窗開啟和返回。"),
+        ("bricks-catalog", 1180, 760, 2, "元件圖鑑", "95 個單件與 23 組搭配均可操作並複製。依四個層級及十種分類篩選。"),
+        ("bricks-studio", 1180, 760, 2, "向量圖片與標誌動畫", "從圖鑑拖入本地向量圖，可播放、暫停、定位和還原標誌。"),
         ("bricks-dashboard", 1180, 760, 2, "空間預約", "用同一套卡片和控制項完成日期、選座和預約摘要。"),
-        ("bricks-records", 1180, 760, 2, "紀錄瀏覽器", "在清單、卡片與表格之間切換，保留選取和篩選。"),
+        ("bricks-records", 1180, 760, 2, "圖鑑資料表", "使用原生表格排序，從相關組合取用可搜尋分頁表格。"),
         ("bricks-settings", 1180, 760, 2, "設定中心", "左欄調整工作區與版面，右欄預覽品牌與材質。"),
         ("bricks-catalog", 450, 760, 2, "窄窗圖鑑", "搜尋、篩選和項目預覽改成由上往下排列。"),
         ("bricks-settings", 450, 760, 2, "窄窗設定", "兩行工具列保持可見，內容改為可捲動的單欄。"),
-        ("bricks-records", 450, 760, 2, "窄窗紀錄", "摘要、進度和每頁筆數依序排列，向下捲動可查看印件。"),
+        ("bricks-records", 450, 760, 2, "窄窗資料表", "由圖鑑定位單一資料表，窄窗上下排列分類與實際預覽。"),
     ):
         file = ROOT / f"hosts/evidence/egui/{case}-{width}.png"
         if file.resolve() != file or file.stat().st_size > 2_000_000:
@@ -127,7 +127,7 @@ def requirements(tasks):
     groups = {
         "API": ("公開介面", 52, 0), "LC": ("生命週期", 56, 0), "INV": ("不變條件", 56, 0),
         "TH": ("主題相容", 40, 0), "FORM": ("表單驗證", 26, 0), "CMB": ("搜尋單選", 24, 0),
-        "OVL": ("彈層", 36, 18), "LIST": ("資料列表", 36, 15), "MAN": ("直接操作", 40, 24),
+        "OVL": ("浮層", 36, 18), "LIST": ("資料列表", 36, 15), "MAN": ("互動", 40, 24),
     }
     expected = {}
     for prefix, (label, count, letters) in groups.items():
