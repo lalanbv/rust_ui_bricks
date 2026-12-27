@@ -111,7 +111,7 @@ impl Workbench {
                 )
             })
             .collect();
-        let station_title = if self.station_query.is_empty() {
+        let station_title = if !self.settings.combobox.is_unresolved() {
             "取件站".into()
         } else {
             stations.push(button(70, Action::ResetStation, "取消搜尋", Soft));

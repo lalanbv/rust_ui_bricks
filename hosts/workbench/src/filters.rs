@@ -108,3 +108,133 @@ impl Control {
         Some(facet.tag())
     }
 }
+
+use bricks_components::{
+    ComboboxAction, ComboboxCatalog, ControlledCombobox, EditError, EditStamp, Proposal,
+};
+use bricks_tokens::{CollectionId, RowIncarnation};
+
+/// <summary>每個視窗一份受控站點草稿。示例目錄固定，照原有顯示順序附加按鍵排序的索引。</summary>
+pub(super) fn station_field(
+    instance: u64,
+) -> Result<ControlledCombobox<'static, String>, BricksError> {
+    const FIRST: RowIncarnation = match RowIncarnation::from_raw(1) {
+        Some(id) => id,
+        None => unreachable!(),
+    };
+    let catalog = ComboboxCatalog::new(
+        CollectionId::try_from(1)?,
+        &STATIONS,
+        &[FIRST; 4],
+        &[0, 2, 1, 3],
+    )?;
+    ControlledCombobox::new(MountId::try_from(instance)?, catalog, None)
+}
+
+/// <summary>查詢及選取修改站點草稿，明確套用時才替換取件區條件。</summary>
+#[derive(Debug)]
+pub enum RecordStationEvent {
+    Edit(Proposal<ComboboxAction<String>>),
+    Clear(EditStamp),
+    Apply {
+        source: EditStamp,
+        grid: u64,
+        search: u64,
+        input: InputStamp,
+    },
+}
+
+impl Workbench {
+    /// <summary>原生投影借用同一份搜尋欄位與候選。</summary>
+    pub fn record_station(&self) -> &ControlledCombobox<'static, String> {
+        &self.record_station
+    }
+
+    /// <summary>非紀錄畫面、收合、組字或有其他輸入擁有者時禁止交付。</summary>
+    fn station_available(&self) -> bool {
+        self.screen == Screen::Records
+            && self.accepts_input()
+            && !self.overlay_open()
+            && self.filter_panel().expanded
+            && !self.settings.form.is_composing()
+    }
+
+    /// <summary>站點捷徑只替換三個取件區，保留可選取與停用條件。</summary>
+    fn station_target(&self) -> Option<RecordFilters> {
+        let review = self.record_station.freeze(false).ok()?;
+        let id = self.record_station.deliver(review).ok()??;
+        let mut next = self.records.filters();
+        for (key, area) in [
+            (0, RecordFacet::South),
+            (7, RecordFacet::Riverside),
+            (8, RecordFacet::Harbor),
+        ] {
+            next = next.with(area, id.key == key);
+        }
+        (matches!(id.key, 0 | 7 | 8) && next != self.records.filters()).then_some(next)
+    }
+
+    /// <summary>根據目前草稿與紀錄版本產生一次按鈕操作，無變更時停用。</summary>
+    pub fn station_apply(&self) -> Option<RecordStationEvent> {
+        if !self.station_available() || self.record_station.field().expanded() {
+            return None;
+        }
+        self.station_target()?;
+        Some(RecordStationEvent::Apply {
+            source: self.record_station.field().stamp(),
+            grid: self.grid_revision,
+            search: self.search_revision,
+            input: self.input_stamp(),
+        })
+    }
+
+    /// <summary>只有套用分支能重查紀錄。先檢查輸入範圍、欄位、搜尋與列表版本，資料層成功發布後才推進紀錄版本。</summary>
+    pub fn record_station_event(&mut self, event: RecordStationEvent) -> Result<(), EditError> {
+        if !self.station_available() {
+            return Err(EditError::Disabled);
+        }
+        let current = self.input_stamp();
+        let field = &mut self.record_station;
+        match event {
+            RecordStationEvent::Edit(input) => {
+                if let Some(choice) = field.update(input)? {
+                    field.accept(choice)?;
+                }
+            }
+            RecordStationEvent::Clear(stamp) => {
+                let choice = field.clear(stamp)?;
+                field.accept(choice)?;
+            }
+            RecordStationEvent::Apply {
+                source,
+                grid,
+                search,
+                input,
+            } => {
+                if source != field.field().stamp()
+                    || grid != self.grid_revision
+                    || search != self.search_revision
+                    || input != current
+                {
+                    return Err(EditError::Stale);
+                }
+                if field.field().expanded() {
+                    return Err(EditError::Invalid);
+                }
+                let filters = self.station_target().ok_or(EditError::Unchanged)?;
+                let revision = self
+                    .grid_revision
+                    .checked_add(1)
+                    .ok_or(EditError::Exhausted)?;
+                self.records
+                    .apply_filters(&self.search, filters)
+                    .map_err(|_| EditError::Invalid)?;
+                self.grid_revision = revision;
+                self.notice.clear();
+                self.report(Ok(()));
+            }
+        }
+        self.resume_input();
+        Ok(())
+    }
+}

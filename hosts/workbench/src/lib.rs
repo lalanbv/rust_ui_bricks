@@ -3,6 +3,7 @@ mod choice;
 mod detail;
 pub use detail::{CopyResult, Detail, DetailId, RecordWalk, RowEvent, RowIntent, RowKey};
 mod filters;
+pub use filters::RecordStationEvent;
 mod lifetime;
 mod page_size;
 pub use page_size::{NumberStep, PageSizeChange, PageSizeControl, PageSizeWalk};
@@ -90,7 +91,9 @@ pub struct Workbench {
     pub screen: Screen,
     instance: u64,
     grid_revision: u64,
+    search_revision: u64,
     panel: AccordionEngine<1>,
+    record_station: bricks_components::ControlledCombobox<'static, String>,
     pub multi_sort: bool,
     pub settings: SettingsPresenter,
     pub records: RecordsModel,
@@ -174,9 +177,11 @@ impl Workbench {
         panel.add_item(false, false)?;
         Ok(Self {
             panel,
+            record_station: filters::station_field(instance)?,
             saved_settings,
             instance,
             grid_revision: 1,
+            search_revision: 1,
             multi_sort: false,
             screen,
             directory,
@@ -278,7 +283,12 @@ impl Workbench {
         self.notice.clear();
         let result = match self.screen {
             Screen::Settings => self.edit_name(value),
+            Screen::Records if self.search_revision == u64::MAX => {
+                Err(BricksError::quota("records.search_revision"))
+            }
             Screen::Records => self.records.filter(value).map(|()| {
+                // 搜尋改字會撤回先前的站點套用，但不會撤銷仍然存在的地區標籤。
+                self.search_revision += 1;
                 self.search = value.into();
             }),
         };
@@ -329,7 +339,7 @@ impl Workbench {
         &self.station_query
     }
 
-    /// <summary>僅接收組字完成的輸入，清空搜尋等同取消這次搜尋。</summary>
+    /// <summary>僅接收組字完成的輸入，刪光文字仍需選取或明確取消這次搜尋。</summary>
     pub fn search_station(&mut self, text: &str) {
         if !self.accepts_input()
             || self.overlay_open()
@@ -337,10 +347,6 @@ impl Workbench {
             || self.station_query == text
             || self.settings.form.is_composing()
         {
-            return;
-        }
-        if text.is_empty() {
-            self.dispatch(Action::ResetStation);
             return;
         }
         if self.settings.combobox.on_edit() != bricks_behavior::ComboboxDecision::Opened {
@@ -366,7 +372,7 @@ impl Workbench {
     pub fn move_station(&mut self, forward: bool) {
         if self.accepts_input()
             && !self.overlay_open()
-            && !self.station_query.is_empty()
+            && self.settings.combobox.is_unresolved()
             && !self.settings.form.is_composing()
         {
             self.resume_input();
@@ -416,7 +422,7 @@ impl Workbench {
             }
             Action::ResetStation => {
                 self.screen == Screen::Settings
-                    && !self.station_query.is_empty()
+                    && self.settings.combobox.is_unresolved()
                     && !self.settings.form.is_composing()
             }
             _ if self.screen != Screen::Records => false,
@@ -428,7 +434,9 @@ impl Workbench {
                 .any(|r| r.id == key && r.eligible),
             Action::Previous => self.records.page > 0,
             Action::Next => self.records.page + 1 < self.records.page_count(),
-            Action::Panel(next) => self.filter_panel().expanded != next,
+            Action::Panel(next) => {
+                self.filter_panel().expanded != next && !self.settings.form.is_composing()
+            }
             Action::Filter(facet, next) => {
                 self.filter_panel().expanded && self.records.filters().contains(facet) != next
             }
@@ -564,7 +572,14 @@ impl Workbench {
             Action::SelectPage => {
                 r.select_current_page(r.header_state() != HeaderCheckState::Checked);
             }
-            Action::Panel(_) => {
+            Action::Panel(expand) => {
+                if !expand {
+                    // 關閉候選也撤銷舊面板的輸入，保留使用者尚未套用的草稿。
+                    let source = self.record_station.field().stamp();
+                    self.record_station
+                        .update(source.propose(bricks_components::ComboboxAction::Blur))
+                        .map_err(|_| BricksError::quota("records.station"))?;
+                }
                 self.panel.toggle(0)?;
             }
             Action::Filter(facet, next) => {
@@ -575,7 +590,12 @@ impl Workbench {
             }
             Action::ClearFilters => r.apply_filters(&self.search, RecordFilters::default())?,
             Action::ResetSearch => {
+                let next = self
+                    .search_revision
+                    .checked_add(1)
+                    .ok_or_else(|| BricksError::quota("records.search_revision"))?;
                 r.filter("")?;
+                self.search_revision = next;
                 self.search.clear();
             }
             Action::Clear => {
