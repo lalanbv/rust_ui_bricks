@@ -1,0 +1,23 @@
+[package]
+name = "bricks-testkit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+bricks-behavior = { path = "../bricks-behavior" }
+
+[dev-dependencies]
+bricks-tokens = { path = "../bricks-tokens" }
+bricks-resolve = { path = "../bricks-resolve" }
+bricks-list-data = { path = "../bricks-list-data" }
+bricks-components = { path = "../bricks-components" }
+bricks-adapters = { path = "../bricks-adapters" }
+
+[lints.rust]
+unsafe_code = "allow"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

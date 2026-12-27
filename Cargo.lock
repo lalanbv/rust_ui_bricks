@@ -44,5 +44,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "bricks-testkit"
+version = "0.1.0"
+dependencies = [
+ "bricks-adapters",
+ "bricks-behavior",
+ "bricks-components",
+ "bricks-list-data",
+ "bricks-resolve",
+ "bricks-tokens",
+]
+
+[[package]]
 name = "bricks-tokens"
 version = "0.1.0"
