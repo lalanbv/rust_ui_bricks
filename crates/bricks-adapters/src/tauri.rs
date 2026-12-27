@@ -10,6 +10,7 @@
 use bricks_behavior::ManipulationEngine;
 use bricks_components::{CapabilityRecord, HostKind};
 mod form;
+mod list;
 mod preview;
 use bricks_resolve::{
     CatalogCoveragePolicy, CatalogVersion, ComponentVariant, PublishedTheme, Sha256, StyleQuery,
@@ -18,6 +19,7 @@ use bricks_tokens::{
     BricksError, EnvironmentRevision, IdAllocator, MountId, PageId, PublicationId, WindowId,
 };
 pub use form::PageForm;
+pub use list::{PageList, PageRow};
 pub use preview::{DragPaint, DragStylePatch, DragVisual};
 
 pub const TAURI_PROTOCOL_MAJOR: u32 = 1;
@@ -94,6 +96,8 @@ pub struct TauriBridge<const MAX_MOUNTS: usize> {
     active_page: Option<(PageId, [u8; 32])>,
     // 不讓長時間執行中的表單工作持有頁面憑據。只在首次掛載表單時分配。
     form_epoch: Option<u64>,
+    // 只在首次掛載列表時分配。重載後可沿用同一執行期的穩定資料，不能借用別的視窗。
+    list_lineage: Option<u64>,
     last_challenge: [u8; 32],
     stable_pub: Option<(PublicationId, EnvironmentRevision)>,
     pending_pub: Option<(PublicationId, EnvironmentRevision)>,
@@ -113,6 +117,7 @@ impl<const MAX_MOUNTS: usize> TauriBridge<MAX_MOUNTS> {
             phase: TauriBridgePhase::Disconnected,
             active_page: None,
             form_epoch: None,
+            list_lineage: None,
             last_challenge: [0u8; 32],
             stable_pub: None,
             pending_pub: None,
