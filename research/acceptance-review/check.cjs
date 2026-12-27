@@ -154,6 +154,19 @@ async function inspect(browser, width, scheme) {
     assert.match(await page.textContent('details[open]'),/theme_format_and_fuzz.rs/);
     await checkWidth(page);
     await page.click('#reset');
+    await page.selectOption('#category','生命週期');
+    assert.match(await page.textContent('#count'), /共 56 筆/);
+    for(const [id,source] of [['LC-01',/window_cleanup[.]rs/],['LC-02',/activation[.]rs/],
+        ['LC-04',/submission[.]rs/],['LC-11',/dialog[.]rs/],['LC-13',/invariants[.]rs/],
+        ['LC-14',/replay[.]rs/],['LC-15',/window_cleanup[.]rs/],['LC-18',/zero_gc_proof[.]rs/],
+        ['LC-19',/workbench\/tests\/native[.]rs/],['LC-24',/zero_gc_proof[.]rs/],
+        ['LC-27',/window_cleanup[.]rs/],['LC-28',/zero_gc_proof[.]rs/],['LC-30',/window_cleanup[.]rs/]]){
+        await page.fill('#query',id);
+        await page.locator('summary').first().press('Enter');
+        assert.match(await page.textContent('details[open]'),source);
+        await checkWidth(page);
+    }
+    await page.click('#reset');
     await page.selectOption('#category','搜尋單選');
     assert.match(await page.textContent('#count'), /共 24 筆/);
     for(const [id, source] of [['CMB-06', /combobox_delivery\.rs/], ['CMB-15', /combobox-contract-lab\/src\/lib\.rs/],
