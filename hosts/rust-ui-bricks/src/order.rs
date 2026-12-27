@@ -1,7 +1,11 @@
 //! 展廳與自動分欄共用的垂直重排清單。狀態屬於使用端，順序只在放下時更改。
 use crate::{
-    behavior::{Rect, SortableEngine, SortableSensor},
+    behavior::{
+        CoordinateSpace, DragPoint, DropBounds, IndicatorGeometry, Rect, SortableEngine,
+        SortablePhase, SortableSensor,
+    },
     skin::*,
+    tokens::{Direction, GeometryRevision},
 };
 use egui::{Event, Key, Modifiers, PointerButton, Sense, WidgetInfo, WidgetType};
 
@@ -49,6 +53,23 @@ pub struct OrderEvent {
     pub changed: bool,
 }
 
+/// <summary>滑鼠移動不會抹掉鍵盤焦點。只在切換輸入方式時更新，同幀以最後一個有效動作為準。</summary>
+fn keyboard_focus(ui: &egui::Ui, key: egui::Id) -> bool {
+    let changed = ui.input(|i| {
+        i.raw.events.iter().rev().find_map(|e| match e {
+            Event::PointerButton { pressed: true, .. } | Event::WindowFocused(false) => Some(false),
+            Event::Key { pressed: true, .. } | Event::AccessKitActionRequest(_) => Some(true),
+            _ => None,
+        })
+    });
+    let key = key.with("focus-visible");
+    if let Some(visible) = changed {
+        ui.data_mut(|d| d.insert_temp(key, visible));
+        return visible;
+    }
+    ui.data(|d| d.get_temp::<bool>(key)).unwrap_or(false)
+}
+
 impl Sheet<'_> {
     /// <summary>拖動時只顯示預覽順序，放開才提交。鍵盤用空白鍵取放，退出鍵取消。</summary>
     pub fn sortable<const N: usize>(
@@ -75,6 +96,7 @@ impl Sheet<'_> {
             && ui.input(|i| i.focused)
             && ui.ctx().memory(|m| m.allows_interaction(ui.layer_id()));
         let key = ui.id().with((self.key, "order", x, y));
+        let keyboard = keyboard_focus(ui, key);
         // 預覽會改變項目所在列，拖曳捕捉與鍵盤焦點必須跟隨資料識別，不能跟隨列序。
         if let Some(id) = order.active_id() {
             let focused = ui.memory(|m| m.has_focus(key.with(id)));
@@ -204,16 +226,13 @@ impl Sheet<'_> {
                     ));
                 });
             }
-            let focused = ui.memory(|m| m.has_focus(key.with(id)));
+            let focused = keyboard && ui.memory(|m| m.has_focus(key.with(id)));
+            let preview = active && order.phase() == SortablePhase::Dragging;
             self.tile(
                 (x, cy - h / 2, w, h),
                 15,
-                self.t.faint,
-                if active || focused {
-                    self.t.blue
-                } else {
-                    self.t.line
-                },
+                if preview { self.t.chosen } else { self.t.faint },
+                if focused { self.t.blue } else { self.t.line },
             );
             if draw(id, cy, active) {
                 result.opened = Some(id);
@@ -227,6 +246,37 @@ impl Sheet<'_> {
                         if active { self.t.blue } else { self.t.edge },
                     );
                 }
+            }
+            // 這條線與背景只用畫筆，不掛載副本、不註冊命中區，也不增加輔助樹節點。
+            // 每次排版就地取樣和繪製，不將縮放後的像素帶回核心。
+            if preview
+                && let Some(revision) = ui
+                    .ctx()
+                    .cumulative_frame_nr()
+                    .checked_add(1)
+                    .and_then(GeometryRevision::from_raw)
+                && let Some(IndicatorGeometry::Line { left, right }) =
+                    order.vertical_indicator(DropBounds {
+                        origin: DragPoint {
+                            revision,
+                            space: CoordinateSpace::Container,
+                            x,
+                            y: cy - h / 2,
+                        },
+                        width: w,
+                        height: h,
+                        indent: 0,
+                        direction: if ui.layout().prefer_right_to_left() {
+                            Direction::Rtl
+                        } else {
+                            Direction::Ltr
+                        },
+                    })
+            {
+                ui.painter().line_segment(
+                    [self.p(left.x, left.y), self.p(right.x, right.y)],
+                    egui::Stroke::new(2.0_f32 * self.zoom, self.t.blue),
+                );
             }
         }
         result

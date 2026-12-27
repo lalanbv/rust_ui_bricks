@@ -367,8 +367,8 @@ fn main() -> Result<(), BricksError> {
 行程卡預設就地提交。需要服務端核准時，可在自訂把手使用同一個 `SortableEngine`（排序引擎）。指標用 `pointer_arm`（按下）和 `pointer_move`（移動）建立預覽，鍵盤用下列兩個方法。兩者放開時都用 `propose_drop`（提出移動）取回票，預覽會先還原。票上的三個值依序是來源鍵、參照鍵、是否插入其後。
 
 ```rust
-use rust_ui_bricks::behavior::SortableEngine;
-use rust_ui_bricks::tokens::BricksError;
+use rust_ui_bricks::behavior::{CoordinateSpace, DragPoint, DropBounds, IndicatorGeometry, SortableEngine};
+use rust_ui_bricks::tokens::{BricksError, Direction, GeometryRevision};
 
 /// <summary>模擬後端確認。等待期間可以繪製原順序，重複答覆不會再移一次。</summary>
 fn main() -> Result<(), BricksError> {
@@ -377,7 +377,24 @@ fn main() -> Result<(), BricksError> {
     order.keyboard_pickup(97)?;
     order.keyboard_step(2);
     assert_eq!(order.preview_slice(), [42, 89, 97]);
+    // 依照這次排版量得的第三列位置繪製放置線。主題只提供畫筆顏色。
+    let row = DropBounds {
+        origin: DragPoint {
+            revision: GeometryRevision::try_from(1)?,
+            space: CoordinateSpace::Container,
+            x: 20,
+            y: 150,
+        },
+        width: 240,
+        height: 65,
+        indent: 12,
+        direction: Direction::Rtl,
+    };
+    assert!(matches!(order.vertical_indicator(row),
+        Some(IndicatorGeometry::Line { left, right })
+        if left.x == 20 && right.x == 248 && left.y == 215 && right.y == 215));
     if let Some(ticket) = order.propose_drop()? {
+        assert_eq!(order.vertical_indicator(row), None);
         assert_eq!(ticket.placement(), (97, 89, true));
         assert_eq!(order.preview_slice(), [97, 42, 89]);
         assert!(order.resolve_drop(&ticket, true)?);
@@ -389,6 +406,10 @@ fn main() -> Result<(), BricksError> {
 ```
 
 否決時傳入 `false`，卸載時呼叫 `cancel()`。重新發布 `set_items`（替換清單）即使鍵相同也會讓舊票失效。這些操作只管理本機畫面，外部寫入與撤回由應用負責。
+
+行程卡會自動處理放置線和焦點框。滑鼠拖動只顯示預覽底色與放置線，放下仍保留把手焦點，按空白鍵可以接著用鍵盤調整。自繪時只在裝飾圖層畫預覽，請勿再建立一組可點擊或可聚焦的控制項。
+
+自訂樹狀清單可用 `DragFrame::convert`（座標換算）在視窗、可捲動內容和預覽之間轉換。每次重新量測時更新版次，將原點和捲動量分開提供，動畫位移只影響預覽。遇到過期或溢位座標會回傳 `None`，此時清除舊目標並重新命中。請勿將預覽的位置當成目標矩形。
 
 對自訂指標來源，每個視窗持有一份 `ManipulationEngine`（直接操作引擎）。同一觸控鏈共用序號，下一次按下換更大的序號。以 `begin_drag` 預備，`drag_sample` 回報啟動時才安裝捕捉或視窗監聽。按返回的主軸量測候選，再用 `retarget` 更新，移出時傳入 `None`。正常放開前用最後座標再命中一次。若移動事件才發現已放開，直接交付按鍵狀態，保留最後有效命中。失焦與卸載時取消，同步移除宿主監聽。業務資料保留在應用，核心只借助槽號識別。
 

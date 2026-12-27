@@ -255,3 +255,68 @@ fn live_updates_follow_the_focused_item() -> Result<()> {
     assert_eq!(w.state.commits, 1);
     Ok(())
 }
+
+/// <summary>MAN-16、MAN-21。逐幀核對指標與鍵盤焦點框，裝飾不應建立第二個按鈕或改變來源身分。</summary>
+#[test]
+fn preview_is_decoration_and_only_keyboard_draws_focus() -> Result<()> {
+    let mut w = fixture()?;
+    let label = "調整第 1 項順序，空白鍵取放，上下鍵移動";
+    let a = w.rect(label)?.center();
+    let b = w.rect("調整第 3 項順序，空白鍵取放，上下鍵移動")?.center();
+    let color = rust_ui_bricks::skin::Palette::new(0).blue;
+    let highlighted = |out: &egui::FullOutput| {
+        out.shapes.iter().any(|s| matches!(&s.shape,
+        egui::Shape::Rect(r) if r.rect.width()>160. && (r.rect.height()-65.).abs()<1. && r.stroke.color==color))
+    };
+    let indicators = |out: &egui::FullOutput| {
+        out.shapes.iter().filter(|s| matches!(&s.shape,
+        egui::Shape::LineSegment{points,stroke} if stroke.color==color && points[1].x-points[0].x>160.)).count()
+    };
+    let button = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        pressed,
+        button: egui::PointerButton::Primary,
+        modifiers: egui::Modifiers::NONE,
+    };
+    w.frame(vec![egui::Event::PointerMoved(a)]);
+    w.frame(vec![button(a, true)]);
+    let moving = w.frame(vec![egui::Event::PointerMoved(b)]);
+    let during = w.ctx.memory(|m| m.focused()).ok_or("無拖曳焦點")?;
+    w.frame(vec![button(b, false)]);
+    let after = w.frame(vec![]);
+    assert_eq!(w.state.order.committed_slice(), [42, 89, 97]);
+    assert_eq!(w.ctx.memory(|m| m.focused()), Some(during));
+    assert!(!highlighted(&after), "指標放下後不應出現鍵盤焦點框");
+    assert!(!highlighted(&moving));
+    assert_eq!(indicators(&moving), 1);
+    assert_eq!(indicators(&after), 0);
+    for out in [moving, after] {
+        let tree = out.platform_output.accesskit_update.ok_or("缺少節點")?;
+        let grips = tree
+            .nodes
+            .iter()
+            .filter(|(_, n)| n.label().is_some_and(|v| v.contains("項順序")))
+            .collect::<Vec<_>>();
+        assert_eq!(grips.len(), 3);
+        assert_eq!(grips.iter().filter(|(id, _)| *id == tree.focus).count(), 1);
+        assert_eq!(
+            tree.nodes
+                .iter()
+                .filter(|(_, n)| n.label() == Some("早餐"))
+                .count(),
+            2
+        );
+    }
+    w.press(Key::Space);
+    w.press(Key::ArrowUp);
+    let keyboard = w.frame(vec![]);
+    assert!(highlighted(&keyboard));
+    assert_eq!(indicators(&keyboard), 1);
+    w.press(Key::Escape);
+    let cancelled = w.frame(vec![]);
+    assert!(highlighted(&cancelled));
+    assert_eq!(indicators(&cancelled), 0);
+    assert_eq!(w.ctx.memory(|m| m.focused()), Some(during));
+    assert_eq!(w.state.commits, 1);
+    Ok(())
+}
