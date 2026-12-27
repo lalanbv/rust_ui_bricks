@@ -8,9 +8,33 @@
 
 #[cfg(feature = "table")]
 pub mod columns;
+mod query;
+mod selection;
 #[cfg(feature = "table")]
 pub mod table;
 pub mod viewport;
+pub use query::{
+    ContentStatus, CursorChain, CursorToken, LoadingKind, PageContinuation, PageMode, PageRange,
+    QueryState, TotalHint,
+};
+pub use selection::{
+    ScopeCommand, ScopeHeader, SelectionAction, SelectionChange, SelectionMode, SelectionProposal,
+};
+
+/// <summary>連續快照保留同鍵身分。完整取代則所有舊鍵分離，須由應用明確核對。</summary>
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Continuity {
+    Continuous,
+    Replacement,
+}
+
+/// <summary>所有可參與票據驗證的版次都拒絕回繞，預留最大值給失效標記。</summary>
+fn next_revision(value: u64) -> Result<u64, BricksError> {
+    value
+        .checked_add(1)
+        .filter(|v| *v < u64::MAX)
+        .ok_or_else(|| BricksError::quota("list.revision_exhausted"))
+}
 
 #[cfg(feature = "table")]
 pub use columns::{ColumnDef, ColumnGeometry, ColumnLayoutEngine, ColumnPin};
@@ -75,7 +99,7 @@ pub struct SelectionActionTicket<K: Copy + Eq + Ord + Hash, const MAX_TARGETS: u
 
 impl<K: Copy + Eq + Ord + Hash, const MAX_TARGETS: usize> SelectionActionTicket<K, MAX_TARGETS> {
     pub fn ready_slice(&self) -> &[Option<SelectedKey<K>>] {
-        &self.targets[..self.ready_count]
+        &self.targets[..self.ready_count.min(MAX_TARGETS)]
     }
 }
 
@@ -84,6 +108,14 @@ impl<K: Copy + Eq + Ord + Hash, const MAX_TARGETS: usize> SelectionActionTicket<
 pub struct QueryTicket {
     pub request: RequestId,
     pub condition_revision: u64,
+    owner: u64,
+    serial: u64,
+    collection: CollectionId,
+    base_collection: u64,
+    base_order: u64,
+    parent: Option<RequestId>,
+    page: usize,
+    kind: LoadingKind,
 }
 
 /// <summary>固定容量、零配置熱路徑的通用資料列表與選取核心。</summary>
@@ -109,10 +141,15 @@ pub struct ListStore<K: Copy + Eq + Ord + Hash, const MAX_ROWS: usize> {
     // 五個獨立版次
     collection_revision: u64,
     order_revision: u64,
+    navigation_publication: u64,
     selection_revision: u64,
     condition_revision: u64,
     viewport_revision: u64,
-    active_query: Option<QueryTicket>,
+    owner: u64,
+    closed: bool,
+    query: query::Queries,
+    proposal_serial: u64,
+    filter_revision: u64,
 }
 
 impl<K: Copy + Eq + Ord + Hash, const MAX_ROWS: usize> ListStore<K, MAX_ROWS> {
@@ -132,15 +169,24 @@ impl<K: Copy + Eq + Ord + Hash, const MAX_ROWS: usize> ListStore<K, MAX_ROWS> {
             current_row: None,
             collection_revision: 1,
             order_revision: 1,
+            navigation_publication: 1,
             selection_revision: 1,
             condition_revision: 1,
             viewport_revision: 1,
-            active_query: None,
+            owner: 0,
+            closed: false,
+            query: query::Queries::new(),
+            proposal_serial: 0,
+            filter_revision: 1,
         }
     }
 
     pub const fn collection_revision(&self) -> u64 {
         self.collection_revision
+    }
+    /// <summary>供延遲輸入驗證。重新發布同樣的順序也會更換畫面，資料順序版次則不變。</summary>
+    pub const fn navigation_publication(&self) -> u64 {
+        self.navigation_publication
     }
     pub const fn order_revision(&self) -> u64 {
         self.order_revision
@@ -171,6 +217,28 @@ impl<K: Copy + Eq + Ord + Hash, const MAX_ROWS: usize> ListStore<K, MAX_ROWS> {
     /// - 拒絕重複鍵或超出固定容量（整份候選拒絕，舊穩定集合不受影響）
     /// - 連續存在鍵沿用 `RowIncarnation`；被移除後同鍵重加必配置更高 `RowIncarnation`（INV-31）
     pub fn publish_collection(&mut self, incoming: &[(K, bool)]) -> Result<u64, BricksError> {
+        self.publish_snapshot(incoming, Continuity::Continuous)
+    }
+
+    /// <summary>選擇權威快照的連續性，單獨更新集合時只保留仍存在的導覽列。</summary>
+    pub fn publish_snapshot(
+        &mut self,
+        incoming: &[(K, bool)],
+        continuity: Continuity,
+    ) -> Result<u64, BricksError> {
+        self.commit_snapshot(incoming, continuity, None)
+    }
+
+    /// <summary>候選集合與順序共用一個提交點。所有可能失敗的容量、鍵與世代檢查都在寫入前完成。</summary>
+    fn commit_snapshot(
+        &mut self,
+        incoming: &[(K, bool)],
+        continuity: Continuity,
+        keys: Option<&[K]>,
+    ) -> Result<u64, BricksError> {
+        self.ensure_open()?;
+        let next_collection = next_revision(self.collection_revision)?;
+        let publication = next_revision(self.navigation_publication)?;
         if incoming.len() > MAX_ROWS {
             return Err(BricksError::quota("list.max_rows"));
         }
@@ -182,24 +250,37 @@ impl<K: Copy + Eq + Ord + Hash, const MAX_ROWS: usize> ListStore<K, MAX_ROWS> {
             }
         }
 
-        // 先將舊集合中即將消失的鍵寫入墓碑表
-        for idx in 0..self.row_len {
-            if let Some(old) =
-                self.rows[idx].filter(|old| !incoming.iter().any(|(k, _)| *k == old.key))
-            {
-                self.record_tombstone(old.key, old.incarnation.raw());
+        let replace = continuity == Continuity::Replacement;
+        let mut order = [None; MAX_ROWS];
+        let len = if let Some(keys) = keys {
+            Self::check_keys(keys, |key| incoming.iter().any(|(k, _)| *k == key))?;
+            for (slot, &key) in order.iter_mut().zip(keys) {
+                *slot = Some(key);
             }
-        }
+            keys.len()
+        } else {
+            let mut len = 0;
+            for &key in self.order[..self.order_len].iter().flatten() {
+                if incoming.iter().any(|(k, _)| *k == key) {
+                    order[len] = Some(key);
+                    len += 1;
+                }
+            }
+            len
+        };
+        let (order_revision, filter_revision) = self.order_revisions(&order, len)?;
 
         let mut next_rows: [Option<RowEntry<K>>; MAX_ROWS] = [None; MAX_ROWS];
         for (idx, &(key, eligible)) in incoming.iter().enumerate() {
-            let inc = if let Some(existing) = self.find_row(key) {
+            let existing = self.find_row(key);
+            let inc = if let Some(existing) = existing.filter(|_| !replace) {
                 existing.incarnation
             } else {
                 let prev_tomb = self
                     .last_tombstone(key)
                     .unwrap_or(0)
-                    .max(self.tombstone_floor);
+                    .max(self.tombstone_floor)
+                    .max(existing.map_or(0, |row| row.incarnation.raw()));
                 let next_raw = prev_tomb
                     .checked_add(1)
                     .filter(|&v| v < u64::MAX)
@@ -214,21 +295,54 @@ impl<K: Copy + Eq + Ord + Hash, const MAX_ROWS: usize> ListStore<K, MAX_ROWS> {
             });
         }
 
+        // 先將舊集合中即將消失的鍵寫入墓碑表。完整取代時，同鍵也視為舊世代結束。
+        for idx in 0..self.row_len {
+            if let Some(old) =
+                self.rows[idx].filter(|old| replace || !incoming.iter().any(|(k, _)| *k == old.key))
+            {
+                self.record_tombstone(old.key, old.incarnation.raw());
+            }
+        }
         self.rows = next_rows;
         self.row_len = incoming.len();
-        self.collection_revision = self.collection_revision.saturating_add(1);
+        self.collection_revision = next_collection;
+        self.navigation_publication = publication;
+        if replace {
+            self.current_row = None;
+            self.anchor = None;
+        }
+        self.install_order(order, len, order_revision, filter_revision);
+        self.query.published();
         Ok(self.collection_revision)
     }
 
     /// 發布新的導覽順序快照（可為篩選或分頁子集）：
     /// - 驗證鍵唯一且皆存在於目前集合（INV-33）
-    /// - 推進 `OrderRevision` 並使舊排序範圍錨點自然失效
+    /// - 成員或次序改變才推進 `OrderRevision` 並使舊排序範圍錨點自然失效
     pub fn publish_order(&mut self, keys: &[K]) -> Result<u64, BricksError> {
+        self.ensure_open()?;
+        Self::check_keys(keys, |key| self.find_row(key).is_some())?;
+        let mut order = [None; MAX_ROWS];
+        for (slot, &key) in order.iter_mut().zip(keys) {
+            *slot = Some(key);
+        }
+        let (revision, filter_revision) = self.order_revisions(&order, keys.len())?;
+        self.navigation_publication = next_revision(self.navigation_publication)?;
+        if revision != self.order_revision {
+            self.install_order(order, keys.len(), revision, filter_revision);
+        }
+        // 即使鍵序恰好相同，發出請求後重新發布的頁面也有獨立的輸入和回填邊界。
+        self.query.reordered();
+        Ok(self.order_revision)
+    }
+
+    /// <summary>同一份檢查也套用至整頁查詢結果，避免先發布合法集合才發現順序不合法。</summary>
+    fn check_keys(keys: &[K], exists: impl Fn(K) -> bool) -> Result<(), BricksError> {
         if keys.len() > MAX_ROWS {
             return Err(BricksError::quota("list.max_order"));
         }
         for i in 0..keys.len() {
-            if self.find_row(keys[i]).is_none() {
+            if !exists(keys[i]) {
                 return Err(BricksError::invalid("list.order_key_missing"));
             }
             for j in (i + 1)..keys.len() {
@@ -237,18 +351,66 @@ impl<K: Copy + Eq + Ord + Hash, const MAX_ROWS: usize> ListStore<K, MAX_ROWS> {
                 }
             }
         }
-        self.order = [None; MAX_ROWS];
-        for (i, &k) in keys.iter().enumerate() {
-            self.order[i] = Some(k);
-        }
-        self.order_len = keys.len();
-        self.order_revision = self.order_revision.saturating_add(1);
-        self.anchor = None;
-        Ok(self.order_revision)
+        Ok(())
     }
 
+    /// <summary>純排序不改結果集合。成員改變後，即使再切回原結果也不可沿用舊篩選票。</summary>
+    fn order_revisions(
+        &self,
+        order: &[Option<K>; MAX_ROWS],
+        len: usize,
+    ) -> Result<(u64, u64), BricksError> {
+        if order[..len] == self.order[..self.order_len] {
+            return Ok((self.order_revision, self.filter_revision));
+        }
+        let same_set = len == self.order_len
+            && order[..len]
+                .iter()
+                .all(|entry| self.order[..len].contains(entry));
+        Ok((
+            next_revision(self.order_revision)?,
+            if same_set {
+                self.filter_revision
+            } else {
+                next_revision(self.filter_revision)?
+            },
+        ))
+    }
+
+    /// <summary>換序或停用錨點時立即撤銷延伸範圍。不可見的目前列不能再接收空白鍵。</summary>
+    fn install_order(
+        &mut self,
+        order: [Option<K>; MAX_ROWS],
+        len: usize,
+        revision: u64,
+        filter_revision: u64,
+    ) {
+        self.order = order;
+        self.order_len = len;
+        self.order_revision = revision;
+        self.filter_revision = filter_revision;
+        self.current_row = self.current_row.filter(|&k| self.order_index(k).is_some());
+        self.anchor = self.anchor.filter(|&(k, rev)| {
+            rev == revision
+                && self.order_index(k).is_some()
+                && self.find_row(k).is_some_and(|row| row.eligible)
+        });
+    }
+
+    /// <summary>只有仍然存活的掛載能接收新命令。</summary>
+    fn ensure_open(&self) -> Result<(), BricksError> {
+        if self.closed {
+            Err(BricksError::stale("list.closed"))
+        } else {
+            Ok(())
+        }
+    }
+
+    /// <summary>已有導覽順序時只接受可見鍵。移動游標不切換核取。</summary>
     pub fn set_current(&mut self, key: Option<K>) {
-        self.current_row = key;
+        if !self.closed {
+            self.current_row = key.filter(|&k| self.order_index(k).is_some());
+        }
     }
 
     pub fn is_selected(&self, key: K) -> bool {
@@ -266,82 +428,9 @@ impl<K: Copy + Eq + Ord + Hash, const MAX_ROWS: usize> ListStore<K, MAX_ROWS> {
         self.anchor = None;
     }
 
-    /// <summary>限可見範圍內的列。起點不在該範圍或排序不一致時降為單筆，拒絕中間夾有隱藏列。</summary>
-    pub fn toggle_in_scope(&mut self, key: K, extend: bool, scope: &[K]) -> bool {
-        if !scope.contains(&key) {
-            return false;
-        }
-        let allowed = extend
-            && self.anchor.is_some_and(|(anchor, rev)| {
-                let (Some(a), Some(b)) = (self.order_index(anchor), self.order_index(key)) else {
-                    return false;
-                };
-                rev == self.order_revision
-                    && self.order[a.min(b)..=a.max(b)]
-                        .iter()
-                        .all(|entry| entry.is_some_and(|id| scope.contains(&id)))
-            });
-        self.toggle_row(key, allowed)
-    }
-
-    /// 切換單筆或 Shift 範圍選取：停用列自動略過，舊 `OrderRevision` 錨點失效時僅切單筆。
-    pub fn toggle_row(&mut self, key: K, extend_range: bool) -> bool {
-        let Some(target_row) = self.find_row(key) else {
-            return false;
-        };
-        if !target_row.eligible {
-            return false;
-        }
-        let removing = self.is_selected(key);
-
-        let range_bounds = if extend_range {
-            if let Some((anchor_key, _)) =
-                self.anchor.filter(|&(_, rev)| rev == self.order_revision)
-            {
-                let from = self.order_index(anchor_key);
-                let to = self.order_index(key);
-                match (from, to) {
-                    (Some(a), Some(b)) => Some((a.min(b), a.max(b))),
-                    _ => None,
-                }
-            } else {
-                None
-            }
-        } else {
-            None
-        };
-
-        if let Some((start, end)) = range_bounds {
-            for idx in start..=end {
-                if let Some(row) = self.order[idx]
-                    .and_then(|k| self.find_row(k))
-                    .filter(|row| row.eligible)
-                {
-                    if removing {
-                        self.remove_selected(row.key);
-                    } else {
-                        let _ = self.insert_selected(row.key, row.incarnation);
-                    }
-                }
-            }
-            self.current_row = Some(key);
-        } else {
-            if removing {
-                self.remove_selected(key);
-            } else if !self.insert_selected(target_row.key, target_row.incarnation) {
-                return false;
-            }
-            self.current_row = Some(key);
-            self.anchor = Some((key, self.order_revision));
-        }
-
-        self.selection_revision = self.selection_revision.saturating_add(1);
-        true
-    }
-
     /// 鍵盤導覽與 Shift 範圍選取（0GC，於 `order` 序列中移動游標並同步焦點／選取）。
     pub fn handle_key(&mut self, key: ListNavKey) -> Option<K> {
-        if self.order_len == 0 {
+        if self.closed || self.order_len == 0 {
             return None;
         }
         let cur_idx = self.current_row.and_then(|k| self.order_index(k));
@@ -381,102 +470,6 @@ impl<K: Copy + Eq + Ord + Hash, const MAX_ROWS: usize> ListStore<K, MAX_ROWS> {
         self.current_row
     }
 
-    /// 清除已分離（不存在於現行集合或世代已過期）的殘留選取項，釋放選取槽位。
-    pub fn prune_detached_selections(&mut self) -> usize {
-        let mut write = 0usize;
-        let mut pruned = 0usize;
-        for read in 0..self.selected_len {
-            if let Some(sel) = self.selected[read] {
-                let still_live = self
-                    .find_row(sel.key)
-                    .is_some_and(|r| r.incarnation == sel.incarnation);
-                if still_live {
-                    self.selected[write] = Some(sel);
-                    write += 1;
-                } else {
-                    pruned += 1;
-                }
-            }
-        }
-        for i in write..self.selected_len {
-            self.selected[i] = None;
-        }
-        self.selected_len = write;
-        pruned
-    }
-
-    /// 明確範圍全選／取消（`CurrentPage` 僅作用於傳入頁切片，`All` 作用於全集合可操作列）。
-    pub fn select_scope(&mut self, scope: SelectionScope, page_keys: &[K], checked: bool) {
-        match scope {
-            SelectionScope::CurrentPage => {
-                for &k in page_keys {
-                    if let Some(row) = self.find_row(k).filter(|row| row.eligible) {
-                        if checked {
-                            self.insert_selected(row.key, row.incarnation);
-                        } else {
-                            self.remove_selected(row.key);
-                        }
-                    }
-                }
-            }
-            SelectionScope::Filtered => {
-                for idx in 0..self.order_len {
-                    if let Some(row) = self.order[idx]
-                        .and_then(|k| self.find_row(k))
-                        .filter(|row| row.eligible)
-                    {
-                        if checked {
-                            self.insert_selected(row.key, row.incarnation);
-                        } else {
-                            self.remove_selected(row.key);
-                        }
-                    }
-                }
-            }
-            SelectionScope::All => {
-                for idx in 0..self.row_len {
-                    if let Some(row) = self.rows[idx].filter(|row| row.eligible) {
-                        if checked {
-                            self.insert_selected(row.key, row.incarnation);
-                        } else {
-                            self.remove_selected(row.key);
-                        }
-                    }
-                }
-            }
-        }
-        self.anchor = None;
-        self.selection_revision = self.selection_revision.saturating_add(1);
-    }
-
-    pub fn clear_selection(&mut self) {
-        self.selected = [None; MAX_ROWS];
-        self.selected_len = 0;
-        self.anchor = None;
-        self.selection_revision = self.selection_revision.saturating_add(1);
-    }
-
-    /// 由目前頁鍵與操作資格確定性重算表頭核取狀態（INV-32）。
-    pub fn header_check_state(&self, page_keys: &[K]) -> HeaderCheckState {
-        let mut eligible_total = 0usize;
-        let mut selected_in_page = 0usize;
-        for &k in page_keys {
-            if self.find_row(k).is_some_and(|row| row.eligible) {
-                eligible_total += 1;
-                if self.is_selected(k) {
-                    selected_in_page += 1;
-                }
-            }
-        }
-        if eligible_total == 0 || selected_in_page == 0 {
-            HeaderCheckState::Unchecked
-        } else if selected_in_page == eligible_total {
-            HeaderCheckState::Checked
-        } else {
-            HeaderCheckState::Indeterminate
-        }
-    }
-
     /// 凍結批次動作票：嚴格排除停用與已分離（或舊世代）項目，同步統計頁外筆數（INV-35）。
     pub fn prepare_action_ticket(&self, page_keys: &[K]) -> SelectionActionTicket<K, MAX_ROWS> {
         let mut targets: [Option<SelectedKey<K>>; MAX_ROWS] = [None; MAX_ROWS];
@@ -514,58 +507,11 @@ impl<K: Copy + Eq + Ord + Hash, const MAX_ROWS: usize> ListStore<K, MAX_ROWS> {
         }
     }
 
-    /// <summary>讀取仍有權發布的查詢，舊完成通知不能清除較新工作的忙碌狀態。</summary>
-    pub const fn current_query(&self) -> Option<QueryTicket> {
-        self.active_query
-    }
-
-    /// 查詢條件變更並發起單一取代查詢票（INV-34）。
-    pub fn begin_query(&mut self, request: RequestId) -> QueryTicket {
-        self.condition_revision = self.condition_revision.saturating_add(1);
-        let ticket = QueryTicket {
-            request,
-            condition_revision: self.condition_revision,
-        };
-        self.active_query = Some(ticket);
-        ticket
-    }
-
-    /// 驗收非同步查詢回應：先原子驗證集合與排序皆合法再雙步提交，失敗不破壞現行集合（INV-34）。
-    pub fn accept_query_result(
-        &mut self,
-        ticket: QueryTicket,
-        incoming_rows: &[(K, bool)],
-        incoming_order: &[K],
-    ) -> Result<bool, BricksError> {
-        if self.active_query != Some(ticket) || ticket.condition_revision != self.condition_revision
-        {
-            return Ok(false);
-        }
-        if incoming_rows.len() > MAX_ROWS {
-            return Err(BricksError::quota("list.max_rows"));
-        }
-        if incoming_order.len() > MAX_ROWS {
-            return Err(BricksError::quota("list.max_order"));
-        }
-        for i in 0..incoming_order.len() {
-            if !incoming_rows.iter().any(|(k, _)| *k == incoming_order[i]) {
-                return Err(BricksError::invalid("list.order_key_missing"));
-            }
-            for j in (i + 1)..incoming_order.len() {
-                if incoming_order[i] == incoming_order[j] {
-                    return Err(BricksError::invalid("list.order_duplicate_key"));
-                }
-            }
-        }
-        self.publish_collection(incoming_rows)?;
-        self.publish_order(incoming_order)?;
-        self.active_query = None;
-        Ok(true)
-    }
-
     /// 推進虛擬視口版次：不影響集合、順序或選取版次（INV-36）。
     pub fn advance_viewport(&mut self) -> u64 {
-        self.viewport_revision = self.viewport_revision.saturating_add(1);
+        if !self.closed {
+            self.viewport_revision = self.viewport_revision.saturating_add(1);
+        }
         self.viewport_revision
     }
 
@@ -581,39 +527,6 @@ impl<K: Copy + Eq + Ord + Hash, const MAX_ROWS: usize> ListStore<K, MAX_ROWS> {
         self.order[..self.order_len]
             .iter()
             .position(|slot| *slot == Some(key))
-    }
-
-    fn insert_selected(&mut self, key: K, incarnation: RowIncarnation) -> bool {
-        for slot in &mut self.selected[..self.selected_len] {
-            if let Some(existing) = slot.as_mut().filter(|row| row.key == key) {
-                existing.incarnation = incarnation;
-                return true;
-            }
-        }
-        if self.selected_len >= MAX_ROWS {
-            // 先自動清理已分離的過期選取項，釋放容量給活躍資料列
-            let _ = self.prune_detached_selections();
-        }
-        if self.selected_len < MAX_ROWS {
-            self.selected[self.selected_len] = Some(SelectedKey { key, incarnation });
-            self.selected_len += 1;
-            true
-        } else {
-            false
-        }
-    }
-
-    fn remove_selected(&mut self, key: K) {
-        if let Some(idx) = self.selected[..self.selected_len]
-            .iter()
-            .position(|s| matches!(s, Some(v) if v.key == key))
-        {
-            for i in idx..self.selected_len.saturating_sub(1) {
-                self.selected[i] = self.selected[i + 1];
-            }
-            self.selected_len = self.selected_len.saturating_sub(1);
-            self.selected[self.selected_len] = None;
-        }
     }
 
     fn record_tombstone(&mut self, key: K, last_inc: u64) {
@@ -676,7 +589,7 @@ pub const fn compute_virtual_range(
     } else {
         raw_first
     };
-    let visible_count = (viewport_height_px / row_height_px) as usize + 2;
+    let visible_count = ((viewport_height_px / row_height_px) as usize).saturating_add(2);
     let raw_start = first_visible.saturating_sub(overscan);
     let raw_end = first_visible
         .saturating_add(visible_count)
@@ -749,7 +662,12 @@ pub const fn compensate_scroll_on_insert(
     }
     let first_visible = (scroll_top_px / row_height_px) as usize;
     if insert_index <= first_visible {
-        scroll_top_px.saturating_add((inserted_count as u32).saturating_mul(row_height_px))
+        let count = if inserted_count > u32::MAX as usize {
+            u32::MAX
+        } else {
+            inserted_count as u32
+        };
+        scroll_top_px.saturating_add(count.saturating_mul(row_height_px))
     } else {
         scroll_top_px
     }

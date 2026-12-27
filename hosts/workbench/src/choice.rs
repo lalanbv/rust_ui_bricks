@@ -163,7 +163,8 @@ impl Workbench {
                 0
             },
             order: if list {
-                self.records.store.order_revision()
+                // 搜尋條件更換後鍵序可能相同，核取仍須綁定原始畫面的發布。
+                self.records.store.navigation_publication()
             } else {
                 0
             },
