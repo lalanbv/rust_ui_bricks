@@ -99,6 +99,28 @@ def counters(log):
 
 # 逐項比對執行名稱，防止只用無關的新增測試補足總數。
 LIFECYCLE = {
+    "overlay_session": {
+        "invalid_open_never_owns_a_lock",
+        "unversioned_reply_never_settles_another_request",
+        "scroll_never_bypasses_pending_interception",
+        "debug_never_serializes_overlay_contents",
+        "relayout_cancels_only_geometric_interception",
+        "empty_tip_keyboard_and_zero",
+        "detached_surfaces_follow_source_and_keep_independent_recipes",
+        "detached_menu_bubbling_and_manual_open",
+        "top_tooltip_consumes_one_escape_only",
+        "logical_menu_navigation_has_explicit_leave",
+        "back_is_a_single_interceptable_input",
+        "dragging_in_either_direction_consumes_backdrop_capture",
+        "initial_focus_and_restore_are_conditional",
+        "fallback_respects_kind_and_modal_permission",
+        "internal_scroll_viewport_and_threshold_use_distinct_paths",
+        "scoped_lock_restores_original_only_at_last_handoff",
+        "parent_detach_retires_the_entire_lineage",
+        "thousand_reopens_balance_every_subscription",
+        "authority_cannot_be_swapped_mid_handoff",
+        "tauri_reload_fences_position_interception_and_delivery",
+    },
     "list_policies": {
         "reset_sort_is_a_new_order",
         "size_and_correction_do_not_share_a_policy",
@@ -283,7 +305,7 @@ def verify(target, binaries, runner):
         if name == "zero_gc_proof":
             counters(log)
     probes = len(DEATHS) if target == WASI else 0
-    if total + probes < 302:
+    if total + probes < 322:
         raise ValueError("核心測試缺漏")
     print(target, "測試檔", len(binaries), "一般通過", total, "獨立預期中止", probes)
 

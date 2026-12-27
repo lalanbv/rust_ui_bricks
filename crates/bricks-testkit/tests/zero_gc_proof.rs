@@ -2272,9 +2272,31 @@ fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
         composing: false,
     };
     measure_zero_gc("dialog_handoff_and_forced_exit", 10_000, || {
-        let a = dialogs.prepare(modal(1)).unwrap();
-        assert!(dialogs.positioned(a, geometry) && dialogs.activate(a));
-        let b = dialogs.prepare(modal(2)).unwrap();
+        use bricks_behavior::overlay::dialog::{Background, Content, Origin, Subscription};
+        let source = MountId::try_from(1).unwrap();
+        let origin = Origin::native(source, source);
+        let a = dialogs
+            .prepare_overlay(modal(1), origin, Content::Interactive)
+            .unwrap();
+        let saved = Background {
+            mount: source,
+            position: [12, 34],
+            style: 18,
+            gutter: 14,
+        };
+        assert!(dialogs.positioned(a, geometry));
+        assert_eq!(dialogs.activate_locked(a, saved), Some(true));
+        assert!(dialogs.subscribe(a, Subscription::Observer));
+        let b = dialogs
+            .prepare_overlay(
+                modal(2),
+                Origin {
+                    parent: Some(a),
+                    ..origin
+                },
+                Content::Number(0),
+            )
+            .unwrap();
         assert!(dialogs.positioned(b, geometry) && dialogs.activate(b));
         assert_eq!(
             dialogs.request(b, quit, 2).unwrap(),
@@ -2287,7 +2309,10 @@ fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
             dialogs.request(a, quit, 1).unwrap(),
             DismissOutcome::Accepted
         );
-        assert!(dialogs.force(a) && dialogs.released(a, ReleaseRoute::Forced));
+        assert!(dialogs.force(a));
+        assert!(dialogs.unsubscribed(a, Subscription::Observer));
+        assert_eq!(dialogs.take_background(a, Some(source)), Some(saved));
+        assert!(dialogs.released(a, ReleaseRoute::Forced));
         assert_eq!(dialogs.take_intent(a).unwrap().value, 1);
         assert!(dialogs.released(b, ReleaseRoute::Exit));
         assert!(!dialogs.released(b, ReleaseRoute::Exit));
