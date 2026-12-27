@@ -98,7 +98,7 @@ pub use calendar::{
     is_leap_year,
 };
 #[cfg(feature = "carousel")]
-pub use carousel::{CarouselAlign, CarouselEngine};
+pub use carousel::{CarouselAlign, CarouselEngine, EdgeGesture, IndexChange, IndexChangeSource};
 #[cfg(feature = "combobox")]
 pub use combobox::{ComboboxDecision, ComboboxEngine, ComboboxOption, ComboboxPhase};
 #[cfg(feature = "command")]
@@ -118,9 +118,9 @@ pub use completion::{CompletionPool, CompletionTicket, Terminal};
 pub use controls::*;
 #[cfg(feature = "dropzone")]
 pub use dropzone::{
-    DropRejectionReason, DropzoneConfig, DropzoneEngine, DropzonePhase, EXT_ALL, EXT_ANY_IMAGE,
-    EXT_CSV, EXT_JPEG, EXT_JSON, EXT_PDF, EXT_PNG, EXT_SVG, EXT_WEBP, UploadFilePhase,
-    UploadFileRecord,
+    DropLocation, DropRejectionReason, DropzoneConfig, DropzoneEngine, DropzonePhase, EXT_ALL,
+    EXT_ANY_IMAGE, EXT_CSV, EXT_JPEG, EXT_JSON, EXT_PDF, EXT_PNG, EXT_SVG, EXT_WEBP, ExternalDrop,
+    UploadFilePhase, UploadFileRecord,
 };
 #[cfg(feature = "full")]
 pub use focus::{FocusManager, FocusModality, FocusNode};
@@ -142,8 +142,9 @@ pub use layout::{BlockKind, BlockRecord, LayoutPreset, ZoneLayoutEngine, ZoneRec
 #[cfg(feature = "manipulation")]
 pub use manipulation::{
     Capture, DragAxis, DragPolicy, DropPosition, DropProposal, DropTarget, ManipulationEngine,
-    ManipulationKind, ManipulationPhase, ManipulationTerminal, NormalizedPointer, PointerKind,
-    PointerStep, ScrollRoom, SplitConstraints, scroll_velocity, solve_split_pane,
+    ManipulationKind, ManipulationPhase, ManipulationTerminal, NormalizedPointer, PaneGroup,
+    PaneKey, PaneSpec, PointerKind, PointerStep, ScrollRoom, Separator, SeparatorKey,
+    SplitConstraints, SplitMode, SplitPreview, scroll_velocity, solve_split_pane,
 };
 #[cfg(feature = "full")]
 pub use motion::{MotionPhase, MotionTimeline};

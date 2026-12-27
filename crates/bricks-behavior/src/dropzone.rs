@@ -7,6 +7,44 @@
 
 use bricks_tokens::{IdAllocator, ImageFormat, UploadFileId, validate_image_asset};
 
+/// <summary>視窗與容器的邏輯座標及修飾鍵。宿主先完成縮放和命中測試。</summary>
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct DropLocation {
+    pub window: (i32, i32),
+    pub local: (i32, i32),
+    pub shift: bool,
+    pub alt: bool,
+    pub ctrl: bool,
+    pub command: bool,
+}
+
+/// <summary>外部拖放只保存本視窗的懸停位置。檔案、類型、路徑和讀取政策留在應用。</summary>
+#[derive(Debug, Default)]
+pub struct ExternalDrop {
+    over: Option<DropLocation>,
+}
+impl ExternalDrop {
+    /// <summary>命中才提供座標。停用、離開或換窗時立即清除樣式。</summary>
+    pub fn drag_over(&mut self, enabled: bool, location: Option<DropLocation>) -> bool {
+        self.over = location.filter(|_| enabled);
+        self.over.is_some()
+    }
+    /// <summary>離開或卸載無回呼，重複清理安全。</summary>
+    pub fn leave(&mut self) {
+        self.over = None;
+    }
+    /// <summary>交付前先清除懸停，重複放開不再回呼。泛型保留宿主原始檔名、類型及資料來源。</summary>
+    pub fn deliver<T, R>(
+        &mut self,
+        enabled: bool,
+        files: T,
+        accept: impl FnOnce(DropLocation, T) -> R,
+    ) -> Option<R> {
+        let position = self.over.take().filter(|_| enabled)?;
+        Some(accept(position, files))
+    }
+}
+
 pub const EXT_PNG: u16 = 1 << 0;
 pub const EXT_JPEG: u16 = 1 << 1;
 pub const EXT_WEBP: u16 = 1 << 2;

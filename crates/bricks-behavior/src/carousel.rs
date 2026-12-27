@@ -7,6 +7,89 @@
 
 use bricks_tokens::BricksError;
 
+/// <summary>區分直接操作、應用指定頁碼、計時器與重新量測。</summary>
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IndexChangeSource {
+    Gesture,
+    Programmatic,
+    Auto,
+    Resize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct IndexChange {
+    pub from: usize,
+    pub to: usize,
+    pub source: IndexChangeSource,
+}
+
+/// <summary>以按下位置為原點取樣，鎖定水平後以每秒邏輯像素計速。</summary>
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct EdgeGesture {
+    last_ms: u64,
+    offset: i32,
+    speed: i32,
+    horizontal: Option<bool>,
+}
+
+impl EdgeGesture {
+    /// <summary>每次按下重設方向與速度。</summary>
+    pub const fn new(now_ms: u64) -> Self {
+        Self {
+            last_ms: now_ms,
+            offset: 0,
+            speed: 0,
+            horizontal: None,
+        }
+    }
+    /// <summary>斜向等距時等待方向明確。縱向一經判定即交還捲動容器，回頭也不再次搶占。</summary>
+    pub fn sample(&mut self, dx: i32, dy: i32, now_ms: u64) -> Option<bool> {
+        if now_ms < self.last_ms || self.horizontal == Some(false) {
+            return self.horizontal;
+        }
+        if self.horizontal.is_none() {
+            let (x, y) = (dx.unsigned_abs(), dy.unsigned_abs());
+            if x.max(y) <= 3 || x == y {
+                return None;
+            }
+            self.horizontal = Some(x > y);
+            if x < y {
+                return self.horizontal;
+            }
+        }
+        let elapsed = now_ms - self.last_ms;
+        if elapsed > 0 {
+            let distance = i64::from(dx) - i64::from(self.offset);
+            let sample = distance * 1000 / elapsed.min(i64::MAX as u64) as i64;
+            // 前一速度佔四成，本次取樣佔六成。長時間停下不繼承上一段甩動。
+            let old = if elapsed > 120 {
+                0
+            } else {
+                i64::from(self.speed)
+            };
+            self.speed =
+                ((2 * old + 3 * sample) / 5).clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
+        }
+        self.last_ms = now_ms;
+        self.offset = dx;
+        self.horizontal
+    }
+    /// <summary>讀取濾波後的每秒位移。</summary>
+    pub const fn velocity(&self) -> i32 {
+        self.speed
+    }
+
+    /// <summary>距離與甩動取其一，恰在門檻上時回彈。比例以千分數表達。</summary>
+    pub fn commits(&self, extent: u32, threshold: u16, min_speed: u32) -> bool {
+        self.horizontal == Some(true)
+            && extent != 0
+            && threshold <= 1000
+            && (self.speed.unsigned_abs() > min_speed
+                || u64::from(self.offset.unsigned_abs()) * 1000
+                    > u64::from(threshold) * u64::from(extent))
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CarouselAlign {
     Start,
@@ -28,6 +111,7 @@ pub struct CarouselEngine {
     autoplay_paused: bool,
     drag_active: bool,
     drag_delta_px: i32,
+    last_change: Option<IndexChange>,
 }
 
 impl CarouselEngine {
@@ -47,6 +131,7 @@ impl CarouselEngine {
             autoplay_paused: false,
             drag_active: false,
             drag_delta_px: 0,
+            last_change: None,
         })
     }
 
@@ -92,6 +177,30 @@ impl CarouselEngine {
     }
 
     pub fn scroll_to(&mut self, index: usize) -> usize {
+        self.select(index, IndexChangeSource::Programmatic)
+    }
+
+    /// <summary>僅交付最近的實際換頁一次，無變更不覆寫尚未取走的訊息。</summary>
+    pub fn take_change(&mut self) -> Option<IndexChange> {
+        self.last_change.take()
+    }
+
+    /// <summary>資料長度或視口重測後取消舊手勢。刪除尾頁時保留最接近的合法頁。</summary>
+    pub fn resize(&mut self, count: usize) -> Result<usize, BricksError> {
+        if count == 0 {
+            return Err(BricksError::invalid("carousel.empty_slides"));
+        }
+        self.slide_count = count;
+        Ok(self.select(
+            self.selected_index.min(count - 1),
+            IndexChangeSource::Resize,
+        ))
+    }
+
+    /// <summary>任何明確換頁都終止未放開的指標，避免同一次輸入重複套用。</summary>
+    fn select(&mut self, index: usize, source: IndexChangeSource) -> usize {
+        self.drag_cancel();
+        let from = self.selected_index;
         if self.slide_count == 0 {
             return 0;
         }
@@ -101,43 +210,45 @@ impl CarouselEngine {
             index.min(self.slide_count - 1)
         };
         self.autoplay_elapsed_ms = 0;
+        if from != self.selected_index {
+            self.last_change = Some(IndexChange {
+                from,
+                to: self.selected_index,
+                source,
+            });
+        }
         self.selected_index
     }
 
     pub fn scroll_prev(&mut self) -> bool {
-        if !self.can_scroll_prev() {
-            return false;
-        }
-        if self.selected_index == 0 {
-            self.selected_index = self.slide_count - 1;
-        } else {
-            self.selected_index -= 1;
-        }
-        self.autoplay_elapsed_ms = 0;
-        true
+        self.advance(false, IndexChangeSource::Programmatic)
     }
 
     pub fn scroll_next(&mut self) -> bool {
-        if !self.can_scroll_next() {
+        self.advance(true, IndexChangeSource::Programmatic)
+    }
+
+    /// <summary>只跨相鄰的一頁，循環時向後從零移到末頁，向前由選取入口取餘數。</summary>
+    fn advance(&mut self, next: bool, source: IndexChangeSource) -> bool {
+        self.drag_cancel();
+        if (next && !self.can_scroll_next()) || (!next && !self.can_scroll_prev()) {
             return false;
         }
-        if self.selected_index + 1 >= self.slide_count {
-            self.selected_index = 0;
+        let target = if next {
+            self.selected_index + 1
+        } else if self.selected_index == 0 {
+            self.slide_count - 1
         } else {
-            self.selected_index += 1;
-        }
-        self.autoplay_elapsed_ms = 0;
+            self.selected_index - 1
+        };
+        self.select(target, source);
         true
     }
 
     /// 鍵盤左右方向鍵切換（RTL 自動鏡射）。
     pub fn handle_arrow_key(&mut self, is_right: bool) -> bool {
         let go_next = if self.rtl { !is_right } else { is_right };
-        if go_next {
-            self.scroll_next()
-        } else {
-            self.scroll_prev()
-        }
+        self.advance(go_next, IndexChangeSource::Gesture)
     }
 
     pub fn drag_start(&mut self) {
@@ -162,17 +273,31 @@ impl CarouselEngine {
         let effective_delta = self.drag_delta_px.saturating_mul(dir_factor);
         let effective_vel = velocity_px_per_sec.saturating_mul(dir_factor);
 
-        if effective_vel <= -450 {
-            let _ = self.scroll_next();
-        } else if effective_vel >= 450 {
-            let _ = self.scroll_prev();
-        } else if effective_delta <= -threshold {
-            let _ = self.scroll_next();
-        } else if effective_delta >= threshold {
-            let _ = self.scroll_prev();
+        if effective_vel.unsigned_abs() >= 450 {
+            self.advance(effective_vel < 0, IndexChangeSource::Gesture);
+        } else if effective_delta.unsigned_abs() >= threshold as u32 {
+            self.advance(effective_delta < 0, IndexChangeSource::Gesture);
         }
-        self.drag_active = false;
-        self.drag_delta_px = 0;
+        self.drag_cancel();
+        self.selected_index
+    }
+
+    /// <summary>將每秒速度投影兩秒，限定在本次位移所跨的相鄰區間。反手甩回最多返回原頁。</summary>
+    pub fn release_gesture(
+        &mut self,
+        gesture: EdgeGesture,
+        extent: u32,
+        hysteresis: u16,
+        min_speed: u32,
+    ) -> usize {
+        if self.drag_active && gesture.commits(extent, hysteresis, min_speed) {
+            let delta = i64::from(gesture.offset);
+            let projected = delta + 2 * i64::from(gesture.speed);
+            if (projected < 0 && delta < 0) || (projected > 0 && delta > 0) {
+                self.advance((projected < 0) != self.rtl, IndexChangeSource::Gesture);
+            }
+        }
+        self.drag_cancel();
         self.selected_index
     }
 
@@ -200,7 +325,7 @@ impl CarouselEngine {
         if self.autoplay_elapsed_ms >= self.autoplay_interval_ms {
             self.autoplay_elapsed_ms = 0;
             if self.can_scroll_next() {
-                return self.scroll_next();
+                return self.advance(true, IndexChangeSource::Auto);
             }
             // 非循環模式下到達末張不回捲，保持穩定
         }
