@@ -86,11 +86,12 @@ fn replace_file(dir: &Path, name: &str, bytes: &[u8]) -> Result<(), BricksError>
 /// <summary>在跨程序檔案鎖內檢查基準，同目錄暫存完成後才原子替換。</summary>
 pub fn save(
     dir: &Path,
-    baseline: &WorkspaceSettings,
+    baseline: Option<&WorkspaceSettings>,
     next: &WorkspaceSettings,
 ) -> Result<(), BricksError> {
     let _lock = lock_file(dir, "settings.lock")?;
-    if load(dir)?.unwrap_or_default() != *baseline {
+    // 未建立檔案的預設外觀可由應用提供。缺檔和明確存過預設值也必須視為不同版本。
+    if load(dir)?.as_ref() != baseline {
         return Err(BricksError::stale("storage.conflict"));
     }
     let doc = json!({"version": 1, "name": next.name, "station": next.station_id,

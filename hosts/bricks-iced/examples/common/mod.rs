@@ -36,6 +36,7 @@ enum Message {
     Shift(bool),
     FieldFocused(bool, bool),
     Close,
+    Detached,
 }
 
 type State = Result<View, bricks_tokens::BricksError>;
@@ -130,7 +131,8 @@ impl View {
     fn close(&mut self) -> Task<Message> {
         self.app.stop_input();
         self.adapter.close_window();
-        iced::exit()
+        // 先卸載文字編輯器，讓系統把待確認文字交給仍存活的視窗，再由下一幀完成退出。
+        iced::widget::operation::focus("button-group")
     }
 }
 
@@ -144,10 +146,14 @@ fn update(state: &mut State, message: Message) -> Task<Message> {
         return Task::none();
     };
     if !state.app.accepts_input() {
-        return Task::none();
+        return match message {
+            Message::Detached | Message::Close => iced::exit(),
+            _ => Task::none(),
+        };
     }
     let input = match message {
         Message::Close => return state.close(),
+        Message::Detached => return Task::none(),
         Message::FieldFocused(accepted, focused) => {
             if focused && state.focus.is_none() && state.app.prompt.is_none() && state.smoke {
                 PromptTarget::Field.trace_probe("iced", accepted);
@@ -411,7 +417,7 @@ fn subscription(state: &State) -> Subscription<Message> {
         return close;
     };
     if !state.app.accepts_input() {
-        return Subscription::none();
+        return Subscription::batch([close, iced::window::frames().map(|_| Message::Detached)]);
     }
     // 文字欄位可能先刪掉最後一字。退格是否返回以按下當下的查詢判斷，
     // 不能借用更新後的空字串在同一鍵又切頁。
@@ -466,6 +472,9 @@ fn view(state: &State) -> Element<'_, Message> {
             return text(format!("無法開啟本機資料（{}）", e.code)).into();
         }
     };
+    if !state.app.accepts_input() {
+        return iced::widget::space().into();
+    }
     let stamp = state.app.input_stamp();
     content(state).map(move |input| Message::Input(stamp, input))
 }

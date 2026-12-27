@@ -537,7 +537,11 @@ impl Workbench {
             Action::Save => {
                 let id = self.ids.next_id()?;
                 let next = p.begin_save(id)?;
-                let write = storage::save(&self.directory, &p.baseline, &next);
+                let write = storage::save(
+                    &self.directory,
+                    self.saved_settings.then_some(&p.baseline),
+                    &next,
+                );
                 p.finish_save(id, write.is_ok())?;
                 write?;
                 self.saved_settings = true;
