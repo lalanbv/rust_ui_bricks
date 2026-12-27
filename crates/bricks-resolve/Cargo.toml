@@ -1,0 +1,16 @@
+[package]
+name = "bricks-resolve"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# 只取固定尺寸的明暗樣式時，不編入主題檔、發布與作用域樹。
+default = ["full"]
+full = []
+
+[dependencies]
+bricks-tokens = { path = "../bricks-tokens" }
+
+[lints]
+workspace = true
