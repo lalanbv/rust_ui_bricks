@@ -574,3 +574,162 @@ fn station_editor_in_the_records_panel() -> Result<(), Box<dyn Error>> {
     }
     Ok(())
 }
+
+/// <summary>FORM-18。以實際設定頁驗證必填、警告、錯誤摘要及清除。儲存衝突只影響全域通知，不把名稱標成錯誤。</summary>
+#[test]
+fn name_feedback_follows_the_live_field() -> Result<(), Box<dyn Error>> {
+    use bricks_behavior::FieldValidationState as State;
+    use bricks_components::apps::FIELD_WORKSPACE_NAME as NAME;
+    use egui::accesskit::{Invalid, Live};
+    let mut ids = bricks_tokens::IdAllocator::new();
+    for (width, scale) in [(360., 2.), (840., 1.25)] {
+        let ctx = Context::default();
+        ctx.enable_accesskit();
+        let mut app = App::new(
+            Workbench::at(Screen::Settings, std::path::PathBuf::new())?,
+            false,
+        )?;
+        for step in 0..5 {
+            let model = &mut app.data;
+            match step {
+                0 => {
+                    model.error = true;
+                    model.notice = "其他視窗已更新設定，請重新開啟再套用變更".into();
+                }
+                1 => {
+                    model.notice.clear();
+                    model.error = false;
+                    let t = model
+                        .settings
+                        .form
+                        .begin_field_validation(NAME, ids.next_id()?)?;
+                    assert!(
+                        model
+                            .settings
+                            .form
+                            .apply_validation(t, State::Warning { code: "name.check" })
+                    );
+                }
+                2 => {
+                    model.settings.form.set_external_error(NAME, "name.taken")?;
+                    model.error = true;
+                }
+                3 => {
+                    model.settings.form.clear_feedback(NAME)?;
+                    model.error = false;
+                }
+                _ => {
+                    model.settings.form.revise_field_rules(NAME, false, None)?;
+                }
+            }
+            let out = rendered(&ctx, &mut app, width, 1690., scale);
+            let tree = out.platform_output.accesskit_update.ok_or("未產生輔助樹")?;
+            let name = tree
+                .nodes
+                .iter()
+                .find(|(_, n)| n.role() == Role::TextInput && n.label() == Some("工作區名稱"))
+                .ok_or("未找到工作區名稱")?;
+            let n = &name.1;
+            assert_eq!(n.is_required(), step != 4);
+            assert_eq!(n.invalid() == Some(Invalid::True), step == 2);
+            assert_eq!(n.described_by().len(), usize::from(matches!(step, 1 | 2)));
+            for id in n.described_by() {
+                let msg = &tree
+                    .nodes
+                    .iter()
+                    .find(|(i, _)| i == id)
+                    .ok_or("訊息關聯懸空")?
+                    .1;
+                if step == 2 {
+                    assert_eq!(msg.role(), Role::Alert);
+                    assert_eq!(msg.live(), Some(Live::Assertive));
+                    assert!(
+                        msg.label()
+                            .is_some_and(|s| s.contains("錯誤") && s.contains("名稱未獲接受"))
+                    );
+                } else {
+                    assert!(
+                        msg.value()
+                            .or(msg.label())
+                            .is_some_and(|s| s.contains("警告"))
+                    );
+                }
+            }
+            if step > 2 {
+                assert!(!tree.nodes.iter().any(|(_, n)| n.role() == Role::Alert));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// <summary>FORM-25。原生編輯器注入組字、鍵盤儲存和中阿混排，從新視窗重讀。輔助樹可觀察，系統輸入法和讀屏播報另驗。</summary>
+#[test]
+fn composed_name_survives_shortcut_and_reopen() -> Result<(), Box<dyn Error>> {
+    use egui::{Event, ImeEvent};
+    let command = || {
+        [true, false].map(|pressed| Event::Key {
+            key: Key::S,
+            physical_key: Some(Key::S),
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::COMMAND,
+        })
+    };
+    for (width, scale) in [(360., 2.), (840., 1.25)] {
+        let tmp = tempfile::tempdir()?;
+        let ctx = Context::default();
+        ctx.enable_accesskit();
+        let open = || Workbench::at(Screen::Settings, tmp.path().into());
+        let mut app = App::new(open()?, false)?;
+        let _ = rendered(&ctx, &mut app, width, 1080., scale);
+        let field_id = Id::new("workbench").with(("field", app.field));
+        ctx.memory_mut(|m| m.request_focus(field_id));
+        let _ = draw_frame(&ctx, &mut app, width, 1080., scale, vec![]);
+        let mut editor = egui::TextEdit::load_state(&ctx, field_id).ok_or("找不到名稱編輯器")?;
+        editor
+            .cursor
+            .set_char_range(Some(egui::text::CCursorRange::two(
+                egui::text::CCursor::new(0),
+                egui::text::CCursor::new(app.buffer.chars().count()),
+            )));
+        editor.store(&ctx, field_id);
+        let initial = app.data.text().to_owned();
+        let mut preedit = vec![
+            Event::Ime(ImeEvent::Enabled),
+            Event::Ime(ImeEvent::Preedit("bei".into())),
+        ];
+        preedit.extend(command());
+        let _ = draw_frame(&ctx, &mut app, width, 1080., scale, preedit);
+        assert!(app.data.settings.form.is_composing());
+        assert_eq!(app.data.text(), initial);
+        let name = "北站 · المحطة";
+        let mut confirmed = vec![Event::Ime(ImeEvent::Commit(name.into()))];
+        confirmed.extend(command());
+        let _ = draw_frame(&ctx, &mut app, width, 1080., scale, confirmed);
+        assert_eq!(app.data.text(), name);
+        assert!(!app.data.has_saved_settings(), "同輪確認不能穿透成儲存");
+        let _ = draw_frame(
+            &ctx,
+            &mut app,
+            width,
+            1080.,
+            scale,
+            vec![Event::Ime(ImeEvent::Disabled)],
+        );
+        let _ = draw_frame(&ctx, &mut app, width, 1080., scale, command().to_vec());
+        assert!(app.data.has_saved_settings(), "鍵盤儲存未交付");
+        let out = rendered(&ctx, &mut app, width, 1080., scale);
+        let tree = out.platform_output.accesskit_update.ok_or("沒有名稱節點")?;
+        let (id, node) = tree
+            .nodes
+            .iter()
+            .find(|(_, n)| n.role() == Role::TextInput && n.label() == Some("工作區名稱"))
+            .ok_or("名稱未標示")?;
+        assert_eq!(tree.focus, *id);
+        assert!(node.is_required());
+        assert_eq!(node.invalid(), None);
+        assert_eq!(open()?.text(), name);
+    }
+    Ok(())
+}

@@ -279,6 +279,7 @@ pub(super) fn draw(
     mut page: Page<'_>,
 ) -> Events {
     let mut out = Events::default();
+    let (required, warning, error) = page.data.name_feedback();
     let content = page.data.settings_page();
     let stations = &content.stations;
     let brand = &content.brands;
@@ -327,7 +328,7 @@ pub(super) fn draw(
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     let mut body = View::using(ui, &mut theme, t);
-                    if !page.data.notice.is_empty() {
+                    if !page.data.notice.is_empty() && page.data.notice != error {
                         let ink = if page.data.error { t.danger } else { t.ok };
                         body.typography(&page.data.notice, 13., true, ink);
                     }
@@ -349,13 +350,18 @@ pub(super) fn draw(
                                         page.main_id,
                                         page.name,
                                         |v| {
-                                            field(
-                                                ui,
+                                            ui.validated_input(
                                                 page.main_id,
                                                 page.data.field_label(),
                                                 "輸入工作區名稱",
                                                 v,
-                                                page.data.error,
+                                                crate::FieldFeedback {
+                                                    required,
+                                                    warning,
+                                                    error,
+                                                    announce: page.data.error && !error.is_empty(),
+                                                    ..Default::default()
+                                                },
                                             )
                                         },
                                     ));
