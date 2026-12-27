@@ -312,6 +312,56 @@ fn main() -> AppResult {
 }
 ```
 
+## 欄寬、分欄與滑桿
+
+一般應用照常呼叫 `ui.table` 或 `ui.table_rows`。表頭邊緣可拖曳，點擊邊緣後可按左右鍵微調八點。移動時只顯示指示線，放開後從 `table.take_resize()` 取走一次變更。鍵從一開始，對應原始資料欄。若要讀取所有欄位，`table.column_widths()` 使用原資料順序，隱藏欄的寬度是零。可見欄或視窗寬度改變時，自動排版會重新均分。自行指定像素的 `Sheet::table` 沿用應用傳入的寬度。
+
+需要延後核准、保存個別欄位偏好或自訂多面板排版時，可以在同一個套件使用下列核心。請為每個視窗分開持有狀態。完成重測後傳入遞增的幾何版次。面板初值與把手寬度分開計算。
+
+```rust
+use rust_ui_bricks::{
+    behavior::{PaneGroup, PaneKey, PaneSpec, RangeSliderEngine, RangeThumb,
+               Separator, SeparatorKey, SplitMode},
+    list::{ColumnDef, ColumnKey, ColumnLayoutEngine, ColumnPin},
+    tokens::{BricksError, GeometryRevision, SizeLimits, SizeValue::Pixels},
+};
+
+/// <summary>同一份限制供表格和分欄使用。外部回覆只需要保留本次操作的票。</summary>
+fn main() -> Result<(), BricksError> {
+    let limits = SizeLimits { min: Pixels(50), max: None };
+    let mut table = ColumnLayoutEngine::<2>::new();
+    for id in [9, 27] {
+        table.push_column(ColumnDef::sized(
+            ColumnKey(id), 100, limits, 200, ColumnPin::None, true,
+        )?)?;
+    }
+    let ticket = table.begin_resize(ColumnKey(9), table.resize_policy(200, 60))?;
+    assert_eq!(table.preview_resize(ticket, 55)?.width_px, 140);
+    assert!(table.propose_resize(ticket)?.is_some());
+    assert_eq!(table.geometry_of(0).map(|c| c.width_px), Some(100));
+    table.resolve_resize(ticket, true)?;
+    assert_eq!(table.geometry_of(1).map(|c| c.width_px), Some(60));
+    assert!(table.resolve_resize(ticket, true).is_err());
+
+    let panes = [9, 27].map(|id| PaneSpec { key: PaneKey(id), initial_px: 100, limits });
+    let bars = [Separator { key: SeparatorKey(3), thickness_px: 8 }];
+    let mut group = PaneGroup::new(GeometryRevision::try_from(1)?, 208, panes, &bars, SplitMode::Lazy)?;
+    group.set_collapsed(PaneKey(9), true)?;
+    group.remeasure(GeometryRevision::try_from(2)?, 138, panes, &bars)?;
+    group.set_collapsed(PaneKey(9), false)?;
+    assert_eq!(group.width(PaneKey(9)), Some(80));
+
+    let mut range = RangeSliderEngine::new(0, 100, 7, 0, 0, 100)?.with_marks(&[3, 9, 14])?;
+    range.set_thumb(RangeThumb::Start, 7);
+    assert_eq!(range.step_active(1), (9, 100));
+    Ok(())
+}
+```
+
+標記須為遞增且位於範圍內的靜態整數切片。相同的標記和步階只計一次。預設兩個把手不互換。使用 `RangeSwap::Allow` 可讓把手在滿足最小間距後交換。原生桌面的翻頁鍵一次移動四格，按住換檔鍵時依 `shift_step` 移動，預設一格。拖曳、點擊及輔助節點讀取同一份值。
+
+輪播用 `take_change()` 讀取最近一次換頁原因。外部附件用 `ExternalDrop` 交付原始類型與兩組座標，離開視窗呼叫 `leave()`。原生附件區會另外核對檔頭和容量，且只在本機處理。
+
 ## 受控排序與延後發布
 
 行程卡預設就地提交。需要服務端核准時，可在自訂把手使用同一個 `SortableEngine`（排序引擎）。指標用 `pointer_arm`（按下）和 `pointer_move`（移動）建立預覽，鍵盤用下列兩個方法。兩者放開時都用 `propose_drop`（提出移動）取回票，預覽會先還原。票上的三個值依序是來源鍵、參照鍵、是否插入其後。

@@ -157,6 +157,11 @@ def verify(root):
     (project / "src/main.rs").write_text(ordering)
     cargo(project, "run", "--locked", "-q")
     print("新專案已用單一相依完成受控排序及拒絕重複發布")
+    # 直接使用套件的公開欄鍵與把手，確認核心無須第二份路徑相依。
+    geometry = guide.split("## 欄寬、分欄與滑桿", 1)[1].split(fence + "rust\n", 1)[1].split(fence, 1)[0]
+    (project / "src/main.rs").write_text(geometry)
+    cargo(project, "run", "--locked", "-q")
+    print("新專案已用單一相依完成欄寬確認、面板回復與交錯標記")
     # 在外部應用使用自己的向量資產，錯誤的編譯時來源根目錄會令重建失敗。
     (project / "examples").mkdir()
     (project / "examples/orbit.svg").write_bytes((root / "examples/orbit.svg").read_bytes())
