@@ -99,7 +99,7 @@ fn id_quota_never_wraps_and_theme_publisher_is_atomic() {
         ErrorKind::InvalidState
     );
 
-    // 候選對比失敗不得破壞穩定發布；回復亦建立新 PublicationId
+    // LC-17。候選對比失敗不得破壞穩定發布；回復亦建立新 PublicationId
     let mut publisher = ThemePublisher::new(&ThemeSpec::default()).unwrap();
     let p1 = publisher.current().publication_id;
 
@@ -844,4 +844,32 @@ fn deep_edge_cases_scope_reset_overlay_quota_and_unclosed_drop() {
             })
             .unwrap();
     }
+}
+
+/// <summary>LC-13、INV-15。欄寬剛好滿足下限時，可用空間縮小或實測裁切都只能降級一次。其他容器仍可分欄。</summary>
+#[test]
+fn interrupted_split_stays_single_until_constraints_change() {
+    use bricks_behavior::{LayoutInput, ResponsiveGrid, solve_responsive_layout};
+    let mut left = ResponsiveGrid::default();
+    let mut right = ResponsiveGrid::default();
+    let first = left.begin(576, 576, 280, 16, 2);
+    assert_eq!(first.columns(), 2);
+    assert!(first.reject_split());
+    for i in 0..1_000 {
+        let width = if i % 2 == 0 { 561 } else { 576 };
+        let pass = left.begin(576, width, 280, 16, 2);
+        assert_eq!(pass.columns(), 1);
+        assert!(!pass.reject_split());
+        assert_eq!(right.begin(576, 576, 280, 16, 2).columns(), 2);
+    }
+    assert_eq!(left.begin(600, 585, 280, 16, 2).columns(), 2);
+    assert_eq!(right.begin(576, 561, 280, 16, 2).columns(), 1);
+    assert_eq!(right.begin(576, 576, 280, 16, 2).columns(), 1);
+    assert_eq!(right.begin(576, 576, 270, 16, 2).columns(), 2);
+    let wide = LayoutInput::desktop(u32::MAX, 640);
+    assert_eq!(solve_responsive_layout(wide, 1, u32::MAX / 2, 3).columns, 2);
+    assert_eq!(
+        solve_responsive_layout(wide, 1, 0, 255).content_width_px,
+        u32::MAX
+    );
 }

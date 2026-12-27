@@ -167,7 +167,8 @@ pub use overlay::{
 };
 #[cfg(feature = "full")]
 pub use responsive::{
-    Breakpoint, LayoutInput, ResponsivePlan, ScrollbarModel, solve_responsive_layout,
+    Breakpoint, GridPass, LayoutInput, ResponsiveGrid, ResponsivePlan, ScrollbarModel,
+    solve_responsive_layout,
 };
 #[cfg(feature = "full")]
 pub use runtime::{
