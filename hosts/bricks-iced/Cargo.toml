@@ -1,0 +1,54 @@
+[package]
+name = "bricks-iced"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[test]]
+name = "tooltip"
+required-features = ["full"]
+
+[[example]]
+name = "iced_records"
+required-features = ["full"]
+
+[[example]]
+name = "iced_settings"
+required-features = ["full"]
+
+[lints]
+workspace = true
+
+[features]
+default = ["full"]
+full = ["dep:bricks-resolve", "dep:bricks-adapters", "bricks-components/full", "button", "switch", "badge", "checkbox", "radio_group", "slider", "select", "text_field", "textarea", "password", "combobox", "otp_input", "date_picker", "date_range_picker", "number_stepper", "segmented_control", "range_slider", "rate"]
+button = ["bricks-components/button"]
+switch = ["bricks-components/switch"]
+badge = ["bricks-components/badge"]
+
+checkbox = ["bricks-components/checkbox"]
+radio_group = ["bricks-components/radio_group"]
+slider = ["bricks-components/slider"]
+range_slider = ["bricks-components/range_slider"]
+rate = ["bricks-components/rate", "iced/canvas"]
+select = ["bricks-components/select"]
+combobox = ["bricks-components/combobox"]
+otp_input = ["bricks-components/otp_input"]
+date_picker = ["bricks-components/date_picker"]
+segmented_control = ["bricks-components/segmented_control"]
+number_stepper = ["bricks-components/number_stepper"]
+date_range_picker = ["bricks-components/date_range_picker"]
+text_field = ["bricks-components/text_field"]
+textarea = ["bricks-components/textarea"]
+password = ["bricks-components/password"]
+
+[dependencies]
+bricks-resolve = { workspace = true, optional = true }
+bricks-tokens.workspace = true
+bricks-components = { path = "../../crates/bricks-components", default-features = false }
+bricks-adapters = { workspace = true, optional = true }
+iced = { version = "=0.14.0", default-features = false, features = ["advanced", "tiny-skia", "thread-pool", "x11", "wayland"] }
+
+[dev-dependencies]
+bricks-workbench.workspace = true
