@@ -157,6 +157,11 @@ def verify(root):
     (project / "src/main.rs").write_text(listing)
     cargo(project, "run", "--locked", "-q")
     print("新專案已用單一相依完成樹狀核取、穩定排序與篩選查詢")
+    # 外部工程實際執行浮窗開啟、外點、單次確認及釋放。
+    layers = guide.split("## 彈層與焦點交接", 1)[1].split(fence + "rust\n", 1)[1].split(fence, 1)[0]
+    (project / "src/main.rs").write_text(layers)
+    cargo(project, "run", "--locked", "-q")
+    print("新專案已用單一相依完成浮窗開啟、外點攔截與焦點交接")
     # 直接執行文件中的單一相依範例，避免使用工程內部型別或私有路徑。
     selection = guide.split("## 跨頁選取與延後確認", 1)[1].split(fence + "rust\n", 1)[1].split(fence, 1)[0]
     (project / "src/main.rs").write_text(selection)

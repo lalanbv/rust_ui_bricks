@@ -617,6 +617,63 @@ page.table(&["會議室", "每小時"], &rows, &mut table);
 
 展廳中的航班資料、票價、驗證碼、預約和通知都在本機示範。拖入憑證只檢查類型、檔頭和大小，不上傳、解析文件內容或掃描病毒。展廳保留航班資料、行程圖示與導覽動作。調序、附件、命令搜尋、數字過渡和提示定位由元件庫提供。核心的配置量測僅涵蓋指定路徑，文字、繪圖和表格等呈現層仍會配置記憶體。
 
+## 彈層與焦點交接
+
+一般內容可直接使用 `View::dialog`（對話框）、`drawer`（抽屜）、`popover`（浮窗）、`help`（提示）或 `menu`（選單）。自行管理原生容器時，從同一個套件取得 `overlays::OverlayStack`（視窗的彈層堆疊）。每扇視窗建立一份，保留到原生清理完成。容量要包含定位中與退場中的世代。
+
+下例手動開啟一個含數值零的浮窗。開啟事件冒泡到文件時不會誤關，下一次外點須由應用確認。真實宿主在量測完成、可互動、原生物件已銷毀時，分別執行對應步驟。
+
+```rust
+use rust_ui_bricks::{
+    behavior::{DismissPolicy, FocusScope, LayerClass, Modality, OpenOverlayRequest,
+               OverlayKind, ScrollPolicy},
+    overlays::{Content, DismissOutcome, FocusChoices, Hit, Origin, OverlayStack,
+               ReleaseRoute, Restore},
+    tokens::{BricksError, GeometryRevision, InputId, MountId, OverlayId, ScopeId},
+};
+
+/// <summary>保留觸發與呈現容器的不同身分。交付後如使用者已移到別處，不奪回焦點。</summary>
+fn main() -> Result<(), BricksError> {
+    let mut layers = OverlayStack::<u64, 4>::new()?;
+    let source = MountId::try_from(10)?;
+    let container = MountId::try_from(20)?;
+    let revision = GeometryRevision::try_from(1)?;
+    let opening = InputId::try_from(1)?;
+    let request = OpenOverlayRequest {
+        overlay_id: OverlayId::try_from(7)?,
+        kind: OverlayKind::Popover,
+        source_scope: Some(ScopeId::try_from(2)?),
+        trigger_mount: Some(source),
+        modality: Modality::NonModal,
+        focus_scope: FocusScope::RestoreOnly,
+        dismiss: DismissPolicy { escape: true, outside_pointer: true, interceptable: true },
+        scroll: ScrollPolicy::Reposition,
+        layer: LayerClass::Popover,
+        opening_input: Some(opening),
+        geometry_revision: revision,
+    };
+    let t = layers.prepare_overlay(request, Origin::native(source, container), Content::Number(0))?;
+    assert!(layers.positioned(t, revision) && layers.activate(t));
+    assert_eq!(layers.outside(t, Hit::Outside, opening, revision, 1)?, DismissOutcome::Ignored);
+    let close = layers.outside(t, Hit::Outside, InputId::try_from(2)?, revision, 2)?;
+    let DismissOutcome::Pending(check) = close else {
+        return Err(BricksError::stale("example.not_pending"));
+    };
+    assert!(layers.resolve(check, true) && !layers.resolve(check, true));
+    assert_eq!(layers.take_intent(t).map(|action| action.value), Some(2));
+    assert!(layers.handoff(t));
+    assert_eq!(layers.restore_focus(t, false, true, FocusChoices::default()), Restore::Moved);
+    assert!(layers.released(t, ReleaseRoute::Exit));
+    assert_eq!(layers.occupied(), 0);
+    Ok(())
+}
+```
+
+- 以 `Origin::parent`（邏輯父層）保留巢狀關係。容器依明確指定、父層、來源作用域、視窗的順序決定。鍵盤可觸發且內容沒有必要互動時才選用純提示。外點傳入同一視窗遞增的輸入號，保留原命中與幾何版次。
+- 以 `activate_locked`（取得背景鎖）保存實體掛載、原位置、捲軸寬度和樣式識別。同一範圍的所有持有者都用此入口。交接後立即以 `take_background`（取回首次快照）核對目前掛載。須由宿主實際還原。內部捲動與視口變動分開送交，每幀只取最新重排。
+- 資源登記與解除各一次。以 `retiring`（待清理世代）找出需處理的舊票。強制卸載不重送已取走的意圖。視窗關閉後不嘗試復焦。新回傳的 `DismissReason::Back`（返回）和 `ScrollThreshold`（超過捲動門檻）保留既有原因的代碼，逐一列舉原因的舊程式要補上這兩個分支。
+- 既有同步仲裁器的無世代回覆只適用於首次攔截。需要重試時保存並交回當次的 `DismissGeneration`（判斷世代），或如上例使用完整票據。
+
 ## 資料列表與穩定排序
 
 同一份資料在列表和表格中共用業務鍵。下例將核取、邏輯焦點與表格索引分開，排序只移動索引，數字不受顯示單位影響。缺值在兩個方向都排最後。相同值按鍵遞增。

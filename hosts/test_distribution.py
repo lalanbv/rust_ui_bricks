@@ -195,7 +195,7 @@ class IntegratedEvidenceTest(unittest.TestCase):
         """<summary>同名目標、同一目標內的重複成功與截斷的尾段都不可充當新通過。</summary>"""
         rows = verify_integrated.read("catalog").splitlines()[2:]
         groups = verify_integrated.catalog_groups(rows)
-        self.assertEqual(sum(map(len, groups.values())), 232)
+        self.assertEqual(sum(map(len, groups.values())), 234)
         self.assertIn("disabled_check_keeps_focus_and_global_position",groups["rust-ui-bricks/rows"])
         self.assertIn("table_cache_only_reuses_a_valid_publication",groups["rust-ui-bricks/compose"])
         self.assertIn("related_messages_only_point_to_current_nodes", groups["rust-ui-bricks/fields"])
