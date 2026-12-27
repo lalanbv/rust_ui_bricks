@@ -19,17 +19,18 @@ STARTER = NAME.removesuffix("-kit") + "-starter"
 def sources():
     """<summary>沿用圖形工作區版本、依賴和編譯設定，將所有本機路徑收在同一目錄內。</summary>"""
     package = (KIT / "Cargo.toml").read_text().replace('"../bricks-egui"', '"bricks-egui"')
-    package=package.replace('"../bricks-svg"', '"bricks-svg"')
-    yield "bricks-svg/Cargo.toml", (HOSTS / "bricks-svg/Cargo.toml").read_bytes()
-    yield from rust_files(HOSTS / "bricks-svg", "src","bricks-svg/")
+    for name in ("bricks-svg", "bricks-svg-core"):
+        package = package.replace(f'"../{name}"', f'"{name}"')
+        yield f"{name}/Cargo.toml", (HOSTS / name / "Cargo.toml").read_bytes()
+        yield from rust_files(HOSTS / name, "src", name + "/")
     settings = (HOSTS / "Cargo.toml").read_text().split("[workspace.package]", 1)[1]
-    settings = settings.replace("../crates/", "crates/").split("# 軟體畫布 在開發組態", 1)[0]
+    settings = settings.replace("../crates/", "crates/").split("# iced 在開發組態", 1)[0]
     # 精簡開發包只提供原生桌面和公開畫布。其他宿主轉接與驗收驅動程式放在完整源碼包。
     package = re.sub(r"(?ms)^# 跨宿主診斷起點.*?^# 跨宿主診斷終點\n", "", package)
     workspace = """
 [workspace]
 resolver = "3"
-members = ["bricks-svg", "bricks-egui", "workbench", "crates/*"]
+members = ["bricks-svg-core", "bricks-svg", "bricks-egui", "workbench", "crates/*"]
 default-members = ["."]
 exclude = ["dashboard"]
 
@@ -98,9 +99,10 @@ def cargo(root, action, *args):
     return done.stdout
 
 
-def generated_binary(project):
+def generated_binary(project, *, locked=False):
     """<summary>由建置結果取得應用本身的輸出，避免把相依的程序或先前專案當成本次成果。</summary>"""
-    output = cargo(project, "build", "-q", "--profile", "dev", "--config", "profile.dev.debug=0",
+    flags = ["--locked"] if locked else []
+    output = cargo(project, "build", *flags, "-q", "--profile", "dev", "--config", "profile.dev.debug=0",
                    "--message-format=json")
     records = [json.loads(line) for line in output.splitlines()]
     binaries = [Path(r["executable"]) for r in records
@@ -146,6 +148,11 @@ def verify(root):
     (project / "src/main.rs").write_bytes((root / "examples/vector.rs").read_bytes())
     cargo(project, "build", "--locked", "-q")
     print("外部專案已用單一相依編譯自己的向量動畫")
+    # 第二份範例使用執行期載入。建置前移開圖形，確保沒有意外依賴編譯期原稿。
+    (project / "examples/orbit.svg").unlink()
+    (project / "src/main.rs").write_bytes((root / "examples/runtime_svg.rs").read_bytes())
+    cargo(project, "build", "--locked", "-q")
+    print("不含原圖的單一相依專案已編譯向量載入與換圖範例")
     # 用開發包內的三欄範例直接替換入口，無需追加資源、樣式表或其他相依。
     (project / "src/main.rs").write_bytes((root / "examples/bento_start.rs").read_bytes())
     cargo(project, "build", "--locked", "-q")
@@ -234,6 +241,7 @@ def verify(root):
     print("航程分段與整數步進器已各自用圖鑑建立單一相依專案")
     print("日期範本已用單一相依建置，未引入設定工作台")
     print("旅程偏好、搜尋式單選、可儲存工作台與工作區均由圖鑑建立單一相依專案並完成建置")
+    print(cargo(root, "test", "--locked", "-p", "bricks-svg-core", "-q", "--", "--test-threads=1"))
     print(cargo(root, "test", "--locked", "-q", "--", "--test-threads=1"))
     cargo(root, "build", "--examples", "--locked", "-q")
     print(cargo(root / "dashboard", "run", "--locked", "-q", "--", "--check").strip())

@@ -501,12 +501,19 @@ dependencies = [
 name = "bricks-svg"
 version = "0.1.0"
 dependencies = [
+ "bricks-svg-core",
  "proc-macro2",
  "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "bricks-svg-core"
+version = "0.1.0"
+dependencies = [
  "resvg",
  "roxmltree",
  "sha2",
- "syn 2.0.119",
 ]
 
 [[package]]
@@ -2446,6 +2453,7 @@ dependencies = [
  "bricks-egui",
  "bricks-list-data",
  "bricks-svg",
+ "bricks-svg-core",
  "bricks-tokens",
  "eframe",
  "egui",

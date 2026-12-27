@@ -1,8 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["bricks-svg", "rust-ui-bricks", "workbench", "bricks-egui", "bricks-gtk4", "bricks-iced", "bricks-gpui"]
+members = ["bricks-svg-core", "bricks-svg", "rust-ui-bricks", "workbench", "bricks-egui", "bricks-gtk4", "bricks-iced", "bricks-gpui"]
 exclude = ["bricks-tauri"]
-default-members = ["bricks-svg", "rust-ui-bricks", "workbench", "bricks-egui"]
+default-members = ["bricks-svg-core", "bricks-svg", "rust-ui-bricks", "workbench", "bricks-egui"]
 
 [workspace.package]
 version = "0.1.0"

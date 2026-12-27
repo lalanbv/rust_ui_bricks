@@ -1,16 +1,14 @@
-//! 僅接受可確定時長與插值規則的類別動畫。解析錯誤必須在建置時指出。
+//! 僅接受可確定時長與插值規則的類別動畫。在圖層建立前指出解析錯誤。
 use super::{Result, number};
-use proc_macro2::TokenStream;
-use quote::quote;
 use std::collections::BTreeMap;
 
 #[derive(Default)]
 pub struct Track {
     pub origin: [f32; 2],
-    duration: f32,
-    ease: [f32; 4],
+    pub duration: f32,
+    pub ease: [f32; 4],
     pub movement: Vec<(f32, [f32; 4])>,
-    alpha: Vec<(f32, f32)>,
+    pub alpha: Vec<(f32, f32)>,
 }
 
 /// <summary>讀取有界的數字列表，支援空白及逗號分隔的座標。</summary>
@@ -201,20 +199,4 @@ pub fn parse(text: &str) -> Result<BTreeMap<&str, Track>> {
         }
     }
     Ok(out)
-}
-
-impl Track {
-    /// <summary>將固定大小的資料寫成唯讀切片，播放端無須建立字典或解譯文字。</summary>
-    pub fn tokens(&self) -> TokenStream {
-        let Self {
-            duration,
-            ease,
-            origin,
-            movement,
-            alpha,
-        } = self;
-        let opacity = alpha.iter().map(|(t, a)| quote! {(#t,#a)});
-        let path = movement.iter().map(|(t, v)| quote! {(#t,[#(#v),*])});
-        quote! {Track{duration:#duration,ease:[#(#ease),*],origin:[#(#origin),*],movement:&[#(#path),*],alpha:&[#(#opacity),*]}}
-    }
 }
