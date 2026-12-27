@@ -14,6 +14,7 @@ pub mod gpui;
 pub mod gtk4;
 pub mod iced;
 pub mod list;
+pub mod overlay;
 pub mod projection;
 pub mod tauri;
 pub mod tooltip;
