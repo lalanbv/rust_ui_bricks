@@ -1,0 +1,17 @@
+GTK 4.24.2, display=GdkMacosDisplay
+PASS ancestor selector leaks into nested and unmanaged buttons
+PASS container-only rule leaks inheritable color into an unmanaged label
+PASS explicitly tagged label part preserves unmanaged siblings
+PASS tagged controls, unmanaged baseline, peer window and mapped popover in both orders
+PASS prepared provider stays inactive until the publishing widgets change tags
+PASS unbatched CSS-class notifications expose a mixed revision
+PASS deferred CSS-class notifications observe both tags on the same revision
+PASS tag replacement preserves app classes added after provider preparation
+PASS frame-clock samples: window=2 popover=2 clocks=shared
+CSS diagnostic: No property named "bricks-invalid-property"
+PASS detected invalid candidate without registering it
+PASS negative control: registering invalid CSS applies its valid declaration
+PASS publication callback ordering: next request=immediate app freeze=no first popup revision=3 popup notifications=1
+PASS publication callback ordering: next request=deferred app freeze=no first popup revision=2 popup notifications=2
+PASS publication callback ordering: next request=deferred app freeze=yes first popup revision=3 popup notifications=1
+PASS window A cleanup leaves the shared v1 provider for window B
