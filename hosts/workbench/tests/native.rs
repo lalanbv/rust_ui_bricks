@@ -4,7 +4,7 @@ use bricks_tokens::{BricksError, IdAllocator, ThemeMode};
 use bricks_workbench::{Action, NativeResult, Screen, Workbench};
 use std::{cell::RefCell, error::Error};
 
-/// <summary>同一個換色應用動作最多執行一次。通知中重入的操作不能提早改動草稿或提交第二個候選。</summary>
+/// <summary>LC-17、LC-19、INV-21。同一個換色應用動作最多執行一次。通知中重入的操作不能提早改動草稿或提交第二個候選。</summary>
 #[test]
 fn publish_or_recover_without_replaying_commands() -> Result<(), Box<dyn Error>> {
     let dir = tempfile::tempdir()?;
@@ -15,6 +15,8 @@ fn publish_or_recover_without_replaying_commands() -> Result<(), Box<dyn Error>>
             let old = before.publication_id.raw();
             let mut staged = Vec::new();
             let mut writes = Vec::new();
+            // 兩個原生節點分次安裝。失敗分支留下可觀察的第一個不可逆寫入，不能只依呼叫次數判斷。
+            let mut nodes = [before.appearance.mode; 2];
             let broken = BricksError::host_failure("test.write");
             let result = Workbench::dispatch_native(
                 &state,
@@ -41,18 +43,26 @@ fn publish_or_recover_without_replaying_commands() -> Result<(), Box<dyn Error>>
                         ),
                         NativeResult::Unchanged
                     );
+                    if fault == 4 && writes.len() == 2 {
+                        // 回復也失敗，兩個節點仍不一致。此時必須停收輸入。
+                        return Err(broken);
+                    }
+                    nodes[0] = theme.appearance.mode;
                     if fault >= 2 && writes.len() == 1 {
                         std::panic::resume_unwind(Box::new(()));
                     }
-                    if fault == 4 {
-                        return Err(broken);
-                    }
+                    nodes[1] = theme.appearance.mode;
                     Ok(())
                 },
             );
             let mut app = state.borrow_mut();
             assert_ne!(app.text(), "不可重入");
             assert_eq!(app.accepts_input(), fault < 3);
+            if fault >= 3 {
+                assert_eq!(nodes, [ThemeMode::Dark, ThemeMode::Light]);
+            } else {
+                assert_eq!(nodes, [app.theme().appearance.mode; 2]);
+            }
             assert_eq!(
                 app.theme().appearance.mode,
                 if fault == 0 {
@@ -135,7 +145,7 @@ fn close_during_native_steps_wins() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// <summary>回復配額不夠時不能繼續操作，也不能讓同一資料目錄的其他視窗一併隔離。</summary>
+/// <summary>LC-25。回復配額不夠時不能繼續操作，也不能讓同一資料目錄的其他視窗一併隔離。</summary>
 #[test]
 fn no_recovery_id_stops_only_the_affected_window() -> Result<(), Box<dyn Error>> {
     let dir = tempfile::tempdir()?;
@@ -159,6 +169,15 @@ fn no_recovery_id_stops_only_the_affected_window() -> Result<(), Box<dyn Error>>
     assert!(matches!(result, NativeResult::Isolated(_)));
     assert_eq!(attempts, 1);
     assert!(!state.borrow().accepts_input());
+    assert_eq!(
+        state.borrow().settings.publisher.health(),
+        bricks_resolve::PublishHealth::Degraded
+    );
+    assert_eq!(state.borrow().theme().publication_id.raw(), 1);
+    assert!(!state.borrow().settings.publisher.has_pending_preparation());
+    state.borrow_mut().dispatch(Action::Mode);
+    assert_eq!(state.borrow().theme().publication_id.raw(), 1);
+    state.borrow_mut().stop_input();
     peer.dispatch(Action::Mode);
     assert_eq!(peer.theme().appearance.mode, ThemeMode::Dark);
     Ok(())

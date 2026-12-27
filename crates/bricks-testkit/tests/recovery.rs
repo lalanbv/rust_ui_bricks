@@ -3,7 +3,7 @@ use bricks_resolve::{ThemePublisher, ThemeSpec};
 use bricks_tokens::{BrandPreset, BricksError, IdAllocator, ThemeMode};
 use std::sync::Arc;
 
-/// <summary>同號異窗、舊候選與重複請求均不能撤銷正在回復的發布。</summary>
+/// <summary>LC-17。不可逆寫入後要求回復，同號異窗、舊候選與重複請求均不能撤銷正在回復的發布。</summary>
 #[test]
 fn recovery_reissues_the_exact_last_good_snapshot() -> Result<(), BricksError> {
     let initial = ThemeSpec::default();
