@@ -148,6 +148,14 @@ def verify(archive):
         cargo(directory, "test", "Cargo.toml", "--workspace", "-q", "--", "--test-threads=1",
               capture=True, clean=True)
         print(f"共 {len(files)} 個檔案，空白登錄快取下純核心測試通過", flush=True)
+        # 確認源碼包內獨立模型仍能重播交錯情境，不以文件中的編號代替執行結果。
+        model = cargo(directory, "test", "research/combobox-contract-lab/Cargo.toml",
+                      "--", "--test-threads=1", "--color=never", capture=True, clean=True)
+        names = re.findall(r"^test (\S+) \.\.\. ok$", model, re.M)
+        if len(set(names)) < 16 or not {"all_four_search_interleavings",
+                "invalid_empty_and_disabled_are_distinct", "tests::exhausted_clock_allows_rollback"}.issubset(names):
+            raise ValueError("搜尋模型的交錯、整頁或耗盡驗收缺漏")
+        print(f"獨立搜尋模型通過 {len(names)} 項", flush=True)
         for consumer, host in (("settings", None), ("records", "egui")):
             manifest = f"hosts/consumers/{consumer}/Cargo.toml"
             clean = host is None

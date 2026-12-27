@@ -107,7 +107,7 @@ fn enumerate(trace: &mut Vec<Step>, next: usize, pending: u8, totals: &mut Total
     }
 }
 
-/// <summary>逐回覆計算誤收和誤拒，另計至少一次出錯的完整腳本數。</summary>
+/// <summary>CMB-04。逐回覆計算誤收和誤拒，另計至少一次出錯的完整腳本數。</summary>
 #[test]
 fn all_four_search_interleavings() {
     let mut totals = Totals::default();

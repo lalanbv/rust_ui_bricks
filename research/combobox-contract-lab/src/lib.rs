@@ -61,6 +61,8 @@ pub enum Popup<'a> {
     Loading(Query),
     Ready(&'a [Row<'a>]),
     Failed,
+    DuplicateKey,
+    OverCapacity,
 }
 
 /// <summary>宿主正規化後的輸入。已被輸入法消費的鍵即使晚到也要保留來源。</summary>
@@ -233,14 +235,17 @@ impl<'a> Combo<'a> {
         self.view.popup = Popup::Failed;
         if let Some(rows) = result {
             // 慢速參考模型逐列比對，避免共用待驗證的產品索引。
-            if rows.len() <= 64
-                && rows
-                    .iter()
-                    .enumerate()
-                    .all(|(i, row)| rows[..i].iter().all(|previous| previous.key != row.key))
+            self.view.popup = if rows.len() > 64 {
+                Popup::OverCapacity
+            } else if rows
+                .iter()
+                .enumerate()
+                .any(|(i, row)| rows[..i].iter().any(|prev| prev.key == row.key))
             {
-                self.view.popup = Popup::Ready(rows);
-            }
+                Popup::DuplicateKey
+            } else {
+                Popup::Ready(rows)
+            };
         }
         true
     }
@@ -397,7 +402,7 @@ impl<'a> Combo<'a> {
 mod tests {
     use super::*;
 
-    /// <summary>耗盡時保留正式值、阻止錯誤提交，仍可退出並清理。</summary>
+    /// <summary>CMB-15。耗盡時保留正式值、阻止錯誤提交，仍可退出並清理。</summary>
     #[test]
     fn exhausted_clock_allows_rollback() {
         let mut combo = Combo::new(1, None);

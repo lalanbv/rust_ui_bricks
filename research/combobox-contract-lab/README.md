@@ -65,7 +65,7 @@
 | 01、02 | [`ime_owns_keys_across_composition_end`](tests/contract.rs) | 組字歸屬、舊開始識別、消費鍵與一次正式編輯 |
 | 03、05 | [`delays_and_queries_are_single_use_and_mount_scoped`](tests/contract.rs) | 失效計時器、跨掛載、同字重搜與終態 |
 | 04 | [`all_four_search_interleavings`](tests/schedules.rs) | 比對有效區間和整份快照 |
-| 06 | [`invalid_empty_and_disabled_are_distinct`](tests/contract.rs) | 各種不可接受結果與狀態差異 |
+| 06 | [`invalid_empty_and_disabled_are_distinct`](tests/contract.rs) | 查詢失敗、重鍵、超額、成功零筆與全停用逐項區別，重送不得改寫 |
 | 07、08、09 | [`navigation_requires_current_exposure`](tests/contract.rs) | 同名、跳過停用、端點、舊投影與回收 |
 | 10 | [`leave_and_reopen_invalidate_query_and_projection`](tests/contract.rs) | 關閉再開只能接受本次查詢和新列世代 |
 | 10、12 | [`returning_to_a_draft_does_not_navigate_the_parent`](tests/contract.rs) | 待答不穿透，失焦後回來按方向鍵只重開，等待期間不補按 |

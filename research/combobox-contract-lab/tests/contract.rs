@@ -53,7 +53,7 @@ fn pending(mount: u64) -> (Combo<'static>, Proposal<'static>) {
     (combo, ticket)
 }
 
-/// <summary>組字確認、退出與方向鍵皆留給編輯器，同序號和過期組字無法重送。</summary>
+/// <summary>CMB-01、CMB-02。組字確認、退出與方向鍵皆留給編輯器，同序號和過期組字無法重送。</summary>
 #[test]
 fn ime_owns_keys_across_composition_end() {
     let mut combo = ready(1);
@@ -62,30 +62,38 @@ fn ime_owns_keys_across_composition_end() {
     combo.input(3, Input::Compose);
     assert!(!combo.expose(old));
     assert_eq!(combo.view().popup, Popup::Closed);
-    for (id, key) in [(4, Input::Enter), (5, Input::Escape), (6, Input::Down)] {
+    let before = combo.view();
+    for (id, key) in [
+        (4, Input::Enter),
+        (5, Input::Escape),
+        (6, Input::Down),
+        (7, Input::Up),
+    ] {
         assert_eq!(combo.input(id, key), Route::Editor);
+        assert_eq!(combo.view(), before);
+        assert!(combo.freeze().is_none());
     }
     assert_eq!(
-        combo.input(7, Input::Finish(3, Some("北站"))),
+        combo.input(8, Input::Finish(3, Some("北站"))),
         Route::Handled
     );
     let delay = timer(&combo);
-    assert_eq!(combo.input(7, Input::Enter), Route::Ignored);
-    assert_eq!(combo.input(8, Input::ConsumedByIme), Route::Editor);
+    assert_eq!(combo.input(8, Input::Enter), Route::Ignored);
+    assert_eq!(combo.input(9, Input::ConsumedByIme), Route::Editor);
     assert_eq!(timer(&combo), delay);
-    combo.input(9, Input::Compose);
+    combo.input(10, Input::Compose);
     assert_eq!(
-        combo.input(10, Input::Finish(3, Some("舊"))),
+        combo.input(11, Input::Finish(3, Some("舊"))),
         Route::Ignored
     );
-    assert_eq!(combo.view().composition, Some(9));
-    combo.input(11, Input::Finish(9, None));
+    assert_eq!(combo.view().composition, Some(10));
+    combo.input(12, Input::Finish(10, None));
     assert_eq!(combo.view().draft, Some("北站"));
     assert!(combo.start(delay).is_none());
     assert_eq!(combo.gate(), Gate::Blocked);
 }
 
-/// <summary>顯示相同文字的重試與重掛，計時器及回覆皆不可串用。</summary>
+/// <summary>CMB-03、CMB-05。顯示相同文字的重試與重掛，計時器及回覆皆不可串用。</summary>
 #[test]
 fn delays_and_queries_are_single_use_and_mount_scoped() {
     let mut combo = Combo::new(1, None);
@@ -110,7 +118,7 @@ fn delays_and_queries_are_single_use_and_mount_scoped() {
     assert_eq!(combo.view().popup, Popup::Failed);
 }
 
-/// <summary>缺少結果、真空頁、重鍵、超額與全停用均不產生暗示選取。</summary>
+/// <summary>CMB-06。缺少結果、真空頁、重鍵、超額與全停用均不產生暗示選取。</summary>
 #[test]
 fn invalid_empty_and_disabled_are_distinct() {
     let duplicate = [
@@ -127,14 +135,16 @@ fn invalid_empty_and_disabled_are_distinct() {
     for (result, expected) in [
         (None, Popup::Failed),
         (Some(&[][..]), Popup::Ready(&[])),
-        (Some(&duplicate[..]), Popup::Failed),
-        (Some(&huge[..]), Popup::Failed),
+        (Some(&duplicate[..]), Popup::DuplicateKey),
+        (Some(&huge[..]), Popup::OverCapacity),
         (Some(&[DISABLED][..]), Popup::Ready(&[DISABLED])),
     ] {
         let mut combo = Combo::new(1, Some(ORIGINAL));
         combo.input(1, Input::Edit(""));
         let q = send(&mut combo);
         assert!(combo.finish(q, result));
+        assert_eq!(combo.view().popup, expected);
+        assert!(!combo.finish(q, Some(PAGE)));
         assert_eq!(combo.view().popup, expected);
         combo.input(2, Input::Up);
         combo.input(3, Input::Down);
@@ -145,7 +155,7 @@ fn invalid_empty_and_disabled_are_distinct() {
     }
 }
 
-/// <summary>同名列以鍵區分，跳過停用項，走回原列與回收節點都要更新投影票。</summary>
+/// <summary>CMB-07、CMB-08、CMB-09。同名列以鍵區分，跳過停用項，走回原列與回收節點都要更新投影票。</summary>
 #[test]
 fn navigation_requires_current_exposure() {
     let mut combo = ready(1);
@@ -179,7 +189,7 @@ fn navigation_requires_current_exposure() {
     assert_eq!(combo.view().active, None);
 }
 
-/// <summary>同一次確認即使在應用同步接受後重送，也不會落入父表單。</summary>
+/// <summary>CMB-11。同一次確認即使在應用同步接受後重送，也不會落入父表單。</summary>
 #[test]
 fn acknowledgement_and_submit_require_distinct_inputs() {
     let (mut combo, proposal) = pending(1);
@@ -196,7 +206,7 @@ fn acknowledgement_and_submit_require_distinct_inputs() {
     assert!(!combo.deliver(ticket));
 }
 
-/// <summary>應用拒絕後失焦仍不可送出舊值。退出一次回復，下一個退出才交父層。</summary>
+/// <summary>CMB-12。應用拒絕後失焦仍不可送出舊值。退出一次回復，下一個退出才交父層。</summary>
 #[test]
 fn rejected_or_unresolved_text_blocks_submit_after_blur() {
     let (mut combo, proposal) = pending(1);
@@ -210,7 +220,7 @@ fn rejected_or_unresolved_text_blocks_submit_after_blur() {
     assert_eq!(combo.input(6, Input::Escape), Route::Parent);
 }
 
-/// <summary>編輯、退出、應用重設和同鍵重掛皆撤銷舊提議，失焦本身保留待答覆提議。</summary>
+/// <summary>CMB-13。編輯、退出、應用重設和同鍵重掛皆撤銷舊提議，失焦本身保留待答覆提議。</summary>
 #[test]
 fn stale_responses_cannot_approve_a_different_proposal() {
     let (mut other, foreign) = pending(2);
@@ -234,7 +244,7 @@ fn stale_responses_cannot_approve_a_different_proposal() {
     assert_eq!(combo.gate(), Gate::Blocked);
 }
 
-/// <summary>送出已凍結後再改字或開始組字，即使回復成原值也不可重用舊送出票。</summary>
+/// <summary>CMB-14。送出已凍結後再改字或開始組字，即使回復成原值也不可重用舊送出票。</summary>
 #[test]
 fn rollback_never_revives_a_submission() {
     for edit in [Input::Edit("南站"), Input::Compose] {
@@ -250,7 +260,7 @@ fn rollback_never_revives_a_submission() {
     }
 }
 
-/// <summary>離開時取消舊查詢，重開後即使同鍵也只接受新世代的節點證據。</summary>
+/// <summary>CMB-10。離開時取消舊查詢，重開後即使同鍵也只接受新世代的節點證據。</summary>
 #[test]
 fn leave_and_reopen_invalidate_query_and_projection() {
     let mut combo = ready(1);
@@ -282,7 +292,7 @@ fn leave_and_reopen_invalidate_query_and_projection() {
     assert_eq!(combo.input(9, Input::Enter), Route::Handled);
 }
 
-/// <summary>回到未解草稿按方向鍵只重搜。提議待答期間按鍵也不能穿透至父清單。</summary>
+/// <summary>CMB-10、CMB-12。回到未解草稿按方向鍵只重搜。提議待答期間按鍵也不能穿透至父清單。</summary>
 #[test]
 fn returning_to_a_draft_does_not_navigate_the_parent() {
     for key in [Input::Up, Input::Down] {
