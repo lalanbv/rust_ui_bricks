@@ -617,6 +617,55 @@ page.table(&["會議室", "每小時"], &rows, &mut table);
 
 展廳中的航班資料、票價、驗證碼、預約和通知都在本機示範。拖入憑證只檢查類型、檔頭和大小，不上傳、解析文件內容或掃描病毒。展廳保留航班資料、行程圖示與導覽動作。調序、附件、命令搜尋、數字過渡和提示定位由元件庫提供。核心的配置量測僅涵蓋指定路徑，文字、繪圖和表格等呈現層仍會配置記憶體。
 
+## 型別化欄位與驗證
+
+數量為零、布林值為假、空字串和未填值可以分別表示。登錄時指定清空後的值，必填判定也採用這個值。例如 `Option<i32>`（可空整數）以 `None`（未填）表示清空。局部草稿立即改值，受控編輯、清空和重設只提出候選。每個視窗保留自己的表單和欄位，卸載前結束或撤銷待答提議。重建編輯器時先解除登錄，再以新掛載及正式值重新登錄。
+
+```rust
+use rust_ui_bricks::{
+    behavior::{FieldOwnership, FormEngine, form::{FieldOperation as Op, WarningPolicy, WarningStage}},
+    tokens::{BricksError, FieldKey, IdAllocator},
+};
+
+/// <summary>確認受控值後才啟動驗證。業務動作須在交付成功後執行，本例只核對快照與結案。</summary>
+fn main() -> Result<(), BricksError> {
+    let mut ids = IdAllocator::new();
+    let mut form = FormEngine::<1>::new(ids.next_id()?);
+    let seats: FieldKey = ids.next_id()?;
+    let mut draft = form.register_value(
+        seats, ids.next_id()?, FieldOwnership::Controlled, true, Some(0_i32), None,
+    )?;
+    draft.apply(&mut form, Op::SetValue(None))?;
+    let missing = draft.validate(&mut form, ids.next_id()?, |_| None, |_| None)?;
+    assert_eq!(missing.warnings, WarningStage::NotRun);
+    draft.apply(&mut form, Op::ResetToBaseline)?;
+    let (ticket, proposed) = draft.proposal().ok_or_else(|| BricksError::invalid("missing"))?;
+    assert_eq!((draft.value(), proposed), (None, Some(0)));
+    draft.resolve(&mut form, ticket, true)?;
+    let report = draft.validate(
+        &mut form, ids.next_id()?,
+        |v| (v < Some(0)).then_some("seats.negative"),
+        |v| (v == Some(0)).then_some("seats.none"),
+    )?;
+    assert_eq!(report.warnings, WarningStage::Warning("seats.none"));
+    let frozen = draft.value();
+    let mut review = form.freeze(ids.next_id()?, ids.next_id()?)?;
+    let policy = WarningPolicy::RequireConfirmation;
+    assert!(form.dispatch_review(&mut review, policy, None).is_err());
+    // 實際應用在收到對應的確認操作後才交付，舊確認不能套用到其他提交。
+    let key = review.key();
+    form.dispatch_review(&mut review, policy, Some(key))?;
+    assert_eq!(frozen, Some(0));
+    assert!(form.dispatch_review(&mut review, policy, Some(key)).is_err());
+    assert!(form.complete_review(key)?);
+    Ok(())
+}
+```
+
+`SetValue`（正式回填）不會發出使用者編輯事件。`SetBaseline`（設定基準）只改變重設目標和修改判定。`ClearFeedback`（清除回饋）使該欄的舊票失效，值保持原樣。欄位採用可複製且可比較的值，長文字可使用借用切片。勿在型別化欄位外直接呼叫 `record_edit`（直接登記改值），外部改寫會撤銷舊草稿的操作權。
+
+使用 `revise_field_rules`（變更單欄規則）時傳入新請求會取得該欄的驗證票，傳入空值則等下次明確驗證。舊伺服器錯誤會保留到改值或明確清除。型別化欄位驗證尚未完成或仍在等待值提議時不得凍結。使用 `View::validated_input`（含回饋的文字輸入框）搭配 `FieldFeedback`（欄位回饋）顯示必填、說明、警告和錯誤。只有提交或明確要求播報時才啟用通知。
+
 ## 表單凍結與跨視窗回覆
 
 在需要延後確認或交給其他執行緒儲存時，每個視窗建立一個 `SnapshotPool`（快照池）。預設可同時等候四份表單，每份最多 32 個欄位，每欄上限 256 位元組。可按實際用量縮小。欄位依鍵取用，導覽排序可以改變。超長、重複鍵和漏欄位會整份拒絕，原有草稿保持完整。

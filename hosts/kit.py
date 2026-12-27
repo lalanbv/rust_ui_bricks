@@ -147,6 +147,11 @@ def verify(root):
     (project / "src/main.rs").write_text(freeze)
     cargo(project, "run", "--locked", "-q")
     print("新專案已用單一相依完成表單凍結、交付和結案")
+    # 表單命令與警告政策必須可從公開元件庫取得，不依賴工作台的內部文字欄位。
+    typed = guide.split("## 型別化欄位與驗證", 1)[1].split(fence + "rust\n", 1)[1].split(fence, 1)[0]
+    (project / "src/main.rs").write_text(typed)
+    cargo(project, "run", "--locked", "-q")
+    print("新專案已用單一相依完成受控重設、空值檢查與一次性警告確認")
     # 直接執行文件中的單一相依範例，避免使用工程內部型別或私有路徑。
     selection = guide.split("## 跨頁選取與延後確認", 1)[1].split(fence + "rust\n", 1)[1].split(fence, 1)[0]
     (project / "src/main.rs").write_text(selection)
