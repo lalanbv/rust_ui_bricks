@@ -1463,7 +1463,62 @@ fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
     let _ = table.register_column(2, true, true, true, ColumnPin::None);
     let _ = table.register_column(3, true, true, true, ColumnPin::Right);
     table.set_total_rows(95);
+    // 把代理線、延後確認、分割器收合及回復納入實際配置計數。
+    use bricks_behavior::{PaneGroup, PaneKey, PaneSpec, Separator, SeparatorKey, SplitMode};
+    use bricks_tokens::{SizeLimits, SizeValue::Pixels};
+    let limits = SizeLimits {
+        min: Pixels(50),
+        max: None,
+    };
+    let mut widths = ColumnLayoutEngine::<2>::new();
+    for id in 1..=2 {
+        widths
+            .push_column(
+                ColumnDef::sized(
+                    bricks_list_data::ColumnKey(id),
+                    100,
+                    limits,
+                    200,
+                    ColumnPin::None,
+                    true,
+                )
+                .unwrap(),
+            )
+            .unwrap();
+    }
+    let revision = GeometryRevision::try_from(1).unwrap();
+    let mut panes = PaneGroup::new(
+        revision,
+        206,
+        [1, 2].map(|k| PaneSpec {
+            key: PaneKey(k),
+            initial_px: 100,
+            limits,
+        }),
+        &[Separator {
+            key: SeparatorKey(5),
+            thickness_px: 6,
+        }],
+        SplitMode::Lazy,
+    )
+    .unwrap();
+    let mut delta = 8;
     measure_zero_gc("v6_tanstack_table_cycle", 2_000, || {
+        let ticket = widths
+            .begin_resize(
+                bricks_list_data::ColumnKey(1),
+                widths.resize_policy(200, 40),
+            )
+            .unwrap();
+        core::hint::black_box(widths.preview_resize(ticket, delta).unwrap());
+        assert!(widths.propose_resize(ticket).unwrap().is_some());
+        widths.resolve_resize(ticket, true).unwrap();
+        let drag = panes.begin(SeparatorKey(5), revision).unwrap();
+        core::hint::black_box(panes.preview(drag, delta).unwrap());
+        assert!(panes.finish(drag, true).unwrap());
+        assert!(panes.set_collapsed(PaneKey(1), true).unwrap());
+        assert!(panes.set_collapsed(PaneKey(1), false).unwrap());
+        delta = -delta;
         let _ = table.toggle_sort(2, false);
         let _ = table.toggle_sort(3, true);
         let _ = table.next_page();
@@ -1526,6 +1581,12 @@ fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
     let mut carousel = CarouselEngine::new(4, true).unwrap();
     carousel.autoplay_interval_ms = 3_000;
     measure_zero_gc("v6_embla_carousel_cycle", 2_000, || {
+        let mut swipe = bricks_behavior::EdgeGesture::new(0);
+        swipe.sample(-20, 1, 10);
+        swipe.sample(-40, 1, 20);
+        carousel.drag_start();
+        core::hint::black_box(carousel.release_gesture(swipe, 300, 300, 450));
+        core::hint::black_box(carousel.take_change());
         carousel.drag_start();
         carousel.drag_move(-72);
         let idx = carousel.drag_end(-500);
@@ -1535,7 +1596,14 @@ fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
 
     // 21. V6 react-dropzone 深度防閃爍與檔案線性生命週期 0GC
     let mut dropzone = DropzoneEngine::<4>::new(DropzoneConfig::default());
+    let mut external = bricks_behavior::ExternalDrop::default();
     measure_zero_gc("v6_react_dropzone_cycle", 2_000, || {
+        external.drag_over(true, Some(bricks_behavior::DropLocation::default()));
+        core::hint::black_box(external.deliver(
+            true,
+            core::hint::black_box(&["application/pdf"]),
+            |_, types| types[0],
+        ));
         let _ = dropzone.drag_enter(true);
         let _ = dropzone.drag_leave();
         if let Ok(fid) = dropzone.accept_file(4_096, EXT_PDF, None) {
@@ -1610,13 +1678,17 @@ fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
     let mut rate = RateEngine::new(5, true, false).unwrap();
     let mut tp = TimePickerEngine::new(14, 30, 0, false).unwrap();
     let mut tp_buf = [0u8; 11];
-    let mut rs = RangeSliderEngine::new(0, 10_000, 100, 500, 1_500, 5_000).unwrap();
+    let mut rs = RangeSliderEngine::new(0, 10_000, 100, 500, 1_500, 5_000)
+        .unwrap()
+        .with_marks(&[2125, 2180, 2200, 2235])
+        .unwrap();
     measure_zero_gc("v7_rate_time_range_slider", 2_000, || {
         let _ = rate.step_key(true);
         let _ = rate.step_key(false);
         tp.step_minute(1);
         let tl = tp.format_into(&mut tp_buf);
         let r = rs.set_thumb(RangeThumb::Start, 2_200);
+        core::hint::black_box(rs.step_active(-2));
         core::hint::black_box((tl, r));
     });
 
