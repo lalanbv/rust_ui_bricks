@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["rust-ui-bricks", "workbench", "bricks-egui", "bricks-iced"]
+members = ["rust-ui-bricks", "workbench", "bricks-egui", "bricks-gtk4", "bricks-iced"]
 exclude = ["bricks-tauri"]
 default-members = ["rust-ui-bricks", "workbench", "bricks-egui"]
 

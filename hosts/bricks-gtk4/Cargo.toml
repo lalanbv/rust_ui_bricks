@@ -1,0 +1,22 @@
+[package]
+name = "bricks-gtk4"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+bricks-resolve.workspace = true
+bricks-tokens.workspace = true
+bricks-components.workspace = true
+bricks-adapters.workspace = true
+bricks-behavior.workspace = true
+gtk4 = "=0.11.5"
+
+[dev-dependencies]
+bricks-workbench.workspace = true
+relm4 = { version = "=0.11.0", default-features = false }
+stats_alloc = "=0.1.10"
