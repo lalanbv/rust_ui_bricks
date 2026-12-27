@@ -36,12 +36,21 @@ impl MotionTimeline {
         }
     }
 
+    /// <summary>零代表初始狀態，最大值保留。額滿時保留最後一條仍可推進或取消的時間軸。</summary>
+    fn advance_generation(&mut self) -> Result<(), BricksError> {
+        if self.generation >= u64::MAX - 1 {
+            return Err(BricksError::quota("motion.generation_exhausted"));
+        }
+        self.generation += 1;
+        Ok(())
+    }
+
     /// 重設時間軸至指定有限值並推進世代，使任何舊回呼自然失效。
     pub fn reset(&mut self, value: f32) -> Result<u64, BricksError> {
         if !value.is_finite() {
             return Err(BricksError::invalid("motion.non_finite"));
         }
-        self.generation = self.generation.saturating_add(1);
+        self.advance_generation()?;
         self.from = value;
         self.to = value;
         self.current = value;
@@ -73,7 +82,7 @@ impl MotionTimeline {
         if !target.is_finite() || !self.current.is_finite() {
             return Err(BricksError::invalid("motion.non_finite"));
         }
-        self.generation = self.generation.saturating_add(1);
+        self.advance_generation()?;
         self.from = self.current;
         self.to = target;
         self.elapsed_ms = 0;
@@ -116,5 +125,33 @@ impl MotionTimeline {
         }
         self.phase = MotionPhase::Cancelled;
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// <summary>最後一代仍可完成或取消。上限後不能重用舊世代，也不能原地破壞運行中的動效。</summary>
+    #[test]
+    fn exhausted_motion_preserves_the_last_timeline() -> Result<(), BricksError> {
+        let mut timeline = MotionTimeline::new(2.0);
+        timeline.generation = u64::MAX - 2;
+        let last = timeline.start(7.0, 50, false)?;
+        assert_eq!(last, u64::MAX - 1);
+        assert!(!timeline.tick(last, 20));
+        let before = timeline;
+        let exhausted = Err(BricksError::quota("motion.generation_exhausted"));
+        assert_eq!(timeline.start(9.0, 20, true), exhausted);
+        assert_eq!(timeline, before);
+        assert_eq!(timeline.reset(0.0), exhausted);
+        assert_eq!(timeline, before);
+        let mut cancelled = timeline;
+        assert!(cancelled.cancel(last));
+        assert!(!cancelled.tick(last, u32::MAX));
+        assert!(timeline.tick(last, 30));
+        assert!(!timeline.cancel(last));
+        assert_eq!(timeline.value(), 7.0);
+        Ok(())
     }
 }
