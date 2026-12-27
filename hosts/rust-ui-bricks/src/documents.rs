@@ -1,7 +1,10 @@
 //! 本機附件清單。只檢查容量、副檔名與檔頭，不解析文件，也不傳輸內容。
 use crate::{
     View,
-    behavior::{DropRejectionReason, DropzoneConfig, DropzoneEngine, EXT_PDF, EXT_PNG},
+    behavior::{
+        DropLocation, DropRejectionReason, DropzoneConfig, DropzoneEngine, EXT_PDF, EXT_PNG,
+        ExternalDrop,
+    },
     skin::*,
     tokens::UploadFileId,
 };
@@ -63,6 +66,7 @@ impl From<DropRejectionReason> for DocumentError {
 /// <summary>每次操作分別回報點擊、拖入成功與失敗件數，以及移除的項目。</summary>
 #[derive(Default, Debug)]
 pub struct DropEvent {
+    pub location: Option<DropLocation>,
     pub clicked: bool,
     pub accepted: usize,
     pub rejected: usize,
@@ -71,6 +75,7 @@ pub struct DropEvent {
 }
 /// <summary>固定件數的 PDF 與 PNG 附件。每件上限 10 MiB，接受後保留路徑或共用位元組。</summary>
 pub struct Documents<const N: usize = 4> {
+    external: ExternalDrop,
     zone: DropzoneEngine<N>,
     files: Vec<Document>,
 }
@@ -78,6 +83,7 @@ impl<const N: usize> Default for Documents<N> {
     /// <summary>使用同一容量設定建立驗證器和附件清單。</summary>
     fn default() -> Self {
         Self {
+            external: ExternalDrop::default(),
             zone: DropzoneEngine::new(DropzoneConfig {
                 max_files: N,
                 min_size_bytes: 8,
@@ -209,12 +215,34 @@ impl Sheet<'_> {
         let t = self.t;
         let (x, y, w, h) = b;
         if w < 48 || h < 72 {
+            files.external.leave();
             return event;
         }
         let on = self.ui.is_enabled()
             && self.ui.memory(|m| m.allows_interaction(self.ui.layer_id()))
             && self.ui.rect_contains_pointer(self.rect(b));
-        let hovered = on && self.ui.input(|i| !i.raw.hovered_files.is_empty());
+        let origin = self.rect(b).min;
+        let location = self.ui.input(|i| {
+            if i.raw.hovered_files.is_empty() && i.raw.dropped_files.is_empty() {
+                return None;
+            }
+            let p = i.pointer.hover_pos()?;
+            let local = (p - origin) / self.zoom;
+            let m = i.modifiers;
+            Some(DropLocation {
+                window: (p.x.round() as i32, p.y.round() as i32),
+                local: (local.x.round() as i32, local.y.round() as i32),
+                shift: m.shift,
+                alt: m.alt,
+                ctrl: m.ctrl,
+                command: m.command,
+            })
+        });
+        let active = files.external.drag_over(on, location);
+        let hovered = active
+            && self
+                .ui
+                .input(|i| !i.raw.hovered_files.is_empty() && i.raw.dropped_files.is_empty());
         self.tile(b, 15, if hovered { t.chosen } else { t.faint }, CLEAR);
         let edge = if hovered { t.blue } else { t.edge };
         for top in [y, y + h] {
@@ -270,11 +298,18 @@ impl Sheet<'_> {
         };
         self.fitted((x + 9, y + h - 38, w - 18, 22), &note, 12.3, false, t.dim);
         event.clicked = self.click(b, hint);
-        if on {
-            for file in self
+        if active && self.ui.input(|i| !i.raw.dropped_files.is_empty()) {
+            let incoming = self
                 .ui
-                .input_mut(|i| std::mem::take(&mut i.raw.dropped_files))
-            {
+                .input_mut(|i| std::mem::take(&mut i.raw.dropped_files));
+            let Some((position, incoming)) = files
+                .external
+                .deliver(on, incoming, |pos, items| (pos, items))
+            else {
+                return event;
+            };
+            event.location = Some(position);
+            for file in incoming {
                 let result = match (file.path, file.bytes) {
                     (Some(path), _) => files.add_path(path),
                     (_, Some(bytes)) => files.add_bytes(&file.name, bytes),

@@ -381,6 +381,10 @@ fn numeric_controls() -> Result<()> {
     assert_eq!(s.range.range(), (65, 80));
     s.press(Key::ArrowLeft);
     assert_eq!(s.range.range(), (60, 80));
+    s.press(Key::PageDown);
+    assert_eq!(s.range.range(), (40, 80));
+    s.press(Key::PageUp);
+    assert_eq!(s.range.range(), (60, 80));
     s.click("增加分鐘")?;
     assert_eq!(s.time.minute(), 0);
     s.click("增加小時")?;

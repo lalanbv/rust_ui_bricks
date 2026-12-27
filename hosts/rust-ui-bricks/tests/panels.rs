@@ -6,6 +6,115 @@ use rust_ui_bricks::{
 };
 use support::{Result, Window};
 
+/// <summary>MAN-25、MAN-P、MAN-Q、MAN-U。從公開表格的實際把手拖曳，核對是否交付、是否連動鄰欄。</summary>
+#[test]
+fn native_column_grip_obeys_scroll_and_cancellation() -> Result<()> {
+    use rust_ui_bricks::egui::{PointerButton, vec2};
+    let mut w = Window::new(Table::<2>::new(2), |table, ui| {
+        ui.table_rows(
+            &["目的地", "班次"],
+            &[[Cell::text("海岸"), Cell::text("早班")]],
+            table,
+        );
+    });
+    let p = w.rect("調整欄寬 · 目的地")?.center();
+    let [a, b] = w.state.column_widths();
+    for event in [
+        Event::WindowFocused(false),
+        Event::PointerGone,
+        Window::<Table<2>>::key(Key::Escape, true),
+        Window::<Table<2>>::key(Key::Tab, true),
+    ] {
+        w.interrupted_drag(p, p + vec2(24., 0.), PointerButton::Primary, vec![event]);
+        assert!(w.state.take_resize().is_none());
+        assert_eq!(w.state.column_widths(), [a, b]);
+    }
+    w.interrupted_drag(p, p + vec2(24., 0.), PointerButton::Secondary, vec![]);
+    assert_eq!(w.state.column_widths(), [a, b]);
+    w.drag(p, p + vec2(24., 0.));
+    assert_eq!(w.state.column_widths(), [a + 24, b - 24]);
+    let event = w.state.take_resize().ok_or("缺少欄寬變更")?;
+    assert_eq!(
+        (event.key.0, event.old_px, event.new_px),
+        (1, a as u32, a as u32 + 24)
+    );
+    assert!(w.state.take_resize().is_none());
+    w.click("調整欄寬 · 目的地")?;
+    w.press(Key::ArrowLeft);
+    assert_eq!(w.state.column_widths(), [a + 16, b - 16]);
+    w.width = 278.;
+    let p = w.rect("調整欄寬 · 目的地")?.center();
+    let [a, b] = w.state.column_widths();
+    w.drag(p, p + vec2(20., 0.));
+    assert_eq!(w.state.column_widths(), [a + 20, b]);
+    Ok(())
+}
+
+/// <summary>MAN-28。取消和非主按鍵不能留下改動，窄窗直排返回後可以用鍵盤再次調整。</summary>
+#[test]
+fn interrupted_split_never_writes_back() -> Result<()> {
+    use rust_ui_bricks::egui::{PointerButton, vec2};
+    let mut w = Window::new(154, |width, ui| {
+        ui.split_pane("可調整", width, 95, |index, col| {
+            col.title(["路線", "摘要"][index])
+        });
+    });
+    let p = w.rect("調整分欄")?.center();
+    for event in [
+        Event::WindowFocused(false),
+        Event::PointerGone,
+        Window::<i32>::key(Key::Escape, true),
+        Window::<i32>::key(Key::Tab, true),
+    ] {
+        w.interrupted_drag(p, p + vec2(39., 0.), PointerButton::Primary, vec![event]);
+        assert_eq!(w.state, 154);
+    }
+    w.interrupted_drag(p, p + vec2(39., 0.), PointerButton::Secondary, vec![]);
+    assert_eq!(w.state, 154);
+    w.width = 170.;
+    w.frame(vec![]);
+    w.width = 420.;
+    w.click("調整分欄")?;
+    w.press(Key::ArrowRight);
+    assert_eq!(w.state, 162);
+    Ok(())
+}
+
+/// <summary>MAN-31、MAN-32。真實桌面事件順序中的失焦、離開、取消和斜拖都不能翻頁。</summary>
+#[test]
+fn interrupted_carousel_stays_on_the_current_page() -> Result<()> {
+    use rust_ui_bricks::{
+        Cover, Slide,
+        egui::{PointerButton, vec2},
+    };
+    let mut w = Window::new(0usize, |page, ui| {
+        ui.carousel(
+            &[
+                Slide::new(Cover::Snow, "雪山", "清晨"),
+                Slide::new(Cover::Sea, "海岸", "午後"),
+                Slide::new(Cover::Valley, "山谷", "傍晚"),
+            ],
+            page,
+        );
+    });
+    let p = w.rect("滑動輪播")?.center();
+    for event in [
+        Event::WindowFocused(false),
+        Event::PointerGone,
+        Window::<usize>::key(Key::Escape, true),
+        Window::<usize>::key(Key::Tab, true),
+    ] {
+        w.interrupted_drag(p, p + vec2(-78., 0.), PointerButton::Primary, vec![event]);
+        assert_eq!(w.state, 0);
+    }
+    w.interrupted_drag(p, p + vec2(-78., 0.), PointerButton::Secondary, vec![]);
+    w.drag(p, p + vec2(-78., 99.));
+    assert_eq!(w.state, 0);
+    w.drag(p, p + vec2(-78., 0.));
+    assert_eq!(w.state, 1);
+    Ok(())
+}
+
 /// <summary>背景及退出不得誤刪，取消與確認都只觸發一次。</summary>
 #[test]
 fn explicit_decision() -> Result<()> {

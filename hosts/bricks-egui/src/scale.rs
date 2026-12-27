@@ -201,6 +201,10 @@ pub fn scale_with_palette(
                     Event::PointerMoved(pos) => {
                         if let Some(d) = &mut drag {
                             d.move_to(*editor, pos.x - area.left(), w);
+                            if focused != Some(d.handle()) {
+                                focused = Some(d.handle());
+                                request = focused;
+                            }
                         }
                     }
                     Event::PointerButton {
@@ -216,8 +220,20 @@ pub fn scale_with_palette(
                             changes.push(change);
                         }
                     }
-                    Event::PointerGone | Event::WindowFocused(false) => {
+                    Event::PointerGone
+                    | Event::WindowFocused(false)
+                    | Event::Touch {
+                        phase: egui::TouchPhase::Cancel,
+                        ..
+                    }
+                    | Event::Key {
+                        key: Key::Tab,
+                        pressed: true,
+                        ..
+                    } => {
                         drag = None;
+                        request = None;
+                        focused = None;
                     }
                     Event::Key {
                         key: Key::Escape,
@@ -234,11 +250,22 @@ pub fn scale_with_palette(
                         modifiers,
                         ..
                     } if !modifiers.command && !modifiers.alt && !modifiers.ctrl => {
+                        let action = match editor.value() {
+                            #[cfg(feature = "range_slider")]
+                            ScaleValue::Range(s) => match key {
+                                Key::PageUp => Some((ScaleKey::Increase, 4)),
+                                Key::PageDown => Some((ScaleKey::Decrease, 4)),
+                                _ => shortcut(*key)
+                                    .map(|k| (k, if modifiers.shift { s.shift_step } else { 1 })),
+                            },
+                            #[cfg(feature = "rate")]
+                            ScaleValue::Stars(_) => shortcut(*key).map(|k| (k, 1)),
+                        };
                         if let Some(handle) = focused
-                            && let Some(key) = shortcut(*key)
+                            && let Some((key, steps)) = action
                         {
                             drag = None;
-                            if let Some(change) = editor.key(handle, key) {
+                            if let Some(change) = editor.key_steps(handle, key, steps) {
                                 changes.push(change);
                             }
                             return false;
@@ -310,6 +337,13 @@ pub fn scale_with_palette(
                 [point(a), point(b)],
                 Stroke::new(7_f32, if enabled { accent } else { color(pal.edge) }),
             );
+            let (low, high) = s.bounds();
+            for &mark in s.marks() {
+                let ratio = ((f64::from(mark) - f64::from(low))
+                    / (f64::from(high) - f64::from(low))) as f32;
+                let x = pad + lane.width() * if s.rtl { 1. - ratio } else { ratio };
+                painter.circle_filled(point(x), 1.5, color(pal.surface));
+            }
             for (handle, name, x, value) in [
                 (ScaleHandle::First, "下限", a, lo),
                 (ScaleHandle::Last, "上限", b, hi),

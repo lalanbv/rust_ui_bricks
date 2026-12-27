@@ -1,5 +1,6 @@
 //! 以山脊、日輪、漸層及圖示筆畫繪製風景。沒有外部圖片和網路請求。
 use super::skin::*;
+use crate::behavior::EdgeGesture;
 use egui::{ColorImage, TextureHandle, TextureOptions};
 /// <summary>以峰頂和兩個山腳建立山脊。降雪高度隨到峰頂的水平距離而改變。</summary>
 fn mountain(x: f32, y: f32, ridge: [f32; 4], snow: f32, base: Ink, ice: Ink) -> Option<Ink> {
@@ -261,21 +262,42 @@ impl Sheet<'_> {
         );
         let r = s.hit((57, top + 13, 297, 216), "滑動輪播", Sense::drag());
         // 放開當幀已沒有按下起點。拖動期間就把累積位移存到核心，放開只提交一次。
-        if r.drag_started() {
-            model.drag_start();
-        }
-        if r.dragged() {
-            model.drag_move(
-                model
-                    .drag_delta_px()
-                    .saturating_add((r.drag_delta().x / s.zoom).round() as i32),
-            );
-        }
-        if r.drag_stopped() {
-            model.drag_end(0);
-        }
-        if !s.ui.input(|i| i.focused) {
+        let capture = id.with("swipe");
+        let now = s.ui.input(|i| (i.time * 1000.) as u64);
+        let primary = egui::PointerButton::Primary;
+        let mut active =
+            s.ui.data_mut(|d| d.remove_temp::<(egui::Pos2, f32, EdgeGesture)>(capture));
+        let released = r.drag_stopped_by(primary);
+        if !r.enabled() || !s.ui.input(|i| i.focused) || crate::order::drag_interrupted(s.ui, true)
+        {
             model.drag_cancel();
+        } else {
+            if r.drag_started_by(primary)
+                && let Some(start) = s.ui.input(|i| i.pointer.press_origin())
+            {
+                model.drag_start();
+                active = Some((start, s.zoom, EdgeGesture::new(now)));
+            }
+            if let Some((start, zoom, mut swipe)) = active
+                && zoom == s.zoom
+                && model.is_dragging()
+                && (released || r.dragged_by(primary))
+                && let Some(pos) = r.interact_pointer_pos()
+            {
+                let delta = (pos - start) / zoom;
+                let dx = delta.x.round() as i32;
+                let horizontal = swipe.sample(dx, delta.y.round() as i32, now);
+                if horizontal == Some(false) {
+                    model.drag_cancel();
+                } else if released {
+                    model.release_gesture(swipe, 385, 125, 450);
+                } else {
+                    model.drag_move(dx);
+                    s.ui.data_mut(|d| d.insert_temp(capture, (start, zoom, swipe)));
+                }
+            } else {
+                model.drag_cancel();
+            }
         }
 
         for (x, dir, name) in [(39, -1, "上一張"), (372, 1, "下一張")] {
