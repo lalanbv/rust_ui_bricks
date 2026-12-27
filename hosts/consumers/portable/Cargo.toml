@@ -1,0 +1,40 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "bricks-portable-consumer"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[profile.dev]
+debug = 0
+
+[features]
+default = ["core"]
+core = ["dep:bricks-components"]
+egui = ["dep:bricks-egui"]
+iced = ["dep:bricks-iced"]
+
+forms = [
+    "bricks-components?/range_slider", "bricks-egui?/range_slider", "bricks-iced?/range_slider",
+    "bricks-components?/rate", "bricks-egui?/rate", "bricks-iced?/rate",
+    "bricks-components?/segmented_control", "bricks-egui?/segmented_control", "bricks-iced?/segmented_control",
+    "bricks-components?/number_stepper", "bricks-egui?/number_stepper", "bricks-iced?/number_stepper",
+    "bricks-components?/date_picker", "bricks-egui?/date_picker", "bricks-iced?/date_picker",
+    "bricks-components?/date_range_picker", "bricks-egui?/date_range_picker", "bricks-iced?/date_range_picker",
+    "bricks-components?/otp_input", "bricks-egui?/otp_input", "bricks-iced?/otp_input",
+    "bricks-components?/combobox", "bricks-egui?/combobox", "bricks-iced?/combobox",
+    "bricks-components?/checkbox", "bricks-egui?/checkbox", "bricks-iced?/checkbox",
+    "bricks-components?/radio_group", "bricks-egui?/radio_group", "bricks-iced?/radio_group",
+    "bricks-components?/select", "bricks-egui?/select", "bricks-iced?/select",
+    "bricks-components?/slider", "bricks-egui?/slider", "bricks-iced?/slider",
+    "bricks-components?/textarea", "bricks-egui?/textarea", "bricks-iced?/textarea",
+    "bricks-components?/password", "bricks-egui?/password", "bricks-iced?/password",
+    "bricks-components?/text_field", "bricks-egui?/text_field", "bricks-iced?/text_field",
+]
+
+[dependencies]
+bricks-components = { path = "../../../crates/bricks-components", optional = true, default-features = false, features = ["button", "switch", "badge"] }
+bricks-egui = { path = "../../bricks-egui", optional = true, default-features = false, features = ["button", "switch", "badge"] }
+bricks-iced = { path = "../../bricks-iced", optional = true, default-features = false, features = ["button", "switch", "badge"] }
