@@ -79,14 +79,14 @@ def main():
         bundle(source, TITLE)
         intro = (
             "Rust UI Bricks（鏽磚） · Apple 晶片 macOS 本機開發預覽。雙擊 Rust UI Bricks（鏽磚）即可使用。\n"
-            "從同一視窗切換展廳、工作台、紀錄瀏覽器、設定中心、元件圖鑑、自定義工坊和範本。窄窗請按品牌旁的選單。\n"
-            "自定義工坊可暫停標誌動畫、調整播放位置和切換明暗主題。系統減少動作優先。\n"
-            "將一份 256 KiB 內的本地 SVG 拖入工坊，即可預覽圖形或動畫。換圖失敗會保留原圖，關閉工坊即釋放。\n"
-            "按 ⌘K 搜尋目的地、主題或頁面。設定和紀錄提供各自的工作命令。\n"
+            "主導覽提供元件圖鑑、元件展廳、範例工作台與設定中心。窄窗請按品牌旁的選單。\n"
+            "在設定中心統一儲存外觀。圖鑑內的向量圖片元件可暫停標誌動畫及調整播放位置。系統減少動作優先。\n"
+            "將一份 256 KiB 內的本地 SVG 拖入向量預覽，即可預覽圖形或動畫。換圖失敗會保留原圖，切換元件即釋放。\n"
+            "按 ⌘K 搜尋目的地、設定或頁面。設定中心提供工作區命令。\n"
             "工作台可拖曳卡片，也可聚焦標題後用空白鍵取放、方向鍵移動。按 ⌘S 才會儲存。\n"
             "設定和工作台沿用 ~/.rust-ui-bricks 內的 settings.json 和 board-journey.json。\n"
-            "紀錄使用示範資料，選取可跨頁保留，確認匯出後才會建立本機檔案。\n"
-            "在元件圖鑑搜尋元件並複製完整程式碼。在範本試用空間預約、旅程偏好、日期和材質。\n"
+            "在圖鑑搜尋資料表、分頁或工作區入口即可個別取用。\n"
+            "在元件圖鑑搜尋元件並複製完整程式碼。在範例工作台試用空間預約、旅程偏好、日期和材質。\n"
             "機票、附件與預約只作本機示範。程式使用 egui 0.33.3，只有本機臨時簽章，未經 Apple 公證。\n"
         )
         (source / "使用說明.txt").write_text(intro, encoding="utf-8")
@@ -101,7 +101,7 @@ def main():
             # 除了畫面尺寸，逐頁對比解壓後的實際畫面，防止所有路徑誤開同一頁。
             for narrow in (False, True):
                 seen = set()
-                for page in ("home","board","records","settings","catalog","studio","dashboard","preferences","dates","surfaces","bricks.seat_map"):
+                for page in ("home","board","bricks.data_table","bricks.combobox","settings","catalog","vector","bricks.account","bricks.combo.flight","dashboard","preferences","dates","surfaces","bricks.seat_map"):
                     shot = Path(extracted) / (page + ".png")
                     flag = "--capture-narrow" if narrow else "--capture-page"
                     subprocess.run([executable,flag,page,shot],check=True,timeout=30)

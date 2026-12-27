@@ -170,7 +170,7 @@ def verify(root):
     print("同一個外部專案已用單一相依建置設定中心")
     (project / "src/main.rs").write_bytes((root / "examples/workspace.rs").read_bytes())
     cargo(project, "build", "--locked", "-q")
-    print("外部專案已建置共用主頁、設定和紀錄頁的原生工作區")
+    print("外部專案已建置共用主頁及設定中心的原生工作區")
     (project / "src/main.rs").write_bytes((root / "examples/records.rs").read_bytes())
     cargo(project, "build", "--locked", "-q")
     print("單一相依紀錄瀏覽器建置成功")
@@ -216,11 +216,11 @@ def verify(root):
     executables = {}
     for template, original in (("preferences", root / "examples/preferences.rs"),
                                ("dates", root / "examples/dates.rs"),
-                               ("bricks.combobox", bins / "picker.rs"),
-                               ("bricks.segmented_control", bins / "flight.rs"),
-                               ("bricks.number_stepper", bins / "flight.rs"),
-                               ("bricks.range_slider", bins / "fare.rs"),
-                               ("bricks.rate", bins / "fare.rs"),
+                               ("bricks.combobox", bins / "combo.rs"),
+                               ("bricks.segmented_control", bins / "segment.rs"),
+                               ("bricks.number_stepper", bins / "number_stepper.rs"),
+                               ("bricks.range_slider", bins / "range_slider.rs"),
+                               ("bricks.rate", bins / "rating.rs"),
                                ("board", root / "examples/board.rs"),
                                ("workspace", root / "examples/workspace.rs")):
         generated = root.parent / ("新應用 " + template)

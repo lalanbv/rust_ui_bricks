@@ -127,8 +127,8 @@ case ${1:-} in
             verify_bricks_windows
         fi
         ;;
-    ""|app|home|bento|settings|records|workspace|board|surfaces|preferences|dates|catalog|dashboard|templates|studio|quick-start|bento-start)
-        page=${1:-home}
+    ""|app|home|bento|settings|records|workspace|board|surfaces|preferences|dates|catalog|dashboard|templates|studio|vector|quick-start|bento-start)
+        page=${1:-app}
         if (( $# > 0 )); then
             shift
         fi
@@ -190,7 +190,7 @@ case ${1:-} in
         cargo run --locked --manifest-path "$manifest" -p "bricks-$1" --example "${1}_${2}"
         ;;
     *)
-        print -u2 '用法  hosts/run.zsh {egui|gtk4|iced|gpui|tauri} {settings|records} 或 hosts/run.zsh {app|pairs|quick-start|bento-start|bento|settings|records|workspace|board|surfaces|preferences|dates|catalog|dashboard|kit|relm4|core|lifecycle|portable|portable-kit|test|check|windows|latency|package|mac-kit|mac-preview|verify-svg}'
+        print -u2 '用法  hosts/run.zsh {egui|gtk4|iced|gpui|tauri} {settings|records} 或 hosts/run.zsh {app|pairs|quick-start|bento-start|home|bento|settings|records|workspace|board|surfaces|preferences|dates|catalog|dashboard|vector|kit|relm4|core|lifecycle|portable|portable-kit|test|check|windows|latency|package|mac-kit|mac-preview|verify-svg}'
         exit 2
         ;;
 esac

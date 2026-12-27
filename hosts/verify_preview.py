@@ -376,11 +376,13 @@ def verify_catalog(log):
                       else "已讀回單一匯出檔，共六筆，預約時間及狀態逐筆相符")
             if body.splitlines().count(marker) != 1:
                 raise ValueError(f"封裝版缺失讀回結果 {name}")
-    if catalog.strip().splitlines() != ["圖鑑 89 個登錄項目，89 項複製內容一致", "圖鑑排版 63 份原生範例，360、700、1120 點"]:
+    # 既有交付紀錄保留原數量。只接受同一代的圖鑑與外部工程證據，兩者不可混用。
+    copied, programs = (89, 63) if "圖鑑排版 63 份" in catalog else (118, 118)
+    if catalog.strip().splitlines() != [f"圖鑑 89 個登錄項目，{copied} 項複製內容一致", f"圖鑑排版 {programs} 份原生範例，360、700、1120 點"]:
         raise ValueError("圖鑑的複製或寬度檢查證據缺失")
     for block, marker in [
         (tests, "單一相依的空間預約面板通過三種視窗檢查、座位聯動、提交與紀錄搜尋"),
-        (kit, "外部專案僅依賴原生元件庫，63 份圖鑑範例全部完成建置"),
+        (kit, f"外部專案僅依賴原生元件庫，{programs} 份圖鑑範例全部完成建置"),
         (kit, "九個範本共用編譯目錄，交替建置後各自保留獨立執行檔"),
         (kit, "航程分段與整數步進器已各自用圖鑑建立單一相依專案"),
         (kit, "日期範本已用單一相依建置，未引入設定工作台"),
