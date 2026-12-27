@@ -10,6 +10,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "bricks-list-data"
+version = "0.1.0"
+dependencies = [
+ "bricks-tokens",
+]
+
+[[package]]
 name = "bricks-resolve"
 version = "0.1.0"
 dependencies = [
