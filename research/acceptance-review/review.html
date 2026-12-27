@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>鏽磚 · 工程驗收盤點</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f1,#161d1b);--ink:light-dark(#172c27,#e1ece8);--dim:light-dark(#505f5a,#afc3bb);--line:light-dark(#cbd4ce,#425950);--paper:light-dark(#fff,#1c2924);--tone:light-dark(#146350,#8bdcc0);--warm:light-dark(#894018,#ffd3a2);font:16px/1.55 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+*{box-sizing:border-box}body{margin:auto;max-width:1120px;padding:clamp(16px,4vw,52px);overflow-wrap:anywhere}
+header,nav,.facts,.pair{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+header{justify-content:space-between;color:var(--dim);border-bottom:1px solid var(--line);padding-bottom:16px}
+header b{color:var(--tone);letter-spacing:.08em}h1{font-size:clamp(27px,4vw,42px);letter-spacing:.03em;margin:.75em 0 .2em}
+p{margin:.4em 0}header,p,.muted,footer{color:var(--dim)}.facts{margin:24px 0;gap:0;border-block:1px solid var(--line)}
+.facts>div{flex:1 1 150px;padding:16px 8px 16px 0;font-size:.93rem;color:var(--dim)}
+.facts b{display:block;font-size:1.65rem;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+nav{gap:6px;margin:24px 0 16px}button,select,input{color:var(--ink);background:var(--paper);font:inherit;min-width:0;max-width:100%;border-radius:8px;border:1px solid var(--line);padding:9px 12px;min-height:46px}
+button,summary,select{cursor:pointer}button:disabled{opacity:.55;cursor:auto}button[aria-pressed=true]{background:var(--tone);color:var(--paper);border-color:var(--tone);font-weight:600}
+:focus-visible{outline:3px solid var(--tone);outline-offset:3px}
+form{display:grid;grid-template-columns:2.1fr repeat(3,1fr);gap:12px;align-items:end}
+form.cases{grid-template-columns:2fr 1fr}label{font-size:.88rem;color:var(--dim)}label>*{font-size:1rem;display:block;margin-top:4px;width:100%}
+[hidden]{display:none!important}.pair{justify-content:space-between;margin-top:22px}output{font-variant-numeric:tabular-nums}
+details{border-bottom:1px solid var(--line)}summary{display:grid;grid-template-columns:minmax(0,1fr) 7rem minmax(9rem,24%) 1rem;gap:16px;align-items:center;list-style:none;padding:15px 12px}
+summary::-webkit-details-marker{display:none}summary:after{content:'＋';color:var(--tone)}details[open] summary:after{content:'−'}
+summary:hover,details[open]{background:var(--paper)}summary strong{display:block;font-weight:600}small{font-size:.88rem}
+small,.tag{color:var(--dim)}.gap{color:var(--warm)}.trace{color:var(--tone)}dl{margin:0;padding:0 12px 18px;display:grid;grid-template-columns:8rem 1fr;gap:9px}
+dt{color:var(--dim)}dd{margin:0}#results{margin-top:10px;border-top:1px solid var(--line)}footer{margin:28px 0;font-size:.9rem}
+@media(max-width:800px){form{grid-template-columns:1fr 1fr}summary{grid-template-columns:minmax(0,1fr) auto 1rem;gap:6px}.tag{display:none}}
+@media(max-width:520px){form,form.cases,dl{grid-template-columns:1fr}dl{gap:3px}dd{margin-bottom:9px}.facts>div{flex-basis:50%}summary{padding:12px 3px;grid-template-columns:1fr 1rem}summary:after{grid-column:2;grid-row:1/3}summary>span{grid-column:1}.pair{margin-top:14px}nav button{flex:auto;padding-inline:8px}}
+#openScreens{margin-inline-start:auto;color:var(--tone);font-weight:600}
+#viewer{color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:clamp(14px,3vw,26px);width:min(880px,94vw);max-width:94vw;max-height:92vh}
+#viewer::backdrop{background:#0a1818b3}
+#viewer .pair{margin-top:0}
+#viewer h2{font-size:1.18rem;margin:0}
+#viewer figure{margin:14px 0}
+#viewer figcaption{margin-bottom:12px}
+#screenImage{display:block;width:auto;max-width:100%;margin:auto;box-shadow:0 0 0 1px var(--line);border-radius:5px}
+#viewer select{flex:1}
+#viewer small{display:block;margin-top:6px}
+</style>
+</head>
+<body>
+<header><b>鏽磚　/　工程驗收</b><span id="date"></span></header>
+<main>
+<h1>還缺哪些驗收證據？</h1>
+<p>先查元件在各框架的示範流程，再按原始案例核對操作步驟與通過條件。能力推算和示範流程均不計入獨立驗收。</p>
+<section class="facts" aria-label="全部資料統計">
+<div><b id="trace"></b>有應用流程</div><div><b id="gaps"></b>待補流程證據</div>
+<div><b id="unverified"></b>待獨立驗收</div><div><b id="totalCases"></b>原始案例</div>
+</section>
+<nav aria-label="查閱範圍"><button id="components" type="button" aria-pressed="true">元件與框架</button><button id="cases" type="button" aria-pressed="false">原始案例</button><button type="button" id="openScreens" aria-haspopup="dialog">查看桌面畫面</button></nav>
+<form id="filters">
+<label>搜尋<input id="query" type="search" placeholder="名稱、識別或操作" autocomplete="off"></label>
+<label id="categoryLabel"><span id="categoryTitle">分類</span><select id="category"></select></label>
+<label id="hostLabel">框架<select id="host"></select></label>
+<label id="proofLabel">應用流程<select id="proof"><option value="">全部狀態</option><option>待補證據</option><option>有對應流程</option></select></label>
+</form>
+<div class="pair"><output id="count" aria-live="polite"></output><button type="button" id="reset">清除篩選</button></div>
+<section id="results" aria-label="符合條件的條目" tabindex="-1"></section>
+<div class="pair"><button type="button" id="back">上一頁</button><span id="page"></span><button type="button" id="next">下一頁</button></div>
+</main>
+<dialog id="viewer" aria-labelledby="viewerTitle">
+  <div class="pair"><h2 id="viewerTitle">桌面畫面</h2><button id="closeScreens" type="button">關閉</button></div>
+  <p>這些畫面取自 macOS 上的 egui 視窗。其他框架的顯示效果需分別驗證。</p>
+  <label>選擇畫面<select id="screenPicker" autofocus></select></label>
+  <figure><figcaption aria-live="polite"><span id="description"></span><small id="dimensions"></small></figcaption>
+    <img id="screenImage" alt="">
+  </figure>
+</dialog>
+<footer>資料源自元件與宿主對照表、原生架構驗收案例及本機驗收記錄。展開條目可查驗收依據。案例進度沿用原記錄的分組結論。本頁不寫入驗收結果。</footer>
+<script type="application/json" id="evidence">@@EVIDENCE@@</script>
+<script>
+'use strict';
+/// <summary>只以文字節點呈現工程資料，表格中的字元不參與組合標記。</summary>
+function byId(id){return document.getElementById(id);}
+const data=JSON.parse(byId('evidence').textContent);
+const picker=byId('screenPicker');
+const viewer=byId('viewer');
+for(const [i,screen] of data.screens.entries()){
+  picker.add(new Option(screen.title+'　·　'+screen.width+' × '+screen.height,String(i)));
+}
+/// <summary>只讀內嵌圖檔。切換畫面保留主清單的頁次與篩選，原始圖像用每點兩個像素擷取。</summary>
+function showScreen(){
+  const screen=data.screens[picker.selectedIndex];
+  const image=byId('screenImage');
+  byId('description').textContent=screen.description;
+  byId('dimensions').textContent=screen.width+' × '+screen.height+' 邏輯點　·　'+(screen.width*screen.density)+' × '+(screen.height*screen.density)+' 像素';
+  image.alt=screen.title+'。'+screen.description;
+  image.src='data:image/png;base64,'+screen.png;
+  image.style.width=screen.width+'px';
+  viewer.scrollTop=0;
+}
+picker.onchange=showScreen;
+byId('openScreens').onclick=()=>{
+  viewer.showModal();
+  showScreen();
+  picker.focus();
+};
+byId('closeScreens').onclick=()=>{viewer.close();};
+viewer.onclose=()=>{byId('openScreens').focus({preventScroll:true});};
+const total=data.items.length;
+const traced=data.items.filter(r=>{return r[4]==='有對應流程';}).length;
+byId('date').textContent=data.date+'　·　本機開發預覽';
+byId('trace').textContent=traced+' / '+total;
+byId('gaps').textContent=total-traced;
+byId('unverified').textContent=data.items.filter(r=>{return r[7]==='待驗收';}).length;
+byId('totalCases').textContent=data.tasks.length;
+const query=byId('query'),category=byId('category'),host=byId('host'),proof=byId('proof');
+let tasks=false,offset=0;
+const lengthPerPage=10;
+/// <summary>從原始資料建立篩選選項。保留工程內的分類和框架次序。</summary>
+function options(select,values){
+  select.replaceChildren(new Option('全部',''));
+  for(const value of new Set(values)){select.add(new Option(value,value));}
+}
+options(host,data.items.map(r=>{return r[3];}));
+/// <summary>逐筆列出通過條件或實際示範流程，缺少證據時明示尚未收集。</summary>
+function show(row){
+  const detail=document.createElement('details');
+  const summary=document.createElement('summary');
+  const entry=document.createElement('div');
+  const title=document.createElement('strong');
+  title.textContent=tasks?row[0]+'　'+row[1]:row[1]+'　·　'+row[3];
+  const subtitle=document.createElement('small');
+  subtitle.textContent=tasks?row[5]:row[0];
+  entry.append(title,subtitle);
+  const tag=document.createElement('span');
+  tag.className='tag';
+  tag.textContent=tasks?'分組進度':row[2];
+  const status=document.createElement('span');
+  status.textContent=tasks?row[2]:row[4];
+  if(!tasks){status.className=row[4]==='待補證據'?'gap':'trace';}
+  summary.append(entry,tag,status);
+  const content=document.createElement('dl');
+  const fields=tasks?[['目前缺口',row[3]],['前置條件',row[4]],['通過條件',row[6]],['必要證據',row[7]],['原規格',row[8]],['原始狀態',row[9]]]:
+    [['分類',row[2]],['可重跑操作',row[5]==='—'?'目前沒有登錄可重跑流程':row[5]],['能力推算',row[6]],['材質推算',row[8]],
+     ['獨立驗收',row[7]],['層級',row[9]],['核心引擎',row[10]],['規格角色',row[11]]];
+  for(const [key,value] of fields){
+    const label=document.createElement('dt'),desc=document.createElement('dd');
+    label.textContent=key;
+    desc.textContent=value;
+    content.append(label,desc);
+  }
+  detail.append(summary,content);
+  byId('results').append(detail);
+}
+/// <summary>資料範圍切換後忽略隱藏的篩選條件，頁數變少時不保留失效頁碼。</summary>
+function render(){
+  const term=query.value.trim().toLowerCase();
+  const rows=(tasks?data.tasks:data.items).filter(r=>{
+    if(category.value && category.value!==r[tasks?1:2]){return false;}
+    if(!tasks && ((host.value && host.value!==r[3])||(proof.value && proof.value!==r[4]))){return false;}
+    return !term||r.some(value=>{return value.toLowerCase().includes(term);});
+  });
+  if(offset>=rows.length){offset=0;}
+  const end=Math.min(rows.length,offset+lengthPerPage);
+  const unique=new Set(rows.map(row=>{return row[0];})).size;
+  const scope=tasks?'案例':unique+' 種元件';
+  byId('count').textContent=rows.length?scope+'　'+'第 '+(offset+1)+'–'+end+' 筆，共 '+rows.length+' 筆':'沒有符合的條目';
+  byId('results').replaceChildren();
+  for(const r of rows.slice(offset,end)){show(r);}
+  byId('back').disabled=offset===0;
+  byId('next').disabled=end===rows.length;
+  byId('page').textContent=rows.length?String(1+offset/lengthPerPage)+' / '+Math.ceil(rows.length/lengthPerPage):'';
+}
+const saved=[{term:'',category:'',offset:0},{term:'',category:'',offset:0}];
+/// <summary>保留各自的查閱條件，在元件與原始案例間切換不必重打關鍵字。</summary>
+function switchView(next){
+  saved[Number(tasks)]={term:query.value,category:category.value,offset};
+  tasks=next;
+  const restore=saved[Number(tasks)];
+  byId('components').setAttribute('aria-pressed',String(!tasks));
+  byId('cases').setAttribute('aria-pressed',String(tasks));
+  byId('hostLabel').hidden=tasks;
+  byId('proofLabel').hidden=tasks;
+  byId('filters').classList.toggle('cases',tasks);
+  byId('categoryTitle').textContent=tasks?'驗收層':'分類';
+  query.placeholder=tasks?'案例編號、操作或證據':'名稱、識別或操作';
+  options(category,(tasks?data.tasks:data.items).map(r=>{return r[tasks?1:2];}));
+  category.value=restore.category;
+  query.value=restore.term;
+  offset=restore.offset;
+  render();
+}
+byId('components').onclick=()=>{switchView(false);};
+byId('cases').onclick=()=>{switchView(true);};
+byId('filters').onsubmit=e=>{e.preventDefault();};
+byId('filters').oninput=()=>{offset=0;render();};
+/// <summary>換頁後將閱讀起點放回結果區，讓鍵盤與小螢幕使用者能接續瀏覽。</summary>
+function turn(delta){
+  offset+=delta*lengthPerPage;
+  render();
+  byId('results').focus({preventScroll:true});
+  byId('count').scrollIntoView({block:'start'});
+}
+/// <summary>清除目前分頁的條件，保留另一類資料的查閱位置。</summary>
+function reset(){
+  query.value='';
+  category.value='';
+  if(!tasks){host.value='';proof.value='';}
+  offset=0;
+  render();
+  query.focus();
+}
+byId('reset').onclick=reset;
+byId('back').onclick=()=>{turn(-1);};
+byId('next').onclick=()=>{turn(1);};
+switchView(false);
+</script>
+</body>
+</html>
