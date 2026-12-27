@@ -668,6 +668,7 @@ fn measure_submission_paths() {
 #[test]
 fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
     verify_counts();
+    list_scaling();
     measure_portable_styles();
     measure_form_controls();
     measure_submission_paths();
@@ -1103,6 +1104,48 @@ fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
             ticket
         );
         let vr = compute_virtual_range(50_000, 44, 12_340, 880, 3);
+        // 有界樹、草稿、反查索引與過期量測也計入同一完整回合。
+        use bricks_list_data::{
+            AppliedFilterSet, FilterOwnership, Join, LogicalRows, RowAccess, TreeLink,
+            TreeSelection, ValueOrder,
+        };
+        let tree = store
+            .bind_tree(
+                &order.map(|key| TreeLink {
+                    key,
+                    parent: (key != 1).then_some(1),
+                    incomplete: key == 2,
+                }),
+                2,
+            )
+            .unwrap();
+        store
+            .check_branch(&tree, 1, true, TreeSelection::Cascade)
+            .unwrap();
+        assert!(
+            tree.check(&store, 1, TreeSelection::Cascade)
+                .unwrap()
+                .incomplete
+        );
+        let empty = AppliedFilterSet::<u32, 2, 4>::new(Join::All);
+        let mut draft = store
+            .bind_filters(FilterOwnership::Controlled, empty, empty)
+            .unwrap();
+        let mut criteria = empty;
+        criteria
+            .replace(2, Join::Any, ValueOrder::Set, &[3, 1, 3])
+            .unwrap();
+        draft.edit(criteria).unwrap();
+        assert!(draft.propose(&store).unwrap().is_some());
+        draft.reset().unwrap();
+        let mut buffer = [0; 5];
+        let mut logic =
+            LogicalRows::<_, 2>::new(&order, &mut buffer, RowAccess::Paged { size: 2 }).unwrap();
+        logic.set_checked(1, true).unwrap();
+        let old = logic.measure(0).unwrap();
+        logic.focus_key(5).unwrap();
+        assert!(!logic.accept_measurement(old, 50));
+        assert!(logic.at(0).unwrap().1.selected);
         store.clear_selection();
         core::hint::black_box((hdr, ticket.ready_count, vr));
     });
@@ -1597,6 +1640,20 @@ fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
         delta = -delta;
         let _ = table.toggle_sort(2, false);
         let _ = table.toggle_sort(3, true);
+        use bricks_list_data::{SortExecution, SortKind, SortRule, SortValue};
+        let spec = table
+            .sort_spec(SortExecution::Local { complete: true }, |_| {
+                Some(SortRule::new(SortKind::Numeric))
+            })
+            .unwrap();
+        let mut indices = [0, 1, 2, 3, 4, 5, 6, 7];
+        spec.order_indices(
+            &mut indices,
+            |i| 8 - i,
+            |i, c| SortValue::Integer((i % c.0 as usize) as i64),
+        )
+        .unwrap();
+        core::hint::black_box(indices);
         let _ = table.next_page();
         let _ = table.prev_page();
         let p = table.pagination();
@@ -2336,4 +2393,95 @@ fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
     assert!(hosted.acknowledge_cleanup(last));
     hosted.finish_shutdown(None);
     rt.finish_shutdown(None);
+}
+
+/// <summary>LIST-34。資料量相關操作另列完整執行成本。獨立記錄 60 幀參考線，不以固定命令入口預算代替。</summary>
+fn measure_list(work: &str, rows: usize, mut run: impl FnMut()) {
+    const SAMPLES: usize = 200;
+    let totals = count(|| {
+        for _ in 0..SAMPLES {
+            core::hint::black_box(&mut run)();
+        }
+    });
+    assert_eq!(totals, [0; 7]);
+    let mut ns = [0u64; SAMPLES];
+    for value in &mut ns {
+        let start = Instant::now();
+        core::hint::black_box(&mut run)();
+        *value = start.elapsed().as_nanos() as u64;
+    }
+    ns.sort_unstable();
+    let late = ns.iter().filter(|&&n| n > 16_666_667).count();
+    eprintln!(
+        "[LIST SCALE] {work} rows={rows} samples={SAMPLES} counts=0/0/0/0/0/0/0 p50={}ns p99={}ns max={}ns over_60hz={late}",
+        ns[99], ns[197], ns[199]
+    );
+}
+
+/// <summary>冷資料與索引在計時外建立。第一組從掃描原始整數到完整重排，第二組從定位到取完每個掛載列的語義。</summary>
+fn list_scaling() {
+    use bricks_list_data::{
+        AppliedFilterSet, Join, LogicalRows, RowAccess, SortExecution, SortKind, SortRule,
+        SortValue, ValueOrder,
+    };
+    let mut grid = TableEngine::<2, 2>::new(32);
+    for id in 1..=2 {
+        grid.register_column(id, true, true, true, ColumnPin::None)
+            .unwrap();
+        grid.toggle_sort(id, true).unwrap();
+    }
+    let mut filter = AppliedFilterSet::<usize, 1, 4>::new(Join::All);
+    filter
+        .replace(1, Join::Any, ValueOrder::Set, &[1, 2, 3])
+        .unwrap();
+    for len in [32usize, 512, 4096] {
+        let values: Vec<_> = (0..len)
+            .map(|i| [(i * 157) % 32, (i * 113) % 509])
+            .collect();
+        let mut indices = vec![0; len];
+        measure_list("filter_sort", len, || {
+            let mut count = 0;
+            for (i, v) in core::hint::black_box(&values).iter().enumerate() {
+                if filter.matches(|c| c.matches(|n| *n == v[0] % 4)) {
+                    indices[count] = i;
+                    count += 1;
+                }
+            }
+            assert_eq!(count, len * 3 / 4);
+            let spec = grid
+                .sort_spec(SortExecution::Local { complete: true }, |_| {
+                    Some(SortRule::new(SortKind::Numeric))
+                })
+                .unwrap();
+            spec.order_indices(
+                &mut indices[..count],
+                |i| i,
+                |i, c| SortValue::Integer(values[i][c.0 as usize - 1] as i64),
+            )
+            .unwrap();
+            core::hint::black_box(&indices[..count]);
+        });
+    }
+    let keys: Vec<_> = (1u32..=100_000).collect();
+    let mut scratch = vec![0; keys.len()];
+    let mut list = LogicalRows::<_, 2>::new(
+        &keys,
+        &mut scratch,
+        RowAccess::Virtual {
+            height: 44,
+            overscan: 3,
+        },
+    )
+    .unwrap();
+    list.scroll(0, 880).unwrap();
+    list.set_checked(10, true).unwrap();
+    list.set_checked(90_001, true).unwrap();
+    let mut key = 1u32;
+    measure_list("focus_window", keys.len(), || {
+        key = (key - 1 + 3600) % 100_000 + 1;
+        let range = list.focus_key(key).unwrap().range;
+        for i in range.start_index..range.end_index_exclusive {
+            core::hint::black_box(list.at(i).unwrap());
+        }
+    });
 }

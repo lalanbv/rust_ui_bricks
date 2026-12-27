@@ -83,14 +83,42 @@ def counters(log):
             "[DROP] connected=true iters=10000 allocs=0 reallocs=0 deallocs=0" not in log or
             not re.search(r"\[DROP\] connected=false iters=10000 allocs=0 reallocs=0 deallocs=[1-9]\d*", log)):
         raise ValueError("執行期釋放帳目不符")
+    scale = re.findall(r"^\[LIST SCALE\] (\w+) rows=(\d+) samples=200 counts=0/0/0/0/0/0/0 "
+                       r"p50=(\d+)ns p99=(\d+)ns max=(\d+)ns over_60hz=(\d+)$", log, re.M)
+    if [(work, int(n)) for work,n,*_ in scale] != [
+            ("filter_sort",32),("filter_sort",512),("filter_sort",4096),("focus_window",100000)]:
+        raise ValueError("列表工作量或配置計數不符")
+    for work,n,median,p99,peak,late in scale:
+        if not int(median) <= int(p99) <= int(peak) or not 0 <= int(late) <= 200:
+            raise ValueError("列表百分位或參考幀數不符")
     for row in log.splitlines():
-        if row.startswith(("[0GC PROOF]", "[DROP]")) or "[CONTROL]" in row:
+        if row.startswith(("[0GC PROOF]", "[DROP]", "[LIST SCALE]")) or "[CONTROL]" in row:
             print(row[row.index("["):])
     print("量測", len(rows), "項，最大第 99 百分位", max(int(p99) for _, p99 in rows), "奈秒")
 
 
 # 逐項比對執行名稱，防止只用無關的新增測試補足總數。
 LIFECYCLE = {
+    "list_policies": {
+        "reset_sort_is_a_new_order",
+        "size_and_correction_do_not_share_a_policy",
+        "invalid_request_preserves_the_active_query",
+        "extending_at_a_boundary_does_not_undo_selection",
+        "focus_and_activation_are_not_checkboxes",
+        "lazy_children_never_inherit_a_past_command",
+        "tree_rejects_cycles_and_orders_siblings_atomically",
+        "typed_sort_orders_nulls_numbers_and_localized_text",
+        "remote_keeps_provider_order_and_rejects_missing_schema",
+        "independent_insertion_sort_matches_multi_column_orders",
+        "normalized_filters_own_exactly_one_request",
+        "controlled_rejection_preserves_draft_and_retires_old_authority",
+        "one_hundred_thousand_keys_outlive_the_window",
+        "accessible_page_fallback_preserves_logical_positions",
+        "redacted_diagnostics_do_not_advance_revisions",
+        "list_commands_require_negotiated_actions",
+        "adapters_project_the_same_selection_and_query",
+        "list_reload_rejects_pending_work_and_late_acks",
+    },
     "form_contract": {
         "discard_tracks_only_values_that_actually_changed",
         "accepting_the_same_station_keeps_the_error",
@@ -255,7 +283,7 @@ def verify(target, binaries, runner):
         if name == "zero_gc_proof":
             counters(log)
     probes = len(DEATHS) if target == WASI else 0
-    if total + probes < 284:
+    if total + probes < 302:
         raise ValueError("核心測試缺漏")
     print(target, "測試檔", len(binaries), "一般通過", total, "獨立預期中止", probes)
 
