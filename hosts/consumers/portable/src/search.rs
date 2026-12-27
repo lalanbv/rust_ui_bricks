@@ -31,6 +31,22 @@ const ROWS: [ComboboxOption<'static>; 3] = [
 
 /// <summary>兩個宿主都只經由再次匯出的型別取得搜尋狀態與回覆憑據。</summary>
 pub(super) fn check(_styles: Styles<'_>, ids: &mut IdAllocator) -> Result<(), BricksError> {
+    // 只引用同一個元件套件即可使用可空值及受控交付。業務鍵與顯示名稱各自保存。
+    use super::bricks::{ComboboxCatalog, ControlledCombobox};
+    let generations = [ids.next_id()?; 3];
+    let catalog = ComboboxCatalog::new(ids.next_id()?, &ROWS, &generations, &[0, 1, 2])?;
+    let mut controlled = ControlledCombobox::<&str>::new(ids.next_id()?, catalog, None)?;
+    controlled
+        .update(controlled.field().stamp().propose(Action::Input("港")))
+        .unwrap();
+    let choice = controlled
+        .update(controlled.field().stamp().propose(Action::Choose(8)))
+        .unwrap()
+        .unwrap();
+    assert!(controlled.value().is_none());
+    assert!(controlled.accept(choice).unwrap());
+    let frozen = controlled.freeze(true).unwrap();
+    assert_eq!(controlled.deliver(frozen), Ok(catalog.identity(8)));
     let mut state = ComboboxState::<String>::remote(ids.next_id()?, 3)?;
     let mut rows = ROWS;
     state
@@ -196,6 +212,15 @@ fn immediate(
     draw(&mut state, vec![click(false)]);
     assert!(state.expanded(), "清單重排不能繼承原本的按壓");
     entries.set(ROWS);
+    draw(&mut state, vec![Event::PointerMoved(pos)]);
+    // 不同版本的同鍵同位置也不能承接先前的按壓。
+    draw(&mut state, vec![click(true)]);
+    state
+        .update(state.stamp().propose(Action::Input(String::new())), &ROWS)
+        .unwrap();
+    draw(&mut state, vec![click(false)]);
+    assert!(state.expanded());
+    assert_eq!(state.confirmed(), 8);
     draw(&mut state, vec![Event::PointerMoved(pos)]);
     for pressed in [true, false] {
         draw(
