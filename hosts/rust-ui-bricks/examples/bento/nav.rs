@@ -111,22 +111,28 @@ impl Gallery {
         self.commands.close();
         self.route = route;
     }
+    /// <summary>只在前景接受一次新的快捷鍵。元件自有的對話框與選單優先於應用導覽。</summary>
+    pub(super) fn command_shortcut(&mut self, ctx: &Context) {
+        if self.route == Route::Settings || self.modal.is_some() {
+            return;
+        }
+        // 只查應用自己的 modal 會漏掉圖鑑中的元件彈層。攔截時保留原事件給擁有輸入的元件。
+        if self.commands.open_shortcut(ctx) {
+            self.sort.cancel();
+            self.modal = Some(Panel::Commands);
+        }
+    }
     /// <summary>所有次頁共用一列導覽。先交給目前頁面的編輯器處理組字與確認，再決定是否允許離頁。</summary>
     pub(super) fn subpage(&mut self, ctx: &Context, base: Palette) {
         let route = self.route;
         let mut t = base;
+        self.command_shortcut(ctx);
         let mut locked = self.modal.is_some();
         if route == Route::Settings
             && let Some(page) = &self.settings
         {
             locked |= !page.can_leave();
             t = page.preview_palette();
-        }
-        if !locked
-            && route != Route::Settings
-            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::K))
-        {
-            self.open(Panel::Commands);
         }
         let width = ctx.content_rect().width();
         let (zoom, design, inset) = Self::header_geometry(width);
@@ -272,7 +278,9 @@ impl Gallery {
     pub(super) fn overlays(&mut self, ctx: &Context, t: Palette) {
         if let Some(panel) = self.modal {
             let mut close = false;
-            let modal = egui::Modal::new(egui::Id::new("鏽磚對話框"))
+            let id = egui::Id::new("鏽磚對話框");
+            let modal = egui::Modal::new(id)
+                .area(t.modal_area(id))
                 .frame(
                     egui::Frame::popup(&ctx.style())
                         .fill(t.paper)
@@ -350,10 +358,16 @@ impl Gallery {
                     }
                 });
             if close || modal.should_close() {
-                self.commands.close();
+                if panel == Panel::Commands && self.modal == Some(Panel::Commands) {
+                    self.commands.dismiss(ctx, modal.response.layer_id);
+                } else {
+                    self.commands.close();
+                }
                 self.modal = None;
                 ctx.request_repaint();
             }
+        } else {
+            self.commands.restore_focus(ctx);
         }
         self.toast.show(ctx, t);
     }

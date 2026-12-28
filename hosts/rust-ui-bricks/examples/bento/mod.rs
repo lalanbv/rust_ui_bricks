@@ -281,11 +281,7 @@ impl Gallery {
             height += 60.;
         }
         let (_, design, base) = Self::header_geometry(width);
-        if self.modal.is_none()
-            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::K))
-        {
-            self.open(Panel::Commands);
-        }
+        self.command_shortcut(ctx);
         let mut offset = 0.;
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(t.bg))

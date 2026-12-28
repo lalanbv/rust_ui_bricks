@@ -144,6 +144,65 @@ fn commands_keyword_and_disabled() {
     assert_eq!(frame(press(Key::Enter)), (None, true));
     assert_eq!(frame(press(Key::Escape)), (None, false));
 }
+/// <summary>OVL-13、OVL-14、OVL-G。外部工程自行組合命令面板，取消時僅可交還原視口的有效來源一次。</summary>
+#[test]
+fn command_focus_returns_once_to_an_eligible_source() {
+    for case in ["正常", "停用", "移焦", "失焦", "卸載", "逾期"] {
+        let ctx = context();
+        let mut palette = CommandPalette::default();
+        let mut target = egui::Id::NULL;
+        let mut alternate = egui::Id::NULL;
+        for step in 0..8 {
+            let mut raw = input(match step {
+                2 => press(Key::K),
+                4 => press(Key::Escape),
+                _ => vec![],
+            });
+            raw.focused = step != 5 || case != "失焦";
+            let _ = ctx.run(raw, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    if case != "卸載" || step < 4 {
+                        let source =
+                            ui.add_enabled(case != "停用" || step < 5, egui::Button::new("來源"));
+                        target = source.id;
+                        if step == 1 {
+                            source.request_focus();
+                        }
+                    }
+                    let other = ui.push_id("備用", |ui| ui.button("其他輸入")).inner;
+                    alternate = other.id;
+                    if step == 5 && case == "移焦" {
+                        other.request_focus();
+                    }
+                });
+                if step == 2 {
+                    assert!(palette.open_shortcut(ctx));
+                }
+                if palette.is_open() {
+                    let modal = egui::Modal::new(egui::Id::new("測試命令")).show(ctx, |ui| {
+                        palette.content(ui, "搜尋", &["前往旅程"]);
+                    });
+                    if modal.should_close() {
+                        palette.dismiss(ctx, modal.response.layer_id);
+                    }
+                } else if step != 5 || case != "逾期" {
+                    palette.restore_focus(ctx);
+                }
+            });
+            if step == 6 {
+                let expected = match case {
+                    "正常" => Some(target),
+                    "移焦" => Some(alternate),
+                    _ => None,
+                };
+                assert_eq!(ctx.memory(|m| m.focused()), expected, "{case}");
+                ctx.memory_mut(|m| m.stop_text_input());
+            }
+        }
+        assert!(!palette.is_open());
+        assert!(ctx.memory(|m| m.focused().is_none()));
+    }
+}
 /// <summary>候選字不交給正式搜尋，輸入法確認與執行指令分兩次處理。</summary>
 #[test]
 fn commands_ime_and_stale_item() {

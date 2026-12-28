@@ -32,16 +32,108 @@ pub struct CommandPalette {
     composition: crate::controls::Composition,
     ranked: Vec<RankedCommand>,
     selected: Option<(usize, String)>,
-    restore: Option<egui::Id>,
+    restore: Option<CommandOrigin>,
+}
+/// <summary>以視口和圖層限定鍵盤來源，關閉只可交接至下一次繪製。</summary>
+struct CommandOrigin {
+    viewport: egui::ViewportId,
+    layer: egui::LayerId,
+    id: egui::Id,
+    returning: Option<(u64, egui::LayerId)>,
 }
 impl CommandPalette {
     /// <summary>開始新的搜尋回合，不沿用上次的文字或游標。</summary>
     pub fn open(&mut self) {
         self.engine.open();
+        self.restore = None;
         self.focus = true;
         self.selected = None;
         self.query.clear();
         self.composition = Default::default();
+    }
+    /// <summary>讓自訂面板與內建面板採用相同的快捷鍵和鍵盤來源。已由其他模態或選單接管時不消耗輸入。</summary>
+    pub fn open_shortcut(&mut self, ctx: &egui::Context) -> bool {
+        let shortcut = |event: &egui::Event| {
+            matches!(event, egui::Event::Key {
+                key: Key::K, pressed: true, repeat: false, modifiers, ..
+            } if modifiers.matches_exact(Modifiers::COMMAND))
+        };
+        if self.is_open()
+            || !ctx.input(|i| i.focused && i.events.iter().any(shortcut))
+            || ctx.memory(|m| m.top_modal_layer().is_some())
+            || egui::Popup::is_any_open(ctx)
+        {
+            return false;
+        }
+        // consume_key 會忽略部分額外修飾鍵。同一批事件中的其他快捷鍵要留給原本的接收者。
+        ctx.input_mut(|i| i.events.retain(|event| !shortcut(event)));
+        self.open_from(ctx);
+        true
+    }
+    /// <summary>僅保留一次開啟的焦點來源，切頁、強制關閉及下次開啟都會捨棄。</summary>
+    fn open_from(&mut self, ctx: &egui::Context) {
+        self.open();
+        if let Some(id) = ctx.memory(|m| m.focused())
+            && let Some(source) = ctx.read_response(id)
+        {
+            self.restore = Some(CommandOrigin {
+                viewport: ctx.viewport_id(),
+                layer: source.layer_id,
+                id,
+                returning: None,
+            });
+        }
+    }
+    /// <summary>取消命令後，僅在目前視口的同一模態仍掌握焦點時交還來源。選取跳頁或卸載應呼叫 close。</summary>
+    pub fn dismiss(&mut self, ctx: &egui::Context, owner: egui::LayerId) {
+        let restore = self.restore.take();
+        self.close();
+        if let Some(mut source) = restore
+            && source.returning.is_none()
+            && ctx.viewport_id() == source.viewport
+            && ctx.input(|i| i.focused)
+            && ctx.memory(|m| m.top_modal_layer() == Some(owner))
+        {
+            // 輔助技術或應用若已把焦點交給其他區域，不得追回焦點。
+            let focused = ctx.memory(|m| m.focused());
+            if focused.is_none_or(|target| {
+                ctx.read_response(target)
+                    .is_some_and(|r| r.layer_id == owner)
+            }) {
+                source.returning = Some((ctx.cumulative_frame_nr(), owner));
+                self.restore = Some(source);
+            }
+        }
+        ctx.request_repaint();
+    }
+    /// <summary>自訂命令面板收起後，在下一輪背景元件繪製完成時呼叫。略過整幀、失焦或其他操作接管即失效。</summary>
+    pub fn restore_focus(&mut self, ctx: &egui::Context) {
+        let Some((closed, owner)) = self.restore.as_ref().and_then(|r| r.returning) else {
+            return;
+        };
+        let frame = ctx.cumulative_frame_nr();
+        if frame == closed {
+            return;
+        }
+        // 上輪的遮罩仍會封鎖繪製中的來源。等來源註冊完畢才移交，避免在退出當幀搶焦點。
+        if let Some(origin) = self.restore.take()
+            && closed.checked_add(1) == Some(frame)
+            && ctx.viewport_id() == origin.viewport
+            && ctx.input(|i| i.focused && !i.pointer.any_pressed() && !i.key_pressed(Key::Tab))
+            && ctx.memory(|m| {
+                m.top_modal_layer().is_none_or(|layer| layer == owner) && m.focused().is_none()
+            })
+            && !egui::Popup::is_any_open(ctx)
+            && let Some(source) = ctx.read_response(origin.id)
+            && source.layer_id == origin.layer
+            && source.enabled()
+            && source.sense.is_focusable()
+            && source.interact_rect.is_positive()
+            && ctx.content_rect().intersects(source.interact_rect)
+        {
+            source.request_focus();
+            ctx.request_repaint();
+        }
     }
     /// <summary>目前對話框是否已開啟。</summary>
     pub fn is_open(&self) -> bool {
@@ -193,13 +285,14 @@ impl CommandPalette {
         trigger: bool,
     ) -> Option<usize> {
         let ctx = ui.ctx();
-        if !self.is_open()
-            && ui.is_enabled()
-            && ctx.memory(|m| m.allows_interaction(ui.layer_id()))
-            && (trigger || ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::K)))
+        self.restore_focus(ctx);
+        if !self.is_open() && ui.is_enabled() && ctx.memory(|m| m.allows_interaction(ui.layer_id()))
         {
-            self.open();
-            self.restore = ctx.memory(|m| m.focused());
+            if trigger {
+                self.open_from(ctx);
+            } else {
+                self.open_shortcut(ctx);
+            }
         }
         if !self.is_open() {
             return None;
@@ -207,6 +300,7 @@ impl CommandPalette {
         let mut action = None;
         let mut close = false;
         let response = egui::Modal::new(id)
+            .area(t.modal_area(id))
             .frame(
                 egui::Frame::popup(ui.style())
                     .fill(t.paper)
@@ -223,11 +317,7 @@ impl CommandPalette {
                 close = body.button("關閉").clicked();
             });
         if close || action.is_some() || response.should_close() {
-            if let Some(previous) = self.restore.take() {
-                ctx.memory_mut(|m| m.request_focus(previous));
-            }
-            self.close();
-            ctx.request_repaint();
+            self.dismiss(ctx, response.response.layer_id);
         }
         action
     }

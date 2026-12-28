@@ -26,16 +26,19 @@ impl Fixture {
     }
     /// <summary>每一回合從原生事件走完整應用程式的繪製與控制項判斷。</summary>
     fn frame(&mut self, events: Vec<Event>) -> egui::FullOutput {
+        self.window_frame(true, events)
+    }
+    /// <summary>視窗中斷及返回時，原始輸入與視口須回報同一焦點狀態。</summary>
+    fn window_frame(&mut self, focused: bool, events: Vec<Event>) -> egui::FullOutput {
         let mut input = RawInput {
+            focused,
             events,
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.viewport)),
             ..Default::default()
         };
-        input
-            .viewports
-            .entry(egui::ViewportId::ROOT)
-            .or_default()
-            .native_pixels_per_point = Some(self.scale);
+        let viewport = input.viewports.entry(egui::ViewportId::ROOT).or_default();
+        viewport.focused = Some(focused);
+        viewport.native_pixels_per_point = Some(self.scale);
         self.ctx.run(input, |ctx| {
             self.app.draw(ctx, None);
         })
@@ -79,16 +82,139 @@ impl Fixture {
     }
     /// <summary>完整按下與放開，防止測試殘留重複按鍵。</summary>
     fn press(&mut self, key: Key) {
+        self.chord(key, Modifiers::NONE);
+    }
+    /// <summary>送入含修飾鍵的實際方向與命令，鍵盤焦點由元件決定。</summary>
+    fn chord(&mut self, key: Key, modifiers: Modifiers) {
         let event = |pressed| Event::Key {
             key,
             physical_key: None,
             pressed,
             repeat: false,
-            modifiers: Modifiers::NONE,
+            modifiers,
         };
         self.frame(vec![event(true)]);
         self.frame(vec![event(false)]);
     }
+    /// <summary>逐次核對整個應用的輔助焦點，不能只比對可見文字。</summary>
+    fn focus_is(&mut self, expected: &str) {
+        let tree = self
+            .frame(vec![])
+            .platform_output
+            .accesskit_update
+            .expect("無節點");
+        let label = tree
+            .nodes
+            .iter()
+            .find(|(id, _)| *id == tree.focus)
+            .and_then(|(_, n)| n.label());
+        assert_eq!(label, Some(expected));
+    }
+}
+/// <summary>OVL-08、OVL-13。失焦返回後反向切換仍在當前層，逐層關閉只還原各自入口。</summary>
+#[test]
+fn nested_window_focus_return() -> Result<(), Box<dyn Error>> {
+    for (width, scale) in [(450., 1.), (760., 1.5), (1180., 2.)] {
+        let mut f = Fixture::new()?;
+        f.viewport = vec2(width, 952.);
+        f.scale = scale;
+        f.app.start_at("bricks.dialog")?;
+        f.click_label("編輯名稱")?;
+        f.press(Key::Tab);
+        f.focus_is("行程名稱");
+        f.press(Key::Tab);
+        f.focus_is("挑選建議名稱");
+        for close_before_return in [false, true] {
+            f.press(Key::Enter);
+            f.press(Key::Tab);
+            f.press(Key::Tab);
+            f.focus_is("湖畔散步");
+            if close_before_return {
+                f.press(Key::Escape);
+                f.focus_is("挑選建議名稱");
+            }
+            f.window_frame(false, vec![Event::WindowFocused(false), Event::PointerGone]);
+            f.window_frame(false, vec![]);
+            f.window_frame(true, vec![Event::WindowFocused(true)]);
+            if close_before_return {
+                f.focus_is("挑選建議名稱");
+                f.press(Key::Enter);
+                f.focus_is("關閉");
+            } else {
+                f.focus_is("湖畔散步");
+                f.chord(Key::Tab, Modifiers::SHIFT);
+                f.focus_is("雪山日出");
+                f.chord(Key::Tab, Modifiers::SHIFT);
+                f.focus_is("關閉");
+            }
+            f.chord(Key::Tab, Modifiers::SHIFT);
+            f.focus_is("山谷夜景");
+            f.press(Key::Escape);
+            f.focus_is("挑選建議名稱");
+        }
+        f.press(Key::Escape);
+        f.focus_is("編輯名稱");
+    }
+    Ok(())
+}
+/// <summary>OVL-08。子層與父層皆不可讓全域快速命令覆蓋，全部收起後才可使用。</summary>
+#[test]
+fn nested_window_shortcuts() -> Result<(), Box<dyn Error>> {
+    let mut f = Fixture::new()?;
+    f.app.start_at("bricks.dialog")?;
+    f.click_label("編輯名稱")?;
+    f.click_label("挑選建議名稱")?;
+    for target in ["挑選建議名稱", "編輯名稱"] {
+        f.chord(Key::K, Modifiers::COMMAND);
+        assert!(f.app.modal.is_none(), "快速命令遮住了元件對話框");
+        f.press(Key::Escape);
+        f.focus_is(target);
+    }
+    f.chord(Key::K, Modifiers::COMMAND);
+    assert!(f.app.modal == Some(Panel::Commands));
+    f.press(Key::Escape);
+    f.focus_is("編輯名稱");
+    f.press(Key::Enter);
+    f.focus_is("關閉");
+    f.press(Key::Escape);
+    f.focus_is("編輯名稱");
+    f.chord(Key::K, Modifiers::COMMAND);
+    f.frame(vec![Event::Text("元件展廳".into())]);
+    f.press(Key::Enter);
+    assert_eq!(f.app.route, Route::Home);
+    assert!(f.app.modal.is_none());
+    f.frame(vec![]);
+    assert!(f.ctx.memory(|m| m.focused().is_none()));
+    Ok(())
+}
+/// <summary>視窗失焦、重複按鍵與不同快捷鍵均不能打開命令，回到前景後仍可正常開啟。</summary>
+#[test]
+fn command_shortcut_only_on_fresh_input() -> Result<(), Box<dyn Error>> {
+    for route in ["home", "catalog", "templates"] {
+        let mut f = Fixture::new()?;
+        f.app.start_at(route)?;
+        let event = |pressed, repeat| Event::Key {
+            key: Key::K,
+            physical_key: Some(Key::K),
+            pressed,
+            repeat,
+            modifiers: Modifiers::COMMAND,
+        };
+        f.window_frame(false, vec![Event::WindowFocused(false), event(true, false)]);
+        assert!(f.app.modal.is_none());
+        f.window_frame(true, vec![Event::WindowFocused(true), event(false, false)]);
+        f.chord(Key::K, Modifiers::COMMAND | Modifiers::SHIFT);
+        assert!(f.app.modal.is_none());
+        f.frame(vec![event(true, false)]);
+        assert!(f.app.modal == Some(Panel::Commands));
+        f.press(Key::Escape);
+        f.frame(vec![event(true, true)]);
+        assert!(f.app.modal.is_none());
+        f.frame(vec![event(false, false)]);
+        f.chord(Key::K, Modifiers::COMMAND);
+        assert!(f.app.modal == Some(Panel::Commands));
+    }
+    Ok(())
 }
 /// <summary>圖一的初值與價格計算。已佔座位不可選，日期區間要求兩個端點。</summary>
 #[test]
