@@ -58,6 +58,18 @@ pub struct Palette {
     pub published: Option<PublishedColors>,
 }
 impl Palette {
+    /// <summary>只讀取正式發布的區域偏好。換色、視窗偏好及控制項本身的開關各自保留。</summary>
+    pub(crate) fn reduce_in_scope(&self) -> bool {
+        #[cfg(feature = "settings")]
+        if let Some(colors) = self.published {
+            return colors.environment.reduced_motion;
+        }
+        false
+    }
+    /// <summary>供自行繪製的數字與浮層合併目前色盤及系統的減少動效要求。</summary>
+    pub fn reduced_motion(&self) -> bool {
+        self.reduce_in_scope() || crate::svg::system_reduces_motion()
+    }
     /// <summary>主題一次換整個色盤，選中、不可用與一般文字各有自己的顏色。</summary>
     pub fn new(theme: usize) -> Self {
         use bricks_tokens::{BrandPreset, ThemeMode};

@@ -66,10 +66,17 @@ impl VectorPreview {
         }
     }
 
+    /// <summary>讓圖鑑及外部應用共用開關和預覽。區域偏好由呼叫者持有，換圖時不會變動。</summary>
+    pub fn show_with_motion_control(&mut self, panel: &mut View<'_>, reduce: &mut bool) {
+        panel.switch("此區減少動效", reduce);
+        panel.with_reduced_motion(*reduce, |preview| self.show(preview));
+    }
+
     /// <summary>拖入單份檔案後可播放、暫停、調整時間或還原。失敗時保留上一張成功載入的圖片。</summary>
     pub fn show(&mut self, panel: &mut View<'_>) {
         self.rect = None;
         let t = panel.palette();
+        let reduced = panel.reduced_motion();
         let ctx = panel.native().ctx().clone();
         let files = ctx.input_mut(|i| std::mem::take(&mut i.raw.dropped_files));
         if !files.is_empty() {
@@ -166,8 +173,8 @@ impl VectorPreview {
                     crate::brand_mark(t.paper.g() < 128).show(ui, vec2(68., 68.), "");
                     ui.vertical(|ui| {
                         ui.strong("Rust UI Bricks（鏽磚）");
-                        ui.label(if crate::svg::reduced_motion() {
-                            "依系統偏好顯示靜態標誌"
+                        ui.label(if reduced {
+                            "減少動效 · 靜止預覽"
                         } else {
                             "向量標誌 · 明暗主題同步"
                         });
@@ -194,18 +201,28 @@ impl VectorPreview {
             None => Some(Duration::from_secs(66)),
         };
         if let Some(length) = cycle {
-            let mut playing = !crate::svg::paused(panel.native().ctx());
-            if panel.switch(
+            // 局部靜止時不暗示動畫正在播放。只有明確操作才改變視窗共用的暫停狀態。
+            let mut paused = svg::paused(&ctx);
+            if reduced {
                 if self.image.is_some() {
+                    panel.note("減少動效 · 靜止預覽");
+                }
+                if panel.switch("暫停此視窗的向量動畫以定位", &mut paused) {
+                    svg::set_paused(&ctx, paused);
+                }
+            } else {
+                let mut playing = !paused;
+                let label = if self.image.is_some() {
                     "播放向量動畫"
                 } else {
                     "播放標誌動畫"
-                },
-                &mut playing,
-            ) {
-                crate::svg::set_paused(panel.native().ctx(), !playing);
+                };
+                if panel.switch(label, &mut playing) {
+                    paused = !playing;
+                    svg::set_paused(&ctx, paused);
+                }
             }
-            if !playing {
+            if paused {
                 let (base, mut ms, last) =
                     preview_range(crate::svg::position(panel.native().ctx()), length);
                 if panel.slider("播放時間（毫秒）", &mut ms, 0..=last, 1) {

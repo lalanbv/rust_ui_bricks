@@ -693,6 +693,25 @@ fn vector_preview_and_motion() -> Result<(), Box<dyn Error>> {
     f.app.start_at("vector")?;
     f.frame(vec![]);
     f.frame(vec![]);
+    // 直接走整合圖鑑的拖曳預覽，避免只有複製出去的範例顯示區域開關。
+    rust_ui_bricks::svg::set_paused(&f.ctx, false);
+    f.click_label("此區減少動效")?;
+    assert!(!rust_ui_bricks::svg::paused(&f.ctx));
+    f.click_label("暫停此視窗的向量動畫以定位")?;
+    assert!(rust_ui_bricks::svg::paused(&f.ctx));
+    rust_ui_bricks::svg::seek(&f.ctx, Duration::from_millis(420));
+    f.click_label("重設範例")?;
+    assert_eq!(
+        rust_ui_bricks::svg::position(&f.ctx),
+        Duration::from_millis(420)
+    );
+    let playback = if cfg!(target_os = "macos") && rust_ui_bricks::svg::reduced_motion() {
+        "暫停此視窗的向量動畫以定位"
+    } else {
+        "播放標誌動畫"
+    };
+    f.click_label(playback)?;
+    assert!(!rust_ui_bricks::svg::paused(&f.ctx));
     #[cfg(target_os = "macos")]
     {
         f.click_label("標誌原稿 · 深色雙語")?;
@@ -827,7 +846,7 @@ fn vector_preview_and_motion() -> Result<(), Box<dyn Error>> {
     // 未提供系統偏好的平台首幀預設暫停，先明確選擇播放再驗證切換。
     rust_ui_bricks::svg::set_paused(&f.ctx, false);
     f.frame(vec![]);
-    f.click_label("播放標誌動畫")?;
+    f.click_label(playback)?;
     assert!(rust_ui_bricks::svg::paused(&f.ctx));
     rust_ui_bricks::svg::seek(&f.ctx, Duration::from_millis(4680));
     f.frame(vec![]);
@@ -835,7 +854,7 @@ fn vector_preview_and_motion() -> Result<(), Box<dyn Error>> {
         rust_ui_bricks::svg::position(&f.ctx),
         Duration::from_millis(4680)
     );
-    f.click_label("播放標誌動畫")?;
+    f.click_label(playback)?;
     assert!(!rust_ui_bricks::svg::paused(&f.ctx));
     offer(&mut f, svg);
     assert!(

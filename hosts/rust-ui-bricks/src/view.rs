@@ -85,8 +85,34 @@ impl<'a> View<'a> {
     /// <summary>由呼叫端提供已解析外觀，避免用預設色覆寫工作區明暗狀態。</summary>
     pub(crate) fn using(ui: &'a mut Ui, theme: &'a mut dyn ThemeTarget, t: Palette) -> Self {
         ui.style_mut().visuals = t.visuals();
+        // 子區域可以再減少動效，但換色不能解除父層要求。作用域結束後由 egui 還原原樣式。
+        if t.reduce_in_scope() {
+            ui.style_mut().animation_time = 0.;
+        }
         ui.spacing_mut().item_spacing = t.cards.spacing();
         Self { ui, t, theme }
+    }
+    /// <summary>供自訂控制項讀取此區域生效的動效限制，包含父層、發布主題及可讀的系統偏好。</summary>
+    pub fn reduced_motion(&self) -> bool {
+        self.ui.style().animation_time <= 0. || self.t.reduced_motion()
+    }
+    /// <summary>只限制此區域的裝飾動效。傳入 false 沿用上層偏好，兩種狀態保留相同的控制項識別。</summary>
+    pub fn with_reduced_motion<R>(
+        &mut self,
+        reduce: bool,
+        content: impl FnOnce(&mut View<'_>) -> R,
+    ) -> R {
+        let t = self.t;
+        let theme = &mut *self.theme;
+        // 只調整動效，不重新建立色盤，保留宿主在父層自訂的字級和間距。
+        self.ui
+            .scope(|ui| {
+                if reduce {
+                    ui.style_mut().animation_time = 0.;
+                }
+                content(&mut View { ui, t, theme })
+            })
+            .inner
     }
     /// <summary>已有自訂元件或需要更細緻的版面時，可直接使用目前的宿主區域。</summary>
     pub fn native(&mut self) -> &mut Ui {
@@ -100,15 +126,7 @@ impl<'a> View<'a> {
     pub fn styled<R>(&mut self, palette: Palette, content: impl FnOnce(&mut View<'_>) -> R) -> R {
         let theme = &mut *self.theme;
         self.ui
-            .scope(|ui| {
-                ui.style_mut().visuals = palette.visuals();
-                ui.spacing_mut().item_spacing = palette.cards.spacing();
-                content(&mut View {
-                    ui,
-                    theme,
-                    t: palette,
-                })
-            })
+            .scope(|ui| content(&mut View::using(ui, theme, palette)))
             .inner
     }
     /// <summary>根據可用寬度自動折行，無需自行處理斷點。索引是資料的原始順序。</summary>

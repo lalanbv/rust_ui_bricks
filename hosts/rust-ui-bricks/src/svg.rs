@@ -254,7 +254,7 @@ impl Asset {
         let time = if self.tracks.is_empty() {
             Duration::ZERO
         } else {
-            clock(ui.ctx())
+            clock(ui)
         };
         self.paint(ui, rect, time);
     }
@@ -479,7 +479,7 @@ impl Image {
         }
         if ui.is_rect_visible(rect) && self.belongs_to(ui.ctx()) {
             let time = if self.is_animated() {
-                clock(ui.ctx())
+                clock(ui)
             } else {
                 Duration::ZERO
             };
@@ -533,6 +533,11 @@ pub fn reduced_motion() -> bool {
     }
 }
 
+/// <summary>只有能讀取且明確要求減少動效時才限制手動播放。未知平台仍由播放器預設暫停。</summary>
+pub(crate) fn system_reduces_motion() -> bool {
+    cfg!(target_os = "macos") && reduced_motion()
+}
+
 /// <summary>依視窗識別播放狀態，避免同一圖形上下文的次視窗互相改變暫停設定。</summary>
 fn key(ctx: &Context) -> Id {
     Id::new(("bricks.svg.clock", ctx.viewport_id()))
@@ -572,7 +577,16 @@ pub fn set_paused(ctx: &Context, value: bool) {
 }
 
 /// <summary>僅在前景播放，視窗失焦或縮小後由下一次宿主事件喚醒。</summary>
-fn clock(ctx: &Context) -> Duration {
+fn clock(ui: &Ui) -> Duration {
+    let ctx = ui.ctx();
+    // 局部靜止不推進、不清零共享時鐘，也不排程。明確暫停後仍按指定影格預覽。
+    if ui.style().animation_time <= 0. {
+        return if paused(ctx) {
+            position(ctx)
+        } else {
+            Duration::ZERO
+        };
+    }
     let id = key(ctx);
     let (now, visible) = ctx.input(|i| {
         (

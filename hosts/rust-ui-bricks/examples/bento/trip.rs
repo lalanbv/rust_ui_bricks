@@ -156,7 +156,7 @@ impl Gallery {
         }
         s.card((260, 0, 167, 126));
         s.note(279, 28, &format!("{}總價", ROUTES[self.trip]));
-        self.price.reduced_motion = !self.motion;
+        self.price.reduced_motion = !self.motion || t.reduced_motion();
         let price = self.price.text(s.ui.ctx(), self.total(), "¥", "");
         s.number(279, 59, L, &price, 28., t.text);
         let over = self.total() > i64::from(self.budget);

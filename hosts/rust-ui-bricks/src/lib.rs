@@ -246,7 +246,13 @@ pub fn show_styled(
     draw: impl FnOnce(&mut View<'_>),
 ) {
     let t = preview.map_or(base, Theme::palette);
-    page(ctx, preview, t, "root", draw);
+    page(ctx, preview, t, "root", |ui| {
+        // 暫時預覽另一組配色時，保留原工作區的減少動效要求。
+        if base.reduce_in_scope() {
+            ui.native().style_mut().animation_time = 0.;
+        }
+        draw(ui);
+    });
 }
 
 /// <summary>同一視窗各頁用不同的穩定鍵保留捲動位置與輸入焦點。</summary>

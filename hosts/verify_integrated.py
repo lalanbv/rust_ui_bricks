@@ -200,6 +200,9 @@ def catalog_groups(rows):
     for case in ("command_accessible_selection_tracks_results", "command_long_list_focus_scroll_and_commit",
                  "command_focused_row_cannot_activate_a_replacement", "commands_ime_and_stale_item"):
         check(case in groups.get("rust-ui-bricks/reuse", []), "命令焦點案例缺漏 " + case)
+    for case in ("published_motion_is_scoped", "scoped_vectors_do_not_drive_the_window_clock",
+                 "scoped_dialog_inherits_motion", "scoped_preview_preserves_manual_pause"):
+        check(case in groups.get("rust-ui-bricks/panels", []), "區域動效案例缺漏 " + case)
     return groups
 
 
@@ -249,7 +252,7 @@ def comparison():
                           "圖鑑排版 118 份原生範例，360、700、1120 點"], "圖鑑複製或排版未驗證")
     groups = catalog_groups(catalog[2:])
     tests = groups.pop("rust-ui-bricks/catalog") + groups.pop("rust-ui-bricks/egui_bento")
-    check(len(groups) == 39 and sum(map(len, groups.values())) == 229, "程式庫或整合測試缺漏")
+    check(len(groups) == 39 and sum(map(len, groups.values())) == 233, "程式庫或整合測試缺漏")
     check("command_focus_returns_once_to_an_eligible_source" in groups.get("rust-ui-bricks/reuse", []),
           "命令取消後的來源、失焦與逾期驗證缺漏")
     check("panels::tests::overlay_history_expires_per_viewport" in groups.get("rust-ui-bricks/rust_ui_bricks", []),
@@ -349,7 +352,7 @@ def verify():
     verify_windows.verify(RUN / "windows.csv")
     verify_gtk_memory.verify()
     verify_pressure.verify()
-    print("鏽磚整合紀錄一致。桌面共 259 項，含 229 項程式庫及整合測試、12 項圖鑑、18 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 16 種中斷重開、35 項生命週期案例（含 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
+    print("鏽磚整合紀錄一致。桌面共 263 項，含 233 項程式庫及整合測試、12 項圖鑑、18 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 16 種中斷重開、35 項生命週期案例（含 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
 
 
 if __name__ == "__main__":

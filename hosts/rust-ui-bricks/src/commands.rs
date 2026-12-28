@@ -524,8 +524,9 @@ impl CommandPalette {
         }
         let mut action = None;
         let mut close = false;
+        let inherited = ui.style().animation_time <= 0.;
         let response = egui::Modal::new(id)
-            .area(t.modal_area(id))
+            .area(t.modal_area_in(id, inherited))
             .frame(
                 egui::Frame::popup(ui.style())
                     .fill(t.paper)
@@ -534,6 +535,9 @@ impl CommandPalette {
             )
             .show(ctx, |body| {
                 body.set_width((ctx.content_rect().width() - 84.).clamp(160., 460.));
+                if inherited {
+                    body.style_mut().animation_time = 0.;
+                }
                 body.style_mut().visuals = ui.visuals().clone();
                 body.spacing_mut().item_spacing = egui::vec2(8., 8.);
                 body.heading("快速命令");

@@ -216,6 +216,7 @@ pub struct Catalog {
     shortcuts: bool,
     style: Option<Palette>,
     pub vector: VectorPreview,
+    vector_reduced: bool,
     notices: Notices,
 }
 impl Catalog {
@@ -230,6 +231,7 @@ impl Catalog {
             domain: None,
             style: None,
             vector: Default::default(),
+            vector_reduced: false,
             reveal: false,
             preview: None,
             meta: false,
@@ -274,9 +276,14 @@ impl Catalog {
         self.mode = 0;
         self.domain = None;
     }
+    /// <summary>離開或重設向量範例時同步釋放紋理和區域選項，保留整個視窗的暫停與定位。</summary>
+    pub fn reset_vector(&mut self) {
+        self.vector = Default::default();
+        self.vector_reduced = false;
+    }
     /// <summary>切換範例時釋放上一個回呼。來源文字只在切換、變更正式外觀或重設時產生。</summary>
     fn start(&mut self, item: Entry) {
-        self.vector = Default::default();
+        self.reset_vector();
         self.selected = item.id;
         self.preview = Some(((item.example.build)(), item.example.source(self.style)));
         self.meta = false;
@@ -357,7 +364,7 @@ impl Catalog {
             changed |= self.domain != previous;
             let matches = self.matches();
             let Some(first) = matches.first() else {
-                self.vector = Default::default();
+                self.reset_vector();
                 if ui.empty_state("沒有相符元件", "換個關鍵字，或顯示全部分類。", "清除篩選")
                 {
                     self.reset_filters();
@@ -495,7 +502,9 @@ impl Catalog {
             card.section(Icon::Tiles, d.display_name);
             card.note(item.hint);
             if d.id == "bricks.vector_preview" {
-                self.vector.show(card);
+                // 保留外部匯入和視窗取樣所持有的物件，畫面與複製範例使用同一介面。
+                self.vector
+                    .show_with_motion_control(card, &mut self.vector_reduced);
             } else if let Some((draw, _)) = self.preview.as_mut() {
                 draw(card);
             }

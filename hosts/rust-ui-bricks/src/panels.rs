@@ -18,10 +18,11 @@ pub struct MenuDecoration {
 impl Palette {
     /// <summary>內建彈層與自訂模態視窗共用發布時的動效偏好。減少動效時遮罩和內文立即顯示。</summary>
     pub fn modal_area(self, id: egui::Id) -> egui::Area {
-        let area = egui::Modal::default_area(id);
-        #[cfg(feature = "settings")]
-        let area = area.fade_in(!self.published.is_some_and(|p| p.environment.reduced_motion));
-        area
+        self.modal_area_in(id, false)
+    }
+    /// <summary>新圖層不會複製來源樣式，額外傳入父區域的動效限制。</summary>
+    pub(crate) fn modal_area_in(self, id: egui::Id, inherited: bool) -> egui::Area {
+        egui::Modal::default_area(id).fade_in(!inherited && !self.reduced_motion())
     }
 }
 
@@ -273,8 +274,9 @@ impl View<'_> {
         };
         let w = (size.x - 58.).clamp(1., width);
         let h = (size.y - 58.).max(1.);
+        let inherited = self.ui.style().animation_time <= 0.;
         let area = t
-            .modal_area(id)
+            .modal_area_in(id, inherited)
             .anchor(pivot, vec2(0., 0.))
             .default_width(w + 38.);
         let mut close = false;
@@ -283,6 +285,9 @@ impl View<'_> {
             .frame(surface(t, 18))
             .backdrop_color(Ink::from_black_alpha(82))
             .show(&ctx, |ui| {
+                if inherited {
+                    ui.style_mut().animation_time = 0.;
+                }
                 ui.set_width(w);
                 if kind == Kind::Drawer {
                     ui.set_min_height(h);

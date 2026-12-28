@@ -826,6 +826,195 @@ fn accessible_palette(rtl: bool) -> Result<Palette> {
     Ok(Palette::published(publisher.current(), None)?)
 }
 
+/// <summary>同頁的減少動效區直接顯示目標值，不應改寫呼叫端設定或停止其他區域的時間軸。</summary>
+#[cfg(feature = "settings")]
+#[test]
+fn published_motion_is_scoped() -> Result<()> {
+    use rust_ui_bricks::egui::{self, Shape};
+    use std::time::Duration;
+    let quiet = accessible_palette(false)?;
+    let normal = Theme::Frost.palette();
+    let ctx = egui::Context::default();
+    let mut value = AnimatedNumber::new(0, 0);
+    let mut sibling = AnimatedNumber::new(0, 0);
+    let system = cfg!(target_os = "macos") && svg::reduced_motion();
+    let mut frame = |time, target, palette, preview: bool, other: bool| {
+        let raw = egui::RawInput {
+            time: Some(time),
+            ..Default::default()
+        };
+        let output = ctx.run(raw, |ctx| {
+            show_styled(ctx, palette, &mut preview.then_some(Theme::Plum), |root| {
+                root.styled(normal, |child| {
+                    child.number_flow(&mut value, target, "", "");
+                    child.skeleton(SkeletonSpec {
+                        loading: true,
+                        reduced_motion: false,
+                    });
+                });
+            });
+            if other {
+                egui::Area::new(egui::Id::new("同窗一般區")).show(ctx, |ui| {
+                    let mut theme = Theme::Frost;
+                    let mut page = View::new(ui, &mut theme);
+                    page.styled(quiet, |p| {
+                        p.skeleton(SkeletonSpec {
+                            loading: true,
+                            reduced_motion: false,
+                        });
+                    });
+                    page.number_flow(&mut sibling, target, "", "");
+                });
+            }
+        });
+        assert!(!value.reduced_motion && !sibling.reduced_motion);
+        let bars: Vec<_> = output
+            .shapes
+            .iter()
+            .filter_map(|s| match &s.shape {
+                Shape::Rect(r) if r.rect.height() == 13. => Some(r.fill),
+                _ => None,
+            })
+            .collect();
+        let delay = output.viewport_output[&egui::ViewportId::ROOT].repaint_delay;
+        (value.displayed(), sibling.displayed(), bars, delay)
+    };
+    frame(0., 0, normal, false, true);
+    frame(0.01, 100, normal, false, true);
+    let (first, second, _, _) = frame(0.11, 100, quiet, false, true);
+    assert_eq!(first, 100, "發布減少動效後仍在播放數字");
+    if !system {
+        assert!((1..100).contains(&second), "相鄰區的動畫被停止");
+    }
+    let (next, _, _, _) = frame(0.18, 500, quiet, true, false);
+    assert_eq!(next, 500, "預覽配色時遺失動效偏好");
+    let (_, _, earlier, _) = frame(0.25, 500, quiet, false, false);
+    let (_, _, later, delay) = frame(0.61, 500, quiet, false, false);
+    assert_eq!(earlier.len(), 3);
+    assert_eq!(earlier, later, "減少動效時骨架顏色仍在變化");
+    assert!(delay > Duration::from_millis(40), "靜止骨架仍在排程");
+    let (again, _, _, _) = frame(0.63, 700, normal, false, false);
+    assert_eq!(again, if system { 700 } else { 500 });
+    Ok(())
+}
+
+/// <summary>受限區的原稿與匯入圖形只顯示靜止影格，保留手動定位，不改寫同窗播放器。</summary>
+#[cfg(feature = "settings")]
+#[test]
+fn scoped_vectors_do_not_drive_the_window_clock() -> Result<()> {
+    use rust_ui_bricks::egui::{self, Shape, vec2};
+    use std::time::Duration;
+    let quiet = accessible_palette(false)?;
+    let ctx = egui::Context::default();
+    let mut preview = VectorPreview::default();
+    preview.select_logo(&ctx, BrandLogo::Mark)?;
+    let image = preview.image.as_ref().ok_or("缺少圖層")?;
+    let draw = |time| {
+        let mut raw = egui::RawInput {
+            time: Some(time),
+            ..Default::default()
+        };
+        raw.viewports
+            .get_mut(&egui::ViewportId::ROOT)
+            .unwrap()
+            .focused = Some(true);
+        let output = ctx.run(raw, |ctx| {
+            show(ctx, &mut Theme::Frost, |ui| {
+                ui.styled(quiet, |p| {
+                    brand_mark(false).show(p.native(), vec2(80., 80.), "內嵌");
+                    image.show(p.native(), vec2(80., 80.), "執行期");
+                });
+            });
+        });
+        let meshes: Vec<_> = output
+            .shapes
+            .into_iter()
+            .filter_map(|s| match s.shape {
+                Shape::Mesh(m) => Some(m),
+                _ => None,
+            })
+            .collect();
+        (
+            meshes,
+            output.viewport_output[&egui::ViewportId::ROOT].repaint_delay,
+        )
+    };
+    svg::seek(&ctx, Duration::ZERO);
+    draw(0.);
+    let (start, _) = draw(0.01);
+    assert!(start.len() >= 2);
+    let manual = Duration::from_millis(1600);
+    svg::seek(&ctx, manual);
+    let (selected, _) = draw(0.02);
+    assert_ne!(start, selected, "手動定位應能顯示指定影格");
+    svg::set_paused(&ctx, false);
+    draw(0.03);
+    draw(0.04);
+    let (still, delay) = draw(0.2);
+    assert_eq!(svg::position(&ctx), manual, "受限區推進或清除了視窗時鐘");
+    assert!(!svg::paused(&ctx));
+    assert!(still == start, "受限區沒有回到靜止影格");
+    assert!(delay > Duration::from_millis(33), "受限區仍要求播放");
+    Ok(())
+}
+
+/// <summary>換色後的對話框雖然另建圖層，仍應收到來源要求。原視窗不應被設為永久靜止。</summary>
+#[cfg(feature = "settings")]
+#[test]
+fn scoped_dialog_inherits_motion() -> Result<()> {
+    let quiet = accessible_palette(false)?;
+    let mut w = Window::new(
+        (quiet, AnimatedNumber::new(0, 0)),
+        |(palette, value), ui| {
+            ui.styled(*palette, |outside| {
+                outside.styled(Theme::Plum.palette(), |inside| {
+                    inside.dialog("motion", "檢查報價", "報價", |dialog| {
+                        dialog.number_flow(value, 500, "", "");
+                        None::<()>
+                    });
+                });
+            });
+        },
+    );
+    w.click("檢查報價")?;
+    assert_eq!(w.state.1.displayed(), 500, "另建圖層時遺失來源偏好");
+    w.press(Key::Escape);
+    assert!(w.ctx.style().animation_time > 0.);
+    Ok(())
+}
+
+/// <summary>只依賴原生套件。切換預覽區不會切換視窗的播放意圖，按下暫停後仍能定位。</summary>
+#[test]
+fn scoped_preview_preserves_manual_pause() -> Result<()> {
+    let mut w = Window::new(
+        (false, VectorPreview::default()),
+        |(reduce, preview), ui| {
+            ui.switch("此區減少動效", reduce);
+            ui.native().spacing_mut().item_spacing.x = 13.;
+            ui.with_reduced_motion(*reduce, |panel| {
+                panel.with_reduced_motion(false, |nested| {
+                    assert_eq!(nested.native().spacing().item_spacing.x, 13.);
+                    assert!(!*reduce || nested.reduced_motion());
+                    preview.show(nested);
+                });
+            });
+        },
+    );
+    svg::set_paused(&w.ctx, false);
+    w.click("此區減少動效")?;
+    assert!(w.state.0 && !svg::paused(&w.ctx));
+    let label = "暫停此視窗的向量動畫以定位";
+    w.click(label)?;
+    assert!(svg::paused(&w.ctx));
+    w.rect("播放時間（毫秒）")?;
+    w.click("此區減少動效")?;
+    assert!(!w.state.0 && svg::paused(&w.ctx));
+    if !Theme::Frost.palette().reduced_motion() {
+        w.rect("播放標誌動畫")?;
+    }
+    Ok(())
+}
+
 /// <summary>TH-33。雙倍字級與高對比下，勾選、危險、停用和鍵盤焦點不競爭同一塊文字空間。</summary>
 #[cfg(feature = "settings")]
 #[test]

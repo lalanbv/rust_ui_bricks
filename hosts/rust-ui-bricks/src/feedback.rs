@@ -69,7 +69,7 @@ impl View<'_> {
         if !self.ui.is_rect_visible(rect) {
             return;
         }
-        let phase = if spec.reduced_motion {
+        let phase = if spec.reduced_motion || self.reduced_motion() {
             0.
         } else {
             self.ui

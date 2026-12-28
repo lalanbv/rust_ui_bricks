@@ -23,12 +23,23 @@ impl AnimatedNumber {
     }
     /// <summary>依視窗時間推進，在轉向前先取得當下畫面。多輪排版不會重複累計同一段時間。</summary>
     pub fn text(&mut self, ctx: &egui::Context, value: i64, prefix: &str, suffix: &str) -> String {
+        self.text_in(ctx, value, prefix, suffix, false)
+    }
+    /// <summary>將區域要求套用到當次推進，不覆寫應用持有的開關。解除限制後由目前值起播。</summary>
+    fn text_in(
+        &mut self,
+        ctx: &egui::Context,
+        value: i64,
+        prefix: &str,
+        suffix: &str,
+        reduced: bool,
+    ) -> String {
         let now = ctx.input(|i| (i.time * 1000.).round() as u64);
         if let Some(last) = self.last_ms.replace(now) {
             self.engine
                 .tick(now.saturating_sub(last).min(u32::MAX as u64) as u32);
         }
-        let snap = self.reduced_motion || self.duration_ms == 0;
+        let snap = reduced || self.reduced_motion || self.duration_ms == 0;
         if value != self.engine.target_scaled() || (snap && self.engine.is_animating()) {
             self.engine.set_target(value, self.duration_ms, snap);
         }
@@ -55,7 +66,7 @@ impl View<'_> {
         prefix: &str,
         suffix: &str,
     ) {
-        let label = state.text(self.native().ctx(), value, prefix, suffix);
+        let label = state.text_in(self.ui.ctx(), value, prefix, suffix, self.reduced_motion());
         self.metric(&label);
     }
 }
