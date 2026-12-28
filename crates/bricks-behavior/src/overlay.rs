@@ -595,6 +595,8 @@ impl<const MAX_OVERLAYS: usize> OverlayArbiter<MAX_OVERLAYS> {
             .position(|slot| matches!(slot, Some(r) if r.ticket == ticket))
     }
 
+    /// <summary>僅完整執行期的對話框交接需改寫彈層紀錄，按需引用的定位與仲裁不需要此入口。</summary>
+    #[cfg(feature = "full")]
     fn find_mut(&mut self, ticket: OpenTicket) -> Option<&mut OverlayRecord> {
         let idx = self.find_index(ticket)?;
         self.stack[idx].as_mut()
