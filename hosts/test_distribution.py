@@ -264,7 +264,7 @@ class IntegratedEvidenceTest(unittest.TestCase):
         """<summary>同名目標、同一目標內的重複成功與截斷的尾段都不可充當新通過。</summary>"""
         rows = verify_integrated.read("catalog").splitlines()[2:]
         groups = verify_integrated.catalog_groups(rows)
-        self.assertEqual(sum(map(len, groups.values())), 238)
+        self.assertEqual(sum(map(len, groups.values())), 240)
         self.assertIn("disabled_check_keeps_focus_and_global_position",groups["rust-ui-bricks/rows"])
         self.assertIn("table_cache_only_reuses_a_valid_publication",groups["rust-ui-bricks/compose"])
         self.assertIn("related_messages_only_point_to_current_nodes", groups["rust-ui-bricks/fields"])
@@ -293,11 +293,13 @@ class IntegratedEvidenceTest(unittest.TestCase):
                 self.assertEqual(calls.call_count, count)
 
     def test_vector_sources(self):
-        """<summary>兩個來源、三種匯入、靜態對照及配置量測缺一不可。</summary>"""
+        """<summary>兩個來源、七份動態原稿、外部匯入、靜態對照及配置量測缺一不可。</summary>"""
         data = verify_integrated.read("import")
         verify_integrated.vectors(data)
         for before, after in (("allocations: 0", "allocations: 1"), ("1000 次", "999 次"),
                               ("測試來源 starter", "測試來源 mac"), ("mark-dark.svg", "mark.svg"),
+                              ("logo-cast-dark.svg", "logo-cast-light.svg"), ("mark-app.svg", "mark.svg"),
+                              ("logo-light.svg", "logo-dark.svg"),
                               ("預覽區域 ", "標誌區域 "), ("暫停後圖示逐像素一致", "未驗證"),
                               ("靜態圖拒絕動畫驗收", "")):
             with self.subTest(before=before), self.assertRaises(ValueError):
@@ -521,6 +523,7 @@ class DistributionTest(unittest.TestCase):
         logos = package.ROOT / "assets/logo"
         binary = app / "MacOS" / mac_preview.BINARY
         binary.write_bytes(pairs.FILE.read_bytes() + (logos / "native/mark-app.png").read_bytes() +
+                           b"".join((logos / f"{key}.svg").read_bytes() for key in kit.LOGOS) +
                            b"".join(sha256((logos / key).read_bytes()).hexdigest().encode("ascii")
                                     for key in ("mark.svg", "mark-dark.svg")))
         binary.chmod(0o755)
@@ -541,6 +544,7 @@ class DistributionTest(unittest.TestCase):
         for index, (file, changed, reason) in enumerate((
             (info, plistlib.dumps(dict(plistlib.loads(info.read_bytes()), CFBundleDisplayName="舊預覽")), "應用資訊"),
             (binary, binary.read_bytes()[:-64], "mark-dark.svg"),
+            (binary, binary.read_bytes().replace((package.ROOT / "assets/logo/logo-dark.svg").read_bytes(), b""), "logo-dark.svg"),
             (binary, pairs.FILE.read_bytes() + binary.read_bytes()[-128:], "視窗圖示"),
             (icon, icon.read_bytes()[:-1] + b"X", "應用圖示"),
         )):

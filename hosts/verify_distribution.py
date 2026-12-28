@@ -34,7 +34,7 @@ def verify_portable(delivered=False):
 
 
 def verify_brand(archive, program, data):
-    """<summary>同時核對標準解壓後的檔名、系統顯示名、圖示與編譯進程式的兩份向量原稿摘要。</summary>"""
+    """<summary>核對中文檔名、系統顯示名、圖示、兩份編譯期摘要與八份供圖鑑選取的原稿。</summary>"""
     root = f"{mac_preview.NAME}/{mac_preview.TITLE}.app/Contents/"
     if program.filename != root + "MacOS/" + mac_preview.BINARY or not (program.external_attr >> 16 & 0o100):
         raise ValueError("應用中文名稱、位置或執行權限不符")
@@ -62,6 +62,9 @@ def verify_brand(archive, program, data):
     for name in ("mark.svg", "mark-dark.svg"):
         if sha256((logos / name).read_bytes()).hexdigest().encode("ascii") not in data:
             raise ValueError(f"內嵌標誌與原稿不符 {name}")
+    for name in kit.LOGOS:
+        if (logos / f"{name}.svg").read_bytes() not in data:
+            raise ValueError(f"圖鑑缺少原始標誌 {name}.svg")
 
 
 def executables(path, expected, *, pair_table=None, branded=False):

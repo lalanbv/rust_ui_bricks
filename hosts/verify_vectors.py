@@ -79,7 +79,7 @@ def verify(work, *, captures_only=False):
         lines.append(f"測試來源 {origin}")
         if not captures_only:
             lines.append(replay(program, "--check-animation"))
-            for path in (fresh, LOGOS / "mark.svg", LOGOS / "mark-dark.svg"):
+            for path in (fresh, *(LOGOS / name for name in verify_integrated.ANIMATED_LOGOS)):
                 lines.append(f"測試檔案 {path.name}")
                 lines.append(replay(program, "--check-svg", path))
         lines.append(replay(program, "--check-svg", LOGOS / "mark-mono.svg", static=True))

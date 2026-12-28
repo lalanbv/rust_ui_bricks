@@ -18,6 +18,8 @@ ROOT = Path(__file__).resolve().parent
 EVIDENCE = ROOT / "evidence"
 RUN = EVIDENCE / "integrated-macos-arm64"
 HOSTS = ("egui", "gtk4", "iced", "gpui", "tauri")
+ANIMATED_LOGOS = ("mark.svg", "mark-dark.svg", "mark-app.svg", "logo-light.svg",
+                  "logo-dark.svg", "logo-cast-light.svg", "logo-cast-dark.svg")
 
 
 def check(condition, name):
@@ -74,13 +76,13 @@ def captures(text):
 def vectors(text):
     """<summary>逐項驗證執行時與內嵌圖，兩份交付物都必須實際播放、暫停並拒絕靜態圖。</summary>"""
     rows = text.splitlines()
-    check(len(rows) == 29, "換圖、播放或暫停紀錄缺漏")
+    check(len(rows) == 3 + 2 * (4 + 3 * (1 + len(ANIMATED_LOGOS))), "換圖、播放或暫停紀錄缺漏")
     sampling(rows)
     position = 3
     for origin in ("mac", "starter"):
         check(rows[position] == f"測試來源 {origin}", "應用來源重複或缺漏")
         position += 1
-        for name in (None, "外部動畫.svg", "mark.svg", "mark-dark.svg"):
+        for name in (None, "外部動畫.svg", *ANIMATED_LOGOS):
             if name:
                 check(rows[position] == f"測試檔案 {name}", "測試圖片重複或缺漏")
                 position += 1
@@ -229,7 +231,10 @@ def comparison():
                           "圖鑑排版 118 份原生範例，360、700、1120 點"], "圖鑑複製或排版未驗證")
     groups = catalog_groups(catalog[2:])
     tests = groups.pop("rust-ui-bricks/catalog") + groups.pop("rust-ui-bricks/egui_bento")
-    check(len(groups) == 39 and sum(map(len, groups.values())) == 213, "程式庫或整合測試缺漏")
+    check(len(groups) == 39 and sum(map(len, groups.values())) == 215, "程式庫或整合測試缺漏")
+    check("tests::text_requires_approved_fonts_and_bounded_spans" in groups.get("bricks-svg-core/bricks_svg_core", [])
+          and "brand::tests::original_wordmarks_keep_visible_type_and_release_textures" in groups.get("rust-ui-bricks/rust_ui_bricks", []),
+          "缺少字型限制或標誌原稿測試")
     check("published_theme_paints_actual_native_buttons" in groups.get("rust-ui-bricks/surfaces", []), "缺少按鈕配色實繪")
     for case in ("decorated_menu_separates_state_icons_and_commands",
                  "split_focus_drag_and_disable_follow_published_direction",
@@ -310,7 +315,7 @@ def verify():
     verify_windows.verify(RUN / "windows.csv")
     verify_gtk_memory.verify()
     verify_pressure.verify()
-    print("鏽磚整合紀錄一致。桌面共 238 項，含 213 項程式庫及整合測試、11 項圖鑑、14 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 35 項生命週期案例（含 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
+    print("鏽磚整合紀錄一致。桌面共 240 項，含 215 項程式庫及整合測試、11 項圖鑑、14 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 35 項生命週期案例（含 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
 
 
 if __name__ == "__main__":
