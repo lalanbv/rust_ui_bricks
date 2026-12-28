@@ -2,6 +2,14 @@
 
 應用只需宣告一個直接相依。視窗、中文字型、按鍵、主題、陰影、圓角和元件狀態由套件提供。應用持有資料，按自己的流程決定何時確認、儲存或連線。原生路徑採用 egui（即時模式介面）與 eframe（桌面視窗整合）0.33.3，無需瀏覽器。
 
+## 快速命令
+
+在應用狀態保留一份 `CommandPalette::default()`，每次繪製呼叫 `ui.commands("搜尋目的地", &mut palette, &["首頁", "元件展廳", "設定"])`。按系統命令鍵加 K 開啟，或從自己的按鈕呼叫 `palette.open()`。收到 `Some(index)` 時用原始清單索引執行動作。要設定關鍵字或停用個別項目，改傳 `Command` 切片。
+
+上下鍵可從搜尋欄或目前結果移動，略過停用項。Tab（定位鍵）與 Shift+Tab（反向定位鍵）在搜尋、目前可執行結果和關閉之間循環。選字時會保留搜尋焦點。若目前列已被移除、換名、重排或停用，同輪的確認不會轉交給後補項目。跨回合請為不同動作提供可區分的名稱。
+
+自訂模態視窗可沿用整合應用的 [`content_with_close`](src/commands.rs)，由外層負責取消、切頁與復焦。只嵌入搜尋和清單則用 `content`，自行安排周邊按鈕及焦點順序。最多 32 項時命令描述借用堆疊，長清單仍可完整搜尋。文字編輯、排序緩衝成長、輔助樹與繪製仍可能配置記憶體。
+
 ## 房價、星級評分、分段選擇與整數步進器
 
 用 `cargo run --locked --example catalog -- --new bricks.combo.fare target/my-fare` 建立[房價和星等範本](examples/catalog_ui/samples/fare.rs)，接著執行 `cargo run --manifest-path target/my-fare/Cargo.toml`。從 `prelude` 匯入 `RangeState` 與 `RatingState`，每個欄位各配置一個掛載識別。在畫面中呼叫 `View::range_field` 或 `View::rating_field`，用 `range()` 和 `value_tenths()` 讀取結果。外部資料改版時以 `reset` 回填，舊版拖曳不會覆蓋新值。既有 `range_slider` 和 `rate` 介面仍可使用。
