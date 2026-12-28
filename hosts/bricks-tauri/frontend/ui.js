@@ -5,6 +5,9 @@ const station = byId('station');
 let dialog = byId('confirmation');
 const invoke = window.__TAURI__.core.invoke;
 let session, promptId, sequence = 0n, composing = false, pending = Promise.resolve();
+const counters = [0n, 0n];
+const editorKinds = new Set(['Edit', 'StationEdit', 'StationStep', 'StationConfirm', 'CheckName', 'CompleteName']);
+let waiting, handshakeTimer, stopped = false;
 let latestEdit = 0, inFlight = false;
 const oversized = new Set();
 const encoder = new TextEncoder();
@@ -453,7 +456,78 @@ function publishEdit(input, kind) {
 
 /** <summary>固定命令通道依序執行，舊頁與重複訊息由 Rust 檢查。</summary> */
 function send(command) {
-  return invoke('send', { envelope: { page: session.page, token: session.token, sequence: String(++sequence), command } });
+  if (stopped || !session) { return Promise.reject(Error('closed')); }
+  sequence++;
+  // 安裝回覆以凍結的原序列尋址，不消耗任一業務序號。
+  const serial = command.kind === 'Applied' ? command.ticket.serial :
+    String(++counters[editorKinds.has(command.kind) ? 0 : 1]);
+  return invoke('send', { envelope: { page: session.page, token: session.token, sequence: serial, command } });
+}
+
+/** <summary>單頁只等一份回覆。查詢只重讀同一節點，使用原票取回結果，不重送業務命令。</summary> */
+function confirmInstallation(ticket, measure, probe) {
+  return new Promise((resolve, reject) => {
+    if (waiting || stopped) { reject(Error('overlap')); return; }
+    const current = {page:session.page, request:ticket.request, queried:false};
+    waiting = current;
+    // Rust 已穩定而最後一份回覆遺失時，主機已取消計時。此時也只讀一次同序結果。
+    const lostReply = setTimeout(() => { if (!probe || probe === 'lost') { query(); } }, 2500);
+    const limit = setTimeout(() => { finish(reject, Error('no-reply')); }, 5000);
+    /** <summary>先釋放等待再交付。遲到回覆不能覆蓋新掛載。</summary> */
+    function finish(deliver, value) {
+      if (waiting !== current) { return; }
+      clearTimeout(lostReply);
+      clearTimeout(limit);
+      waiting = null;
+      deliver(value);
+    }
+    /** <summary>驗證通過後才回報，途中節點已更換則拒絕本輪。</summary> */
+    function report() {
+      try {
+        measure();
+        const discard = probe === 'lost' && !current.queried;
+        send({kind:'Applied', ticket}).then(
+          value => { if (!discard) { finish(resolve, value); } }, error => { finish(reject, error); });
+      } catch (error) { finish(reject, error); }
+    }
+    /** <summary>僅隔離測試可故意略過第一次確認或保持沉默。</summary> */
+    function query() {
+      if (waiting !== current || current.queried) { return; }
+      current.queried = true;
+      if (probe !== 'silent') { report(); }
+    }
+    current.query = query;
+    current.cancel = () => { finish(reject, Error('expired')); };
+    if (!probe || probe === 'lost') { report(); }
+  });
+}
+
+/** <summary>通知必須同時符合當前頁和原始請求。逾時後只允許重新載入。</summary> */
+function observeInstallation(message) {
+  if (stopped || message.page !== session?.page) { return; }
+  if (message.expired) {
+    const probe = session.probe && waiting?.queried;
+    failed();
+    if (probe && field.disabled && station.disabled && launcher.disabled && !waiting &&
+        !byId('page-size').childElementCount && document.activeElement === byId('reload')) {
+      byId('reload').click();
+    }
+  } else if (message.request === stableData?.tickets?.[0]?.request &&
+             waiting?.page === message.page && waiting.request === message.request) {
+    waiting.query();
+  }
+}
+
+/** <summary>握手回覆逾時即結束頁面。晚到的資料無法重新啟用控制項。</summary> */
+async function handshake() {
+  const observe = new window.__TAURI__.core.Channel();
+  observe.onmessage = observeInstallation;
+  try {
+    return await Promise.race([
+      invoke('begin', {observe, challenge:Array.from(crypto.getRandomValues(new Uint8Array(32))), version:1}),
+      new Promise((_, reject) => { handshakeTimer = setTimeout(() => { reject(Error('handshake')); }, 5000); })
+    ]);
+  } finally { clearTimeout(handshakeTimer); }
 }
 
 /** <summary>數字框和兩個按鈕各自綁定目前版次，卸下後的事件不得再進入命令序列。</summary> */
@@ -771,6 +845,7 @@ function renderSettings(page) {
 
 /** <summary>只更新固定屬性和值，應用內容一律當作文字。</summary> */
 async function render(data, edit) {
+  if (stopped) { return; }
   stableData = data;
   const root = document.documentElement;
   const names = ['paper', 'surface', 'ink', 'muted', 'edge', 'accent', 'on-accent'];
@@ -862,22 +937,32 @@ async function render(data, edit) {
     } else {
       await new Promise(resolve => { requestAnimationFrame(resolve); });
     }
+    if (stopped) { return; }
     if (getComputedStyle(root).getPropertyValue('--accent').trim() !== data.colors[5]) { throw Error('theme'); }
     // 編輯器及操作區都讀取實際套用的變數。前一區確認不可解除後一區的等待。
     for (const [i, id] of ['editor', 'groups'].entries()) {
       const node = byId(id);
       const ticket = data.tickets[i];
-      if (!node?.isConnected || ticket.mount !== String(i + 1)) { throw Error('mount'); }
-      const style = getComputedStyle(node);
-      for (const [j, name] of names.entries()) {
-        if (style.getPropertyValue('--' + name).trim() !== data.colors[j]) { throw Error('color'); }
+      /** <summary>每次讀取時核對原節點、實際版面和所有凍結值。</summary> */
+      function measure() {
+        if (!node?.isConnected || byId(id) !== node || ticket.mount !== String(i + 1) ||
+            stableData !== data || stopped) { throw Error('mount'); }
+        const box = node.getBoundingClientRect();
+        if (box.width <= 0 || box.height <= 0) { throw Error('layout'); }
+        const style = getComputedStyle(node);
+        for (const [j, name] of names.entries()) {
+          if (style.getPropertyValue('--' + name).trim() !== data.colors[j]) { throw Error('color'); }
+        }
+        for (const [name, value] of [['radius', data.radius], ['pad', data.pad], ['border-width', data.borderWidth]]) {
+          if (style.getPropertyValue('--' + name).trim() !== value + 'px') { throw Error('dimensions'); }
+        }
       }
-      for (const [name, value] of [['radius', data.radius], ['pad', data.pad], ['border-width', data.borderWidth]]) {
-        if (style.getPropertyValue('--' + name).trim() !== value + 'px') { throw Error('dimensions'); }
-      }
-      const result = await send({kind:'Applied', ticket});
+      const probe = session.probe && i === 1 &&
+        (ticket.baseline ? (session.resumed ? 'lost' : 'delay') : !session.resumed && data.dark && 'silent');
+      if (probe) { measure(); }
+      const result = await confirmInstallation(ticket, measure, probe);
       if (result.stable !== (i === 1)) { throw Error('quorum'); }
-      if (i === 0 && session.smoke && !session.resumed && data.dark && !ticket.baseline) {
+      if (i === 0 && session.smoke && !session.probe && !session.resumed && data.dark && !ticket.baseline) {
         // 中途真實重載。新頁只重試切換外觀，不再執行保存和匯出。
         location.reload();
         return;
@@ -893,17 +978,32 @@ async function render(data, edit) {
 
 /** <summary>失敗時停止本頁交付，避免自動重送寫檔動作。</summary> */
 function failed() {
+  if (stopped) { return; }
+  stopped = true;
+  waiting?.cancel();
+  session = null;
+  stableData = null;
   launcher.disabled = true;
   if (detail.open) { closeDetail(); }
   if (commands.open) { commands.close(); }
   field.disabled = true;
   station.disabled = true;
-  for (const id of ['groups', 'settings-actions', 'station-options', 'geometry']) {
+  oversized.clear();
+  byId('summary').hidden = true;
+  byId('geometry').hidden = true;
+  byId('sync').textContent = '同步中斷';
+  for (const id of ['groups', 'settings-actions', 'station-options', 'geometry', 'page-size']) {
     byId(id).replaceChildren();
   }
   if (dialog.open) { dialog.close(); }
-  byId('status').textContent = '頁面未完成同步，請重新載入。';
-  session = null;
+  const reload = document.createElement('button');
+  reload.type = 'button';
+  reload.id = 'reload';
+  reload.className = 'primary';
+  reload.textContent = '重新載入';
+  reload.onclick = () => { location.reload(); };
+  byId('status').replaceChildren('頁面未完成同步，已暫停操作。', reload);
+  reload.focus();
 }
 
 /** <summary>合成期間保留原生編輯器，只有正式確認才送出草稿。</summary> */
@@ -965,8 +1065,15 @@ async function checkOldPrompt(old) {
   if (old.isConnected || sequence !== before || !current.open || current !== dialog ||
       document.activeElement !== byId('cancel')) { throw Error('old-dialog'); }
 }
-pending = invoke('begin', {challenge:Array.from(crypto.getRandomValues(new Uint8Array(32))), version:1})
+window.addEventListener('pagehide', () => {
+  stopped = true;
+  clearTimeout(handshakeTimer);
+  waiting?.cancel();
+  session = null;
+}, {once:true});
+pending = handshake()
   .then(async initial => {
+    if (stopped) { return; }
     session = initial;
     await render(initial.data, 0);
     if (session.smoke) {

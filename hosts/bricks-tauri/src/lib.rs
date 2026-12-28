@@ -1,5 +1,6 @@
 //! 單一本機網頁視窗的參考接入。只交換型別化命令、固定權杖與應用資料。
 mod detail;
+mod installation;
 mod palette;
 mod targets;
 mod tooltip;
@@ -20,6 +21,7 @@ use tauri::{Manager, State, WebviewWindow};
 
 /// <summary>宿主獨立持有清理控制權。整頁重載只釋放舊頁，原生銷毀後才釋放工作台。</summary>
 struct ManagedWindow {
+    install: installation::Watch,
     host: DesktopWindow,
     session: Option<Session>,
     page: Option<WindowLease>,
@@ -31,6 +33,7 @@ impl ManagedWindow {
     fn new(host: DesktopWindow, model: Workbench, smoke: bool) -> Self {
         let session = Session::for_window(model, smoke, host.id());
         Self {
+            install: installation::Watch::default(),
             host,
             session: Some(session),
             page: None,
@@ -48,6 +51,10 @@ impl ManagedWindow {
 
     /// <summary>在接受新頁之前預留一份憑據。握手失敗回傳時由局部擁有者自動歸還。</summary>
     fn prepare_page(&mut self) -> Result<WindowLease, &'static str> {
+        self.expire_before_input();
+        if self.install.expired {
+            return Err("bridge.handshake_timeout");
+        }
         if self.active()?.bridge.active_page_id().is_some() || self.page.is_some() {
             return Err("bridge.active");
         }
@@ -91,6 +98,7 @@ impl ManagedWindow {
 
     /// <summary>新頁開始時釋放舊快取、候選和驗證請求，保留視窗模型。</summary>
     fn loading(&mut self) {
+        self.install.cancel();
         if let Ok(session) = self.active() {
             session.loading();
             self.page = None;
@@ -99,6 +107,7 @@ impl ManagedWindow {
 
     /// <summary>立即停止新命令，關閉請求還不能作為原生銷毀證據。</summary>
     fn request_close(&mut self) {
+        self.install.cancel();
         if let Ok(session) = self.active() {
             session.model.stop_input();
             session.loading();
@@ -117,9 +126,10 @@ impl ManagedWindow {
 }
 
 struct Session {
-    bridge: TauriBridge<2>,
+    // 1、2 是編輯與操作序列，3、4 只記各自的安裝確認，不佔用業務命令序號。
+    bridge: TauriBridge<4>,
     model: Workbench,
-    last: [Option<Result<Value, BricksError>>; 2],
+    last: [Option<Result<Value, BricksError>>; 4],
     ids: IdAllocator,
     batch: Option<Batch>,
     visual: Option<VisualUpdate>,
@@ -252,7 +262,7 @@ impl Session {
         Self {
             bridge: TauriBridge::new(id, CatalogCoveragePolicy::RequireFullCatalog),
             model,
-            last: [None, None],
+            last: [const { None }; 4],
             ids: IdAllocator::new(),
             batch: None,
             visual: None,
@@ -302,7 +312,7 @@ impl Session {
         self.pages = Default::default();
         self.hint = tooltip::Hint::default();
         self.hint_checked = None;
-        self.last = [None, None];
+        self.last = [const { None }; 4];
     }
 
     /// <summary>具有外觀效果的操作延後至兩個掛載都確認，其他命令立即執行。</summary>
@@ -477,8 +487,8 @@ impl Session {
         let token = decode(&token)?;
         let slot = match &command {
             Command::Applied { ticket } => match ticket.mount.as_str() {
-                "1" => 0,
-                "2" => 1,
+                "1" => 2,
+                "2" => 3,
                 _ => return Err(BricksError::invalid("bridge.mount")),
             },
             Command::QuickOpen
@@ -731,12 +741,25 @@ impl Session {
 fn begin(
     window: WebviewWindow,
     state: State<'_, Mutex<ManagedWindow>>,
+    observe: tauri::ipc::Channel<installation::Notice>,
     challenge: [u8; 32],
     version: u32,
 ) -> Result<Value, &'static str> {
     verify(&window)?;
     let mut managed = state.lock().map_err(|_| "bridge.closed")?;
-    managed.begin_page(challenge, version)
+    let mut response = managed.begin_page(challenge, version)?;
+    managed.install.connected(observe);
+    managed.synchronize(window.app_handle());
+    response["probe"] = json!(managed.install.probe);
+    if managed.install.probe {
+        println!(
+            "安裝起點 頁 {} 基準 {} 深色 {}",
+            response["page"].as_str().unwrap_or_default(),
+            response["data"]["publication"].as_str().unwrap_or_default(),
+            response["data"]["dark"]
+        );
+    }
+    Ok(response)
 }
 
 /// <summary>確認只對目前頁面有效。驗證模式在第二次成功套用後結束。</summary>
@@ -748,8 +771,21 @@ fn send(
 ) -> Result<Value, &'static str> {
     verify(&window)?;
     let mut managed = state.lock().map_err(|_| "bridge.closed")?;
+    let probe = managed.install.probe;
+    managed.expire_before_input();
+    let was_stable = probe && managed.active()?.bridge.phase() == TauriBridgePhase::Stable;
+    let outcome = managed.active()?.receive(envelope);
+    managed.synchronize(window.app_handle());
+    let result = outcome.map_err(|e| e.code)?;
     let session = managed.active()?;
-    let result = session.receive(envelope).map_err(|e| e.code)?;
+    if probe && result["stable"] == true {
+        let action = if was_stable { "讀回" } else { "完成" };
+        println!(
+            "安裝{action} 發布 {} 深色 {}",
+            session.model.theme().publication_id.raw(),
+            session.model.theme().appearance.mode == bricks_tokens::ThemeMode::Dark
+        );
+    }
     let done = session.smoke
         && session.resumed
         && result["stable"] == true
@@ -783,8 +819,11 @@ pub fn run(screen: Screen) -> Result<(), Box<dyn std::error::Error>> {
     let (host, model) = DesktopWindow::open(screen)?;
     let title = model.title();
     let smoke = std::env::args().any(|arg| arg == "--smoke");
+    let probe = smoke && model.test_output() && std::env::args().any(|arg| arg == "--probe-sync");
+    let mut owner = ManagedWindow::new(host, model, smoke);
+    owner.install.probe = probe;
     tauri::Builder::default()
-        .manage(Mutex::new(ManagedWindow::new(host, model, smoke)))
+        .manage(Mutex::new(owner))
         .on_window_event(|window, event| {
             if window.label() != "main" {
                 return;
@@ -823,6 +862,9 @@ pub fn run(screen: Screen) -> Result<(), Box<dyn std::error::Error>> {
                     && let Ok(mut state) = window.state::<Mutex<ManagedWindow>>().lock()
                 {
                     state.loading();
+                    if state.active().is_ok() {
+                        state.install.starting(window.app_handle());
+                    }
                 }
             })
             .build()?;
@@ -1240,20 +1282,35 @@ mod tests {
             },
         };
         s.projection()?;
-        assert_eq!(s.receive(edit(1)).unwrap_err().code, "bridge.pending");
-        assert_eq!(s.receive(edit(1)).unwrap_err().code, "bridge.pending");
-        assert_eq!(s.receive(edit(2)).unwrap_err().code, "bridge.pending");
+        assert_eq!(
+            s.receive(edit(1)).map_err(|e| e.code),
+            Err("bridge.pending")
+        );
+        assert_eq!(
+            s.receive(edit(1)).map_err(|e| e.code),
+            Err("bridge.pending")
+        );
+        assert_eq!(
+            s.receive(edit(2)).map_err(|e| e.code),
+            Err("bridge.pending")
+        );
         let current = s.bridge.pending_installation(page.page_id);
         assert!(current.is_some());
         assert_eq!(s.bridge.pending_installation(page.page_id), current);
-        assert_eq!(s.receive(edit(2)).unwrap_err().code, "bridge.pending");
         assert_eq!(
-            s.receive(edit(1)).unwrap_err().code,
-            "tauri.sequence_regressed"
+            s.receive(edit(2)).map_err(|e| e.code),
+            Err("bridge.pending")
+        );
+        assert_eq!(
+            s.receive(edit(1)).map_err(|e| e.code),
+            Err("tauri.sequence_regressed")
         );
         assert_eq!(s.bridge.phase(), TauriBridgePhase::Committing);
         s.last[0] = None;
-        assert_eq!(s.receive(edit(2)).unwrap_err().code, "bridge.missing_reply");
+        assert_eq!(
+            s.receive(edit(2)).map_err(|e| e.code),
+            Err("bridge.missing_reply")
+        );
         assert_eq!(s.bridge.phase(), TauriBridgePhase::Degraded);
         assert!(s.receive(edit(3)).is_err());
         assert_eq!(s.model.text(), "");

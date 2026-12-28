@@ -49,7 +49,7 @@ fn digest(value: &Value) -> Result<String, BricksError> {
 #[serde(deny_unknown_fields)]
 pub(super) struct Receipt {
     pub(super) mount: String,
-    request: String,
+    pub(super) request: String,
     publication: String,
     environment: String,
     serial: String,
