@@ -134,16 +134,33 @@ def verify_consumers():
         print(f"{selection} 相依隔離通過")
 
 
+def feature_keys(coverage, features):
+    """<summary>比對覆蓋表、可單選功能與完整功能清單，避免漏列整個元件時縮減驗收範圍。</summary>"""
+    ids = {row.split("\t", 1)[0] for row in coverage.splitlines()[1:]}
+    if not ids or any(not re.fullmatch(r"bricks\.[a-z][a-z0-9_]*", name) for name in ids):
+        raise ValueError("元件識別缺漏或格式無效")
+    keys = {name.removeprefix("bricks.") for name in ids}
+    # Cargo 會另外列出預設、完整、註冊表與可選相依開關。跨套件功能以斜線分隔。
+    selectable = set(features) - {"default", "full", "registry", "bricks-behavior"}
+    bundled = {key for key in features["full"] if "/" not in key and key != "registry"}
+    if keys != selectable or keys != bundled:
+        raise ValueError(f"規格清單不一致，單項差異 {sorted(keys ^ selectable)}，完整功能差異 {sorted(keys ^ bundled)}")
+    return sorted(keys)
+
+
 def main():
     """<summary>用宿主覆蓋表的穩定識別當外部清單，同時驗證空集合、註冊表和功能聯集。</summary>"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--consumers", action="store_true", help="另核對三個消費端的實際相依")
     parser.add_argument("--target", action="append", default=[], help="額外編譯指定平台的全部可攜元件")
     args = parser.parse_args()
-    ids = {row.split("\t", 1)[0] for row in COVERAGE.read_text().splitlines()[1:]}
-    if not ids or any(not re.fullmatch(r"bricks\.[a-z][a-z0-9_]*", name) for name in ids):
-        raise ValueError("元件識別缺漏或格式無效")
-    keys = sorted(name.removeprefix("bricks.") for name in ids)
+    # 讓編譯工具解析實際交付的清單。只需本機套件，不解析第三方相依。
+    metadata = subprocess.check_output(
+        ["cargo", "metadata", "--offline", "--no-deps", "--format-version", "1"],
+        cwd=CRATES / "bricks-components",
+    )
+    package, = (item for item in json.loads(metadata)["packages"] if item["name"] == "bricks-components")
+    keys = feature_keys(COVERAGE.read_text(), package["features"])
     with tempfile.TemporaryDirectory(prefix="bricks-features-") as tmp:
         project = Path(tmp)
         (project / "src").mkdir()

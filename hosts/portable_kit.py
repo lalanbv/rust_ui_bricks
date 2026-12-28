@@ -3,6 +3,7 @@ from hashlib import sha256
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
@@ -36,7 +37,7 @@ def workspace(name, members, extra=""):
 
 def sources():
     """<summary>宿主保留原生元件及完整相容介面，移除只供桌面示範和測試的相依。</summary>"""
-    yield "README.md", ("# 鏽磚按需開發包\n\n先讀[按需引用指南](hosts/按需引用.md)和[設計說明](hosts/元件設計與驗收.md)，再開啟[離線接入地圖](元件接入地圖.html)。"
+    yield "README.md", ("# Rust UI Bricks（鏽磚） · 按需開發包\n\n先讀[按需引用指南](hosts/按需引用.md)和[設計說明](hosts/元件設計與驗收.md)，再開啟[離線接入地圖](元件接入地圖.html)。"
                         "只需核心時保留根目錄的 Cargo.toml 和 crates 目錄即可。\n").encode()
     yield "元件接入地圖.html", render()
     yield "Cargo.toml", workspace("Cargo.toml", '"crates/*"', 'exclude = ["hosts"]\n')
@@ -86,6 +87,10 @@ def verify(archive, destination):
             raise ValueError("可攜開發包有重複或損壞檔案")
         package.extractall(destination)
     root = destination / DIRECTORY
+    # 工作區合併功能時，完整執行期可能遮住單一規格的編譯錯誤。以空白套件快取逐項檢查解壓出的來源。
+    subprocess.run([sys.executable, "-B", "hosts/verify_features.py"], cwd=root, check=True,
+                   env=dict(os.environ, CARGO_HOME=str(destination / "probe-home"),
+                            CARGO_BUILD_JOBS="1", CARGO_NET_OFFLINE="true"))
     guide = (root / "hosts/按需引用.md").read_text()
     fence = chr(96) * 3
     manifests = guide.split(fence + "toml\n")[1:]

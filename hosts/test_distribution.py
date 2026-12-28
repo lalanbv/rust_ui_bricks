@@ -18,6 +18,7 @@ import pairs
 import package
 import portable_kit
 import verify_display
+import verify_features
 import verify_integrated
 import verify_scenarios
 import verify_support
@@ -28,6 +29,21 @@ from verify_preview import BASE, EVIDENCE, verify_core, verify_gallery
 
 class IntegratedEvidenceTest(unittest.TestCase):
     """<summary>確定本輪驗收器會拒絕偽造的零配置或重複視窗結案。</summary>"""
+
+    def test_feature_keys_reject_missing_or_substituted_spec(self):
+        """<summary>整項漏測、同數替換和完整功能漏列都必須在建立外部專案前拒絕。</summary>"""
+        coverage = "元件識別\t宿主\nbricks.button\tEgui\nbricks.button\tIced\nbricks.dialog\tEgui\n"
+        features = {"button": [], "dialog": [], "registry": [], "default": ["full"],
+                    "bricks-behavior": [], "full": ["bricks-behavior/full", "registry", "button", "dialog"]}
+        self.assertEqual(verify_features.feature_keys(coverage, features), ["button", "dialog"])
+        for table, manifest in (
+            (coverage.replace("bricks.dialog\tEgui\n", ""), features),
+            (coverage.replace("bricks.dialog", "bricks.drawer"), features),
+            (coverage, dict(features, full=features["full"][:-1])),
+            (coverage, dict(features, drawer=[])),
+        ):
+            with self.subTest(table=table, manifest=manifest), self.assertRaisesRegex(ValueError, "規格清單不一致"):
+                verify_features.feature_keys(table, manifest)
 
     def test_web_sync_rejects_incomplete_recovery(self):
         """<summary>不能多查、換票、假裝讀回、偷換穩定版或漏記原生銷毀。</summary>"""
