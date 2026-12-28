@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import sys
 
+import verify_display
 import verify_gtk_memory
 import verify_latency
 import verify_pressure
@@ -193,7 +194,7 @@ def catalog_groups(rows):
         check(report and int(report[1]) == len(group), "具名測試數量和報告不符 " + row)
         group = None
     check(group is None and len(groups.get("rust-ui-bricks/catalog", [])) == 12
-          and len(groups.get("rust-ui-bricks/egui_bento", [])) == 14, "圖鑑或展廳案例缺漏")
+          and len(groups.get("rust-ui-bricks/egui_bento", [])) == 17, "圖鑑或展廳案例缺漏")
     return groups
 
 
@@ -243,7 +244,9 @@ def comparison():
                           "圖鑑排版 118 份原生範例，360、700、1120 點"], "圖鑑複製或排版未驗證")
     groups = catalog_groups(catalog[2:])
     tests = groups.pop("rust-ui-bricks/catalog") + groups.pop("rust-ui-bricks/egui_bento")
-    check(len(groups) == 39 and sum(map(len, groups.values())) == 225, "程式庫或整合測試缺漏")
+    check(len(groups) == 39 and sum(map(len, groups.values())) == 226, "程式庫或整合測試缺漏")
+    check("command_focus_returns_once_to_an_eligible_source" in groups.get("rust-ui-bricks/reuse", []),
+          "命令取消後的來源、失焦與逾期驗證缺漏")
     check("panels::tests::overlay_history_expires_per_viewport" in groups.get("rust-ui-bricks/rust_ui_bricks", []),
           "缺少視口隔離與彈層記錄回收測試")
     for case in ("nested_dialog_restores_one_trigger_per_escape", "remounted_sources_start_closed",
@@ -300,12 +303,14 @@ def comparison():
     })
     checks = [name for cases in groups.values() for name in cases if name in lifecycle_checks]
     check(len(checks) == len(lifecycle_checks) and set(checks) == lifecycle_checks, "拖曳、列表或主題回復證據缺漏")
-    check(len(tests) == len(set(tests)) == 26 and {"check::controlled_station_in_catalog", "check::nested_dialog_in_catalog",
+    check(len(tests) == len(set(tests)) == 29 and {"check::controlled_station_in_catalog", "check::nested_dialog_in_catalog",
+          "bento::tests::nested_window_focus_return", "bento::tests::nested_window_shortcuts",
+          "bento::tests::command_shortcut_only_on_fresh_input",
           "check::every_preview_uses_workspace_colors", "check::gallery_source_and_links",
           "check::vector_pixels_follow_focus"}.issubset(tests), "圖鑑重播缺少具名案例")
     replayed = re.findall(r"^展廳通過 (\w+)$", data, re.M)
     original = [name.removeprefix("bento::tests::") for name in tests if name.startswith("bento::tests::")]
-    check(len(original) == 14 and sorted(replayed) == sorted(original), "搬移後展廳重播未逐項對應")
+    check(len(original) == 17 and sorted(replayed) == sorted(original), "搬移後展廳重播未逐項對應")
     variants = {f"{host} {mode} 通過 89 項" for host in ("Egui", "Gtk4", "Iced", "Gpui", "Tauri")
                 for mode in ("light", "dark")}
     check(variants.issubset(read("pairs").splitlines()), "明暗配對紀錄缺漏")
@@ -328,6 +333,8 @@ def verify():
     check(read("allocations").splitlines()[-1] == read("import").splitlines()[2],
           "內嵌動畫取樣不是同一輪")
     comparison()
+    display = verify_display.REPORT.read_text(encoding="utf-8")
+    print(verify_display.verify(display, build=verify_support.fingerprint()))
     pending = verify_support.audit()
     check(len(pending) == 445, "實機觀察範圍與配對不符")
     print(f"{verify_support.PLATFORM} 共 {len(pending)} 組，{sum(map(bool, pending.values()))} 組尚缺完整實機觀察")
@@ -338,7 +345,7 @@ def verify():
     verify_windows.verify(RUN / "windows.csv")
     verify_gtk_memory.verify()
     verify_pressure.verify()
-    print("鏽磚整合紀錄一致。桌面共 251 項，含 225 項程式庫及整合測試、12 項圖鑑、14 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 16 種中斷重開、35 項生命週期案例（含 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
+    print("鏽磚整合紀錄一致。桌面共 255 項，含 226 項程式庫及整合測試、12 項圖鑑、17 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 16 種中斷重開、35 項生命週期案例（含 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
 
 
 if __name__ == "__main__":

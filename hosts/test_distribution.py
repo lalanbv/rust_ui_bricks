@@ -17,6 +17,7 @@ import mac_preview
 import pairs
 import package
 import portable_kit
+import verify_display
 import verify_integrated
 import verify_scenarios
 import verify_support
@@ -283,7 +284,9 @@ class IntegratedEvidenceTest(unittest.TestCase):
         """<summary>同名目標、同一目標內的重複成功與截斷的尾段都不可充當新通過。</summary>"""
         rows = verify_integrated.read("catalog").splitlines()[2:]
         groups = verify_integrated.catalog_groups(rows)
-        self.assertEqual(sum(map(len, groups.values())), 251)
+        self.assertEqual(sum(map(len, groups.values())), 255)
+        self.assertIn("command_focus_returns_once_to_an_eligible_source", groups["rust-ui-bricks/reuse"])
+        self.assertIn("bento::tests::nested_window_shortcuts", groups["rust-ui-bricks/egui_bento"])
         self.assertIn("check::nested_dialog_in_catalog", groups["rust-ui-bricks/catalog"])
         self.assertIn("nested_dialog_restores_one_trigger_per_escape", groups["rust-ui-bricks/panels"])
         self.assertIn("disabled_check_keeps_focus_and_global_position",groups["rust-ui-bricks/rows"])
@@ -295,6 +298,39 @@ class IntegratedEvidenceTest(unittest.TestCase):
                     rows[:index+1] + [rows[index+2]] + rows[index+2:]):
             with self.assertRaises(ValueError):
                 verify_integrated.catalog_groups(bad)
+
+    def test_display_requires_measured_frames(self):
+        """<summary>舊版、截斷、交換前後、畫布冒充雙倍視窗、過量色差與重用讀回圖片皆不可通過。</summary>"""
+        report = verify_display.REPORT.read_text(encoding="utf-8")
+        rows = report.splitlines()
+        build = verify_support.fingerprint()
+        verify_display.verify(report, build=build)
+        with self.assertRaises(ValueError):
+            verify_display.verify(report, build="0" * 64)
+        with self.assertRaises(ValueError):
+            verify_display.verify("\n".join(rows[:-1]))
+        first, second = [row.split("\t") for row in rows[2:4]]
+        for field, value in [(0, "dark"), (2, "before"), (3, "1121"), (5, first[5]),
+                             (6, first[6]), (7, "3"), (8, first[8])]:
+            changed = second.copy()
+            changed[field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                verify_display.verify("\n".join([*rows[:3], "\t".join(changed), *rows[4:]]))
+        if second[3] == "1120":
+            with self.assertRaises(ValueError):
+                verify_display.verify(report.replace(second[6], second[5], 1))
+
+    def test_display_requires_archived_pixels_when_requested(self):
+        """<summary>報告格式正確也不能充當原圖，原圖缺少、截斷或尺寸錯誤都要拒收。</summary>"""
+        report = verify_display.REPORT.read_text(encoding="utf-8")
+        with TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            with self.assertRaisesRegex(ValueError, "影像缺失"):
+                verify_display.verify(report, root)
+            (root / "light").mkdir()
+            (root / "light/bricks.button-before.png").write_bytes(b"\x89PNG")
+            with self.assertRaisesRegex(ValueError, "尺寸或格式"):
+                verify_display.verify(report, root)
 
     def test_focus_restart_needs_a_whole_new_run(self):
         """<summary>只有明確失焦會重試，最多三次。任一次實際輸出錯誤都立即停止。</summary>"""

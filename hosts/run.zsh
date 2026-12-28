@@ -102,6 +102,10 @@ function verify_bricks_portable() {
 }
 
 case ${1:-} in
+    display-egui)
+        cargo build --manifest-path hosts/Cargo.toml --locked -p rust-ui-bricks --features acceptance --example pair_egui --config 'profile.dev.package.rust-ui-bricks.opt-level=2' -q
+        python3 -B hosts/verify_display.py "$CARGO_TARGET_DIR/debug/examples/pair_egui" "${2:-target/egui-readback}"
+        ;;
     pairs)
         configure_bricks_gtk
         cargo build --manifest-path hosts/Cargo.toml --locked -p rust-ui-bricks --all-features --example pair_egui --example pair_gtk --example pair_iced --example pair_gpui -q
@@ -199,7 +203,7 @@ case ${1:-} in
         cargo run --locked --manifest-path "$manifest" -p "bricks-$1" --example "${1}_${2}"
         ;;
     *)
-        print -u2 '用法  hosts/run.zsh {egui|gtk4|iced|gpui|tauri} {settings|records} 或 hosts/run.zsh {app|pairs|quick-start|bento-start|home|bento|settings|records|workspace|board|surfaces|preferences|dates|catalog|dashboard|vector|kit|relm4|core|lifecycle|web-sync|portable|portable-kit|test|check|windows|latency|package|mac-kit|mac-preview|verify-svg}'
+        print -u2 '用法  hosts/run.zsh {egui|gtk4|iced|gpui|tauri} {settings|records} 或 hosts/run.zsh {app|pairs|display-egui|quick-start|bento-start|home|bento|settings|records|workspace|board|surfaces|preferences|dates|catalog|dashboard|vector|kit|relm4|core|lifecycle|web-sync|portable|portable-kit|test|check|windows|latency|package|mac-kit|mac-preview|verify-svg}'
         exit 2
         ;;
 esac
