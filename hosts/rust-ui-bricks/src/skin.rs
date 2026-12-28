@@ -5,6 +5,17 @@ use egui::{
 };
 use std::path::PathBuf;
 pub type Ink = Color32;
+
+/// <summary>完整發布的按鈕顏色。兩種動作各保留常態、懸停、按下、按下且懸停與停用。</summary>
+#[cfg(feature = "settings")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PublishedColors {
+    pub(crate) environment: bricks_tokens::AppearanceInput,
+    pub(crate) buttons: [[(Ink, Ink, Ink); 5]; 2],
+    pub(crate) hover: bricks_tokens::Color,
+    pub(crate) press: bricks_tokens::Color,
+    pub(crate) focus: Ink,
+}
 pub type Box2 = (i32, i32, i32, i32);
 pub const WHITE: Ink = Ink::WHITE;
 pub const CLEAR: Ink = Ink::TRANSPARENT;
@@ -43,6 +54,8 @@ pub struct Palette {
     pub danger: Ink,
     pub ok: Ink,
     pub on: Ink,
+    #[cfg(feature = "settings")]
+    pub published: Option<PublishedColors>,
 }
 impl Palette {
     /// <summary>主題一次換整個色盤，選中、不可用與一般文字各有自己的顏色。</summary>
@@ -346,6 +359,9 @@ impl Sheet<'_> {
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, self.ui.is_enabled(), label));
         if r.has_focus() {
+            let focus = self.t.blue;
+            #[cfg(feature = "settings")]
+            let focus = self.t.published.map_or(focus, |p| p.focus);
             self.ui.painter().rect_stroke(
                 if inset {
                     r.rect.shrink(2.)
@@ -353,7 +369,7 @@ impl Sheet<'_> {
                     r.rect.expand(2.)
                 },
                 8,
-                Stroke::new(1.5_f32, self.t.blue),
+                Stroke::new(1.5_f32, focus),
                 if inset {
                     StrokeKind::Inside
                 } else {
@@ -376,24 +392,28 @@ impl Sheet<'_> {
         let t = self.t;
         let r = t.cards.control_radius(r);
         let response = self.hit(b, label, Sense::click());
-        let hover = response.hovered();
+        // 游標離開視窗的最後一輪仍可能命中舊位置，沒有實際指標時立即恢復常態。
+        let hover = response.hovered() && self.ui.ctx().pointer_hover_pos().is_some();
         if primary {
             self.shadow(b, r, 3, 8, 22);
         }
         let base = if primary { t.blue } else { t.paper };
-        self.tile(
-            b,
-            r,
+        let colors = (
             if hover { mix(base, t.text, 0.08) } else { base },
+            if primary { t.on } else { t.text },
             if primary { CLEAR } else { t.edge },
         );
-        self.fitted(
-            b,
-            label,
-            if b.3 > 40 { 14.5 } else { 13. },
-            true,
-            if primary { t.on } else { t.text },
-        );
+        #[cfg(feature = "settings")]
+        let colors = t.published.map_or(colors, |p| {
+            let state = if !response.enabled() {
+                4
+            } else {
+                usize::from(hover) + 2 * usize::from(response.is_pointer_button_down_on())
+            };
+            p.buttons[usize::from(!primary)][state]
+        });
+        self.tile(b, r, colors.0, colors.2);
+        self.fitted(b, label, if b.3 > 40 { 14.5 } else { 13. }, true, colors.1);
         response.clicked()
     }
 }

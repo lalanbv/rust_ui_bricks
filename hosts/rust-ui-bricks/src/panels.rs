@@ -5,8 +5,25 @@ use crate::{
     components::{AlertDialogSpec, HoverCardSpec},
     skin::*,
 };
-use egui::{Align2, Frame, Key, Modifiers, Response, RichText, Stroke, vec2};
+use egui::{Align2, Frame, Key, Modifiers, Response, Stroke, vec2};
 use std::{hash::Hash, time::Duration};
+
+/// <summary>命令的標記獨立於焦點和可執行性。停用項也可以是已選的危險操作。</summary>
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MenuDecoration {
+    pub selected: bool,
+    pub danger: bool,
+}
+
+impl Palette {
+    /// <summary>內建彈層與自訂模態視窗共用發布時的動效偏好。減少動效時遮罩和內文立即顯示。</summary>
+    pub fn modal_area(self, id: egui::Id) -> egui::Area {
+        let area = egui::Modal::default_area(id);
+        #[cfg(feature = "settings")]
+        let area = area.fade_in(!self.published.is_some_and(|p| p.environment.reduced_motion));
+        area
+    }
+}
 
 /// <summary>同一視窗每輪只讀一次輸入法狀態。保留候選文字給原編輯器，組字期間的退出與確認不能冒泡到彈層。</summary>
 pub(crate) fn guard_ime(ctx: &egui::Context) -> bool {
@@ -198,7 +215,8 @@ impl View<'_> {
         };
         let w = (size.x - 58.).clamp(1., width);
         let h = (size.y - 58.).max(1.);
-        let area = egui::Modal::default_area(id)
+        let area = t
+            .modal_area(id)
             .anchor(pivot, vec2(0., 0.))
             .default_width(w + 38.);
         let mut close = false;
@@ -305,7 +323,19 @@ impl View<'_> {
 
     /// <summary>以穩定項目鍵回報命令。鍵盤上下鍵與輸入首字會自動跳過分隔線及停用項。</summary>
     pub fn menu(&mut self, key: impl Hash, label: &str, items: &[MenuItemSpec<'_>]) -> Option<u64> {
+        self.menu_decorated(key, label, items, |_| MenuDecoration::default())
+    }
+
+    /// <summary>標記只決定繪製和輔助說明。漫遊、子選單和命令資格一律由同一份項目與核心引擎決定。</summary>
+    pub fn menu_decorated(
+        &mut self,
+        key: impl Hash,
+        label: &str,
+        items: &[MenuItemSpec<'_>],
+        decorate: impl Fn(u64) -> MenuDecoration,
+    ) -> Option<u64> {
         let id = self.ui.make_persistent_id(("menu", key));
+        let env = self.control_appearance();
         let ctx = self.ui.ctx().clone();
         let mut active = ctx.data(|d| d.get_temp::<u64>(id));
         let mut shown = false;
@@ -326,10 +356,14 @@ impl View<'_> {
                 model.move_next(items);
             }
             let previous = model.active_index;
+            let mut selected = None;
             if !opening && !composing {
                 ctx.input_mut(|input| {
-                    use crate::{behavior::navigation::MenuKey, tokens::Direction};
-                    let direction = if menu.ui.layout().prefer_right_to_left() {
+                    use crate::{
+                        behavior::navigation::{MenuEffect, MenuKey},
+                        tokens::Direction,
+                    };
+                    let direction = if env.rtl {
                         Direction::Rtl
                     } else {
                         Direction::Ltr
@@ -339,6 +373,17 @@ impl View<'_> {
                     }
                     if input.consume_key(Modifiers::NONE, Key::ArrowUp) {
                         model.key(items, MenuKey::Up, direction, false);
+                    }
+                    for (key, nav) in [
+                        (Key::ArrowLeft, MenuKey::Left),
+                        (Key::ArrowRight, MenuKey::Right),
+                    ] {
+                        if input.consume_key(Modifiers::NONE, key)
+                            && let MenuEffect::Enter(index) =
+                                model.key(items, nav, direction, false)
+                        {
+                            selected = Some(items[index].id);
+                        }
                     }
                     for e in &input.events {
                         if let egui::Event::Text(s) = e
@@ -352,41 +397,13 @@ impl View<'_> {
             if previous != model.active_index {
                 ctx.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
             }
-            let t = menu.t;
-            let mut selected = None;
             for (index, item) in items.iter().enumerate() {
                 if item.separator {
                     menu.divider();
                     continue;
                 }
                 let current = Some(index) == model.active_index;
-                let name = if item.has_submenu {
-                    format!("{}  ›", item.label)
-                } else {
-                    item.label.to_owned()
-                };
-                let row = menu
-                    .ui
-                    .push_id(item.id, |ui| {
-                        ui.add_enabled(
-                            !item.disabled,
-                            egui::Button::new(RichText::new(name).size(14.).color(if current {
-                                t.marked
-                            } else {
-                                t.text
-                            }))
-                            .min_size(vec2(ui.available_width(), 34.))
-                            .wrap()
-                            .fill(if current { t.chosen } else { t.paper })
-                            .stroke(Stroke::NONE)
-                            .corner_radius(t.cards.control_radius(9)),
-                        )
-                    })
-                    .inner;
-                ctx.accesskit_node_builder(row.id, |n| {
-                    n.set_role(egui::accesskit::Role::MenuItem);
-                    n.set_label(item.label);
-                });
+                let row = menu.menu_row(item, current, decorate(item.id), env);
                 if current && (opening || model.active_index != previous) {
                     row.request_focus();
                     row.scroll_to_me(None);
@@ -397,12 +414,13 @@ impl View<'_> {
                             row.id,
                             egui::EventFilter {
                                 vertical_arrows: true,
+                                horizontal_arrows: true,
                                 ..Default::default()
                             },
                         )
                     });
                 }
-                if row.clicked() && !composing {
+                if row.clicked() && !item.disabled && !composing && selected.is_none() {
                     selected = Some(item.id);
                 }
             }
@@ -419,6 +437,156 @@ impl View<'_> {
             }
         });
         result
+    }
+    /// <summary>左右各保留圖示欄，極窄時獨立成列。文字按實際字寬換行，焦點環畫在命中區內。</summary>
+    fn menu_row(
+        &mut self,
+        item: &MenuItemSpec<'_>,
+        current: bool,
+        mark: MenuDecoration,
+        env: crate::view::ControlAppearance,
+    ) -> Response {
+        use egui::{Sense, StrokeKind, pos2};
+        let t = self.t;
+        let width = self.ui.available_width().max(1.);
+        let pad = 8f32.min(width / 5.);
+        let lane = (16. * env.scale).clamp(16., 26.);
+        let stacked = width < 2. * (pad + lane) + 32. * env.scale;
+        let inset = if stacked { pad } else { pad + lane };
+        let size = 14. * env.scale;
+        let ink = if mark.danger {
+            t.danger
+        } else if item.disabled {
+            t.dim
+        } else if current || mark.selected {
+            t.marked
+        } else {
+            t.text
+        };
+        let galley = self.ui.painter().layout(
+            item.label.to_owned(),
+            sized(self.ui, size, current),
+            if env.contrast && item.disabled && !mark.danger {
+                t.text
+            } else {
+                ink
+            },
+            (width - 2. * inset).max(1.),
+        );
+        let strip = if stacked { lane + 4. } else { 0. };
+        let height = (galley.size().y + 14. + strip).max(34.);
+        let (rect, _) = self
+            .ui
+            .allocate_exact_size(vec2(width, height), Sense::hover());
+        let id = self.ui.make_persistent_id(("item", item.id));
+        let row = self.ui.interact(
+            rect,
+            id,
+            if item.disabled {
+                Sense::hover()
+            } else {
+                Sense::click()
+            },
+        );
+        row.widget_info(|| {
+            egui::WidgetInfo::labeled(
+                egui::WidgetType::Button,
+                !item.disabled && row.enabled(),
+                item.label,
+            )
+        });
+        self.ui.ctx().accesskit_node_builder(row.id, |n| {
+            n.set_role(egui::accesskit::Role::MenuItem);
+            n.set_label(item.label);
+            if item.disabled {
+                n.set_disabled();
+            }
+            if mark.selected {
+                n.set_selected(true);
+            }
+            if mark.danger {
+                n.set_description("危險操作");
+            }
+        });
+        let painter = self.ui.painter().with_clip_rect(rect);
+        let focus = if env.contrast { t.text } else { t.blue };
+        let radius = t.cards.control_radius(9);
+        painter.rect_filled(
+            rect,
+            radius,
+            if current || mark.selected {
+                t.chosen
+            } else if row.hovered() && !item.disabled {
+                t.faint
+            } else {
+                t.paper
+            },
+        );
+        let x = if env.rtl {
+            rect.right() - inset - galley.size().x
+        } else {
+            rect.left() + inset
+        };
+        let y = rect.center().y + (strip - galley.size().y) * 0.5;
+        painter.galley(pos2(x, y), galley, ink);
+        let side = (pad + lane * 0.5).min(width * 0.25);
+        let cy = if stacked {
+            rect.top() + strip * 0.5 + 3.
+        } else {
+            rect.center().y
+        };
+        let (start, end) = if env.rtl {
+            (rect.right() - side, rect.left() + side)
+        } else {
+            (rect.left() + side, rect.right() - side)
+        };
+        let stroke = Stroke::new(if env.contrast { 2.5_f32 } else { 2_f32 }, ink);
+        let d = (lane * 0.28).min(width * 0.1);
+        if mark.selected {
+            painter.line_segment(
+                [pos2(start - d, cy), pos2(start - d * 0.25, cy + d * 0.7)],
+                stroke,
+            );
+            painter.line_segment(
+                [
+                    pos2(start - d * 0.25, cy + d * 0.7),
+                    pos2(start + d, cy - d * 0.7),
+                ],
+                stroke,
+            );
+        }
+        if item.disabled {
+            painter.circle_stroke(pos2(end, cy), d, stroke);
+            painter.line_segment(
+                [
+                    pos2(end - d * 0.7, cy + d * 0.7),
+                    pos2(end + d * 0.7, cy - d * 0.7),
+                ],
+                stroke,
+            );
+        } else if item.has_submenu {
+            let dx = if env.rtl { -d * 0.5 } else { d * 0.5 };
+            for dy in [d, -d] {
+                painter.line_segment([pos2(end - dx, cy + dy), pos2(end + dx, cy)], stroke);
+            }
+        }
+        if mark.danger {
+            let x = if env.rtl {
+                rect.right() - 5.
+            } else {
+                rect.left() + 5.
+            };
+            painter.vline(x, rect.shrink(7.).y_range(), Stroke::new(2_f32, t.danger));
+        }
+        if row.has_focus() || current {
+            painter.rect_stroke(
+                rect.shrink(1.),
+                radius,
+                Stroke::new(if env.contrast { 2_f32 } else { 1.5_f32 }, focus),
+                StrokeKind::Inside,
+            );
+        }
+        row
     }
     /// <summary>唯讀預覽不搶焦點。延遲依視窗時間計算，移入預覽時保持顯示，退出後需先移開才再開。</summary>
     pub fn hover_card(

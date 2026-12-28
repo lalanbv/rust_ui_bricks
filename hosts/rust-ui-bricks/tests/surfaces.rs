@@ -127,3 +127,56 @@ fn density_changes_geometry_without_losing_focus() {
         assert_eq!(columns[1].left() - columns[0].right(), expected);
     }
 }
+
+/// <summary>TH-17。透過外部應用相同的公開入口，重播游標移入與移出，核對真正繪製的背景而非只比對資料表。</summary>
+#[cfg(feature = "settings")]
+#[test]
+fn published_theme_paints_actual_native_buttons() -> Result<(), rust_ui_bricks::tokens::BricksError>
+{
+    use rust_ui_bricks::{
+        theme::{ThemePublisher, parse_bricks_theme_json},
+        tokens::ScopeId,
+    };
+    let doc=parse_bricks_theme_json(br##"{"format":"bricks-theme","formatVersion":1,"id":"reader","surface":"bento",
+        "modes":{"light":{"parts":{"button.root.background":[
+            {"set":{"color":"#193255"}},
+            {"when":{"variant":"primary","states":["hover"]},"set":{"ref":"semantic.primary.hover"}}]}},"dark":{}},
+        "scopes":[{"id":"panel","parent":"root","modes":{"light":{"semantic":{"primary.hover":{"set":{"color":"#313974"}}}},"dark":{}}}]
+    }"##)?;
+    let publisher = ThemePublisher::new(&doc.spec)?;
+    let current = publisher.current();
+    let panel = doc
+        .spec
+        .declarations
+        .as_ref()
+        .and_then(|src| src.scope_id("panel"));
+    assert!(panel.is_some());
+    let t = Palette::published(current, panel)?;
+    assert!(Palette::published(current, Some(ScopeId::try_from(200)?)).is_err());
+    assert_eq!(t.cards.material, SurfaceStyle::Bento);
+    assert_eq!(t.semantic().accent_hover, Color::hex(0x313974));
+    let ctx = egui::Context::default();
+    skin::fonts(&ctx);
+    let mut center = egui::Pos2::ZERO;
+    let mut preview = None;
+    for (active, rgb) in [(false, 0x193255), (true, 0x313974), (false, 0x193255)] {
+        let mut input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(440., 320.))),
+            ..Default::default()
+        };
+        input.events.push(if active {
+            egui::Event::PointerMoved(center)
+        } else {
+            egui::Event::PointerGone
+        });
+        let output = ctx.run(input, |ctx| {
+            show_styled(ctx, t, &mut preview, |page| {
+                let rect = page.native().available_rect_before_wrap();
+                center = egui::pos2(rect.center().x, rect.top() + 22.);
+                assert!(!page.button("套用配色"));
+            });
+        });
+        assert!(output.shapes.iter().any(|item|matches!(&item.shape,Shape::Rect(r) if r.fill==skin::hex(rgb)&&r.rect.contains(center))),"未繪製預期的按鈕背景 {rgb:x}");
+    }
+    Ok(())
+}

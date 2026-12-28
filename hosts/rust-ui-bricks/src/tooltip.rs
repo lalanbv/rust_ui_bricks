@@ -47,6 +47,18 @@ impl Sheet<'_> {
         if plan.hide.reference_hidden || plan.hide.escaped || label.trim().is_empty() {
             return;
         }
+        self.tip_frame(plan);
+        let Rect {
+            x,
+            y,
+            width: w,
+            height: h,
+        } = plan.rect;
+        self.fitted((x + 7, y, w - 14, h), label, 12., true, self.t.paper);
+    }
+
+    /// <summary>固定畫布和自動換行的說明文字沿用相同箭頭原點、朝向與底板。</summary>
+    fn tip_frame(&self, plan: FloatingPlan) {
         let Rect {
             x,
             y,
@@ -83,7 +95,6 @@ impl Sheet<'_> {
         };
         self.fill(&arrow, ink);
         self.tile((x, y, w, h), 10, ink, CLEAR);
-        self.fitted((x + 7, y, w - 14, h), label, 12., true, self.t.paper);
     }
 }
 impl View<'_> {
@@ -98,6 +109,17 @@ impl View<'_> {
         tip: &str,
         preferred: Placement,
     ) -> Option<FloatingPlan> {
+        self.help_in(label, tip, preferred, self.ui.ctx().content_rect())
+    }
+    /// <summary>宿主傳入已扣除軟鍵盤與安全邊距的可見範圍。提示不接收指標，完整說明始終留在觸發節點。</summary>
+    pub fn help_in(
+        &mut self,
+        label: &str,
+        tip: &str,
+        preferred: Placement,
+        visible: egui::Rect,
+    ) -> Option<FloatingPlan> {
+        let env = self.control_appearance();
         let r = self.block("help", 0., 32., |s, w| {
             let b = (0, 0, w.min(168), 32);
             let r = s.hit(b, label, egui::Sense::click());
@@ -135,14 +157,26 @@ impl View<'_> {
         if ui.data(|m| m.get_temp::<bool>(hidden).unwrap_or(false)) {
             return None;
         }
-        let area = ui.ctx().content_rect();
-        let width = ui
-            .painter()
-            .layout_no_wrap(tip.to_owned(), sized(ui, 12., true), WHITE)
-            .size()
-            .x
-            .ceil() as i32
-            + 24;
+        if !visible.is_finite() || !visible.is_positive() {
+            return None;
+        }
+        let area = ui.ctx().content_rect().intersect(visible);
+        if area.width() < 46. || area.height() < 46. || !area.intersects(r.rect) {
+            return None;
+        }
+        // 先以安全寬度排版，再用同一份字形結果繪製。外緣留給箭頭與圓角。
+        let max_width = (area.width().floor() - 38.).min(360. * env.scale);
+        let text = ui.painter().layout(
+            tip.to_owned(),
+            sized(ui, 12. * env.scale, true),
+            t.paper,
+            max_width,
+        );
+        if text.size().x > max_width + 0.5 || text.size().y > area.height() - 26. {
+            return None;
+        }
+        let width = (text.size().x.ceil() as i32 + 24).max(32);
+        let height = (text.size().y.ceil() as i32 + 12).max(32);
         let bounds = |b: egui::Rect| {
             (
                 b.left().round() as i32,
@@ -154,9 +188,16 @@ impl View<'_> {
         let plan = tooltip_plan(
             bounds(r.rect),
             bounds(area.shrink(6.)),
-            (width, 32),
+            (width, height),
             preferred,
         )?;
+        let panel = egui::Rect::from_min_size(
+            egui::pos2(plan.rect.x as f32, plan.rect.y as f32),
+            egui::vec2(plan.rect.width as f32, plan.rect.height as f32),
+        );
+        if !area.contains_rect(panel) || panel.intersects(r.rect) {
+            return None;
+        }
         let mut layer = ui.new_child(
             egui::UiBuilder::new()
                 .layer_id(egui::LayerId::new(egui::Order::Tooltip, r.id))
@@ -170,7 +211,13 @@ impl View<'_> {
             t,
             key: "tooltip",
         };
-        sheet.tooltip(plan, tip);
+        sheet.tip_frame(plan);
+        let origin = panel.center() - text.size() * 0.5;
+        sheet
+            .ui
+            .painter()
+            .with_clip_rect(panel)
+            .galley(origin, text, t.paper);
         Some(plan)
     }
 }

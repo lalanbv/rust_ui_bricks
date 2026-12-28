@@ -52,9 +52,16 @@ impl Palette {
     /// <summary>由品牌及明暗模式一次解析整套語義色，涵蓋畫布、表面、文字、選取與狀態。</summary>
     pub fn brand(brand: BrandPreset, mode: ThemeMode) -> Self {
         let p = SemanticPalette::preset(brand, mode);
+        Self::from_semantic(brand, mode, &p)
+    }
+
+    /// <summary>同一份語義色盤投影供預設外觀和主題檔共用。</summary>
+    fn from_semantic(brand: BrandPreset, mode: ThemeMode, p: &SemanticPalette) -> Self {
         Self {
             brand,
             mode,
+            #[cfg(feature = "settings")]
+            published: None,
             cards: CardStyle::default(),
             bg: color(p.paper),
             paper: color(p.surface),
@@ -75,10 +82,75 @@ impl Palette {
         }
     }
 
+    /// <summary>在發布或作用域變更時建立一次，可直接交給 show_styled 和 View::styled。失效作用域不會退回根配色。</summary>
+    #[cfg(feature = "settings")]
+    pub fn published(
+        theme: &crate::theme::PublishedTheme,
+        id: Option<bricks_tokens::ScopeId>,
+    ) -> Result<Self, bricks_tokens::BricksError> {
+        use crate::theme::{ComponentVariant, StyleQuery};
+        use bricks_tokens::BricksError;
+        let scope = match id {
+            None => &theme.snapshot.root,
+            Some(id) => theme
+                .snapshot
+                .try_scope(id)
+                .ok_or_else(|| BricksError::stale("theme.unknown_scope"))?,
+        };
+        let env = theme.appearance;
+        let p = scope.palette(env.mode);
+        let mut t = Self::from_semantic(scope.brand, env.mode, p);
+        t.cards = CardStyle {
+            material: if env.forced_colors {
+                SurfaceStyle::Clean
+            } else {
+                scope.surface
+            },
+            radius: RadiusScale::ALL
+                .into_iter()
+                .find(|&s| RadiusTokens::for_scale(s) == scope.radius)
+                .ok_or_else(|| BricksError::capability("theme.radius"))?,
+            density: Density::ALL
+                .into_iter()
+                .find(|&s| SpacingTokens::for_density(s) == scope.spacing)
+                .ok_or_else(|| BricksError::capability("theme.density"))?,
+        };
+        let styles = scope.styles(env);
+        let buttons = [ComponentVariant::Primary, ComponentVariant::Secondary].map(|variant| {
+            std::array::from_fn(|i| {
+                let mut q = StyleQuery::button(variant);
+                q.hovered = i & 1 != 0;
+                q.pressed = i & 2 != 0;
+                q.disabled = i == 4;
+                let b = styles.button(q);
+                (
+                    color(b.background),
+                    color(b.foreground),
+                    b.border.map_or(crate::skin::CLEAR, color),
+                )
+            })
+        });
+        let mut focus = StyleQuery::button(ComponentVariant::Primary);
+        focus.focus_visible = true;
+        t.published = Some(crate::skin::PublishedColors {
+            environment: env,
+            buttons,
+            hover: p.accent_hover,
+            press: p.accent_press,
+            focus: styles.button(focus).focus_ring.map_or(t.blue, color),
+        });
+        Ok(t)
+    }
+
     /// <summary>將局部覆寫同步回表單適配器，未覆寫的懸停、按下及提示色一律沿用本品牌。</summary>
     pub fn semantic(self) -> SemanticPalette {
         let rgb = |c: Ink| bricks_tokens::Color::rgb(c.r(), c.g(), c.b());
+        let base = SemanticPalette::preset(self.brand, self.mode);
         SemanticPalette {
+            #[cfg(feature = "settings")]
+            accent_hover: self.published.map_or(base.accent_hover, |p| p.hover),
+            #[cfg(feature = "settings")]
+            accent_press: self.published.map_or(base.accent_press, |p| p.press),
             paper: rgb(self.bg),
             surface: rgb(self.paper),
             surface_subtle: rgb(self.faint),
@@ -95,7 +167,7 @@ impl Palette {
             marked: rgb(self.marked),
             danger: rgb(self.danger),
             ok: rgb(self.ok),
-            ..SemanticPalette::preset(self.brand, self.mode)
+            ..base
         }
     }
 

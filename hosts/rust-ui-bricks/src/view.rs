@@ -51,7 +51,32 @@ pub struct View<'a> {
     pub(crate) theme: &'a mut dyn ThemeTarget,
     pub(crate) t: Palette,
 }
+/// <summary>本幀的方向、對比及字級共同來自正式發布，舊版入口沿用原生配置。</summary>
+#[derive(Clone, Copy)]
+pub(crate) struct ControlAppearance {
+    pub rtl: bool,
+    pub contrast: bool,
+    pub scale: f32,
+}
+
 impl<'a> View<'a> {
+    /// <summary>在建立浮層之前讀取，避免獨立彈窗遺失來源環境。</summary>
+    pub(crate) fn control_appearance(&self) -> ControlAppearance {
+        #[cfg(feature = "settings")]
+        if let Some(colors) = self.t.published {
+            let e = colors.environment;
+            return ControlAppearance {
+                rtl: e.direction == bricks_tokens::Direction::Rtl,
+                contrast: e.high_contrast || e.forced_colors,
+                scale: f32::from(e.normalized_scale_percent()) / 100.,
+            };
+        }
+        ControlAppearance {
+            rtl: self.ui.layout().prefer_right_to_left(),
+            contrast: false,
+            scale: 1.,
+        }
+    }
     /// <summary>在現有原生面板內掛載元件。字型只需在視窗建立時註冊一次。</summary>
     pub fn new(ui: &'a mut Ui, theme: &'a mut Theme) -> Self {
         let t = theme.palette();
@@ -170,6 +195,7 @@ impl<'a> View<'a> {
     }
     /// <summary>依字型實際尺寸設定文字，長標題採用段落換行。</summary>
     pub(crate) fn typography(&mut self, label: &str, size: f32, bold: bool, color: Ink) {
+        let size = size * self.control_appearance().scale;
         self.ui.add(
             egui::Label::new(
                 RichText::new(label)

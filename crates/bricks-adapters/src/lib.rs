@@ -9,6 +9,9 @@
 
 #![forbid(unsafe_code)]
 
+/// 所有宿主使用同一份主題編譯與發布介面。
+pub use bricks_resolve as theme;
+
 pub mod egui;
 pub mod gpui;
 pub mod gtk4;

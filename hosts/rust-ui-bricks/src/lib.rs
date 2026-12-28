@@ -59,6 +59,7 @@ mod feedback;
 mod gestures;
 mod hierarchy;
 mod panels;
+pub use panels::MenuDecoration;
 mod play;
 pub use hierarchy::TreeEvent;
 pub use play::DialogueEvent;
@@ -109,6 +110,9 @@ mod widgets;
 /// <summary>完整桌面套件直接提供五種彈層的外觀與量測同步，無需再引入第二個套件。</summary>
 #[cfg(feature = "settings")]
 pub use bricks_adapters::overlay as overlay_style;
+/// 開啟預設設定功能時可從套件直接載入主題檔並管理發布。
+#[cfg(feature = "settings")]
+pub use bricks_adapters::theme;
 #[cfg(feature = "settings")]
 pub use bricks_adapters::{DragCursor, DragDecoration, RecipeError};
 pub use bricks_behavior as behavior;
@@ -125,6 +129,7 @@ pub use widgets::DateEvent;
 pub mod prelude {
     pub use crate::Board;
     pub use crate::DialogueEvent;
+    pub use crate::MenuDecoration;
     pub use crate::TreeEvent;
     pub use crate::behavior::{
         CalendarEngine, CalendarMode, CivilDate, ComboboxOption, NumberFlowEngine, Orientation,
