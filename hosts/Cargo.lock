@@ -939,6 +939,7 @@ dependencies = [
  "resvg",
  "roxmltree",
  "sha2",
+ "ttf-parser",
 ]
 
 [[package]]

@@ -9,7 +9,12 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# 只有執行時匯入器會提供應用核准的字型。建置巨集不讀取本機字型。
+text = ["resvg/text", "dep:ttf-parser"]
+
 [dependencies]
 roxmltree = "=0.21.3"
 resvg = { version = "=0.49.0", default-features = false }
 sha2 = "=0.11.3"
+ttf-parser = { version = "=0.25.1", optional = true }

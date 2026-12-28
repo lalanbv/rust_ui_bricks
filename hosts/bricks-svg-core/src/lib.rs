@@ -1,6 +1,8 @@
 //! Rust UI Bricks（鏽磚）原生向量編譯器。建置與執行期共享相同的來源驗證、取樣及軌道資料。
 #![forbid(unsafe_code)]
 mod css;
+#[cfg(feature = "text")]
+mod lettering;
 mod smil;
 pub use css::Track;
 use resvg::{
@@ -12,6 +14,14 @@ use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, io::Read, path::Path};
 pub const MAX_BYTES: usize = 256 * 1024;
 
+/// <summary>字型由應用提供。來源檔內的字型名稱只用於已載入的字型比對，不能指定路徑。</summary>
+#[derive(Clone, Copy)]
+pub struct FontSource {
+    pub load: fn() -> Vec<Vec<u8>>,
+    /// <summary>圖鑑可提高橫式字標的取樣，精確指定像素的呼叫則維持原尺寸。</summary>
+    pub wide_preview: bool,
+}
+
 /// <summary>只擁有已驗證的 CPU 圖層。不建立視窗紋理，亦不引用來源字串。</summary>
 pub struct Prepared {
     pub view_box: [f32; 4],
@@ -22,12 +32,22 @@ pub struct Prepared {
 /// <summary>預乘透明度的 RGBA 像素。掃光的取樣格和動畫索引皆由同一個編譯步驟產生。</summary>
 pub struct Layer {
     pub pixels: Pixmap,
+    pub lettering: bool,
     pub tracks: Vec<usize>,
     pub side: u32,
     pub sweep: [f32; 2],
 }
 /// <summary>先檢查檔案類型，再限制實際讀入的位元組。檔案在檢查後變長也不會突破預算。</summary>
 pub fn from_file(path: &Path, side: u32) -> std::result::Result<Prepared, String> {
+    read_file(path, side, None)
+}
+
+/// <summary>只在通過來源及文字限制且確有文字時讀取本機字型。</summary>
+pub fn read_file(
+    path: &Path,
+    side: u32,
+    fonts: Option<FontSource>,
+) -> std::result::Result<Prepared, String> {
     if !path
         .extension()
         .is_some_and(|s| s.eq_ignore_ascii_case("svg"))
@@ -46,15 +66,24 @@ pub fn from_file(path: &Path, side: u32) -> std::result::Result<Prepared, String
     file.take(MAX_BYTES as u64 + 1)
         .read_to_end(&mut data)
         .map_err(|e| e.to_string())?;
-    decode(&data, side)
+    decode_with_fonts(&data, side, fonts)
 }
 /// <summary>從記憶體讀取向量來源。長邊決定靜態圖的取樣品質，動態圖集另受整體像素上限約束。</summary>
 pub fn decode(data: &[u8], side: u32) -> std::result::Result<Prepared, String> {
+    decode_with_fonts(data, side, None)
+}
+
+/// <summary>記憶體和檔案共用同一個入口。未提供字型的呼叫不自動依賴建置機環境。</summary>
+pub fn decode_with_fonts(
+    data: &[u8],
+    side: u32,
+    fonts: Option<FontSource>,
+) -> std::result::Result<Prepared, String> {
     if data.len() > MAX_BYTES || !(1..=2048).contains(&side) {
         return Err("SVG 需在 256 KiB 內，取樣長邊為 1 到 2048 像素".into());
     }
     let text = std::str::from_utf8(data).map_err(|_| "SVG 必須使用 UTF-8")?;
-    compile(text, side).map_err(|e| e.to_string())
+    compile_source(text, side, fonts).map_err(|e| e.to_string())
 }
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -69,7 +98,9 @@ fn number(v: &str) -> Result<f32> {
 }
 
 /// <summary>採用封閉元素集並禁止外部引用。解析器預設也拒絕文件類型定義。</summary>
-fn validate(doc: &Document<'_>) -> Result<()> {
+fn validate(doc: &Document<'_>) -> Result<bool> {
+    let mut text_nodes = 0;
+    let mut letters = 0;
     for node in doc.descendants().filter(Node::is_element) {
         if node.ancestors().count() > 32
             || !matches!(
@@ -78,6 +109,8 @@ fn validate(doc: &Document<'_>) -> Result<()> {
                     | "style"
                     | "title"
                     | "desc"
+                    | "text"
+                    | "tspan"
                     | "g"
                     | "defs"
                     | "linearGradient"
@@ -97,6 +130,25 @@ fn validate(doc: &Document<'_>) -> Result<()> {
             )
         {
             return Err(format!("不支援的 SVG 元素或巢狀深度 {}", node.tag_name().name()).into());
+        }
+        let span = node.has_tag_name("tspan");
+        let in_label = node
+            .parent_element()
+            .is_some_and(|p| p.has_tag_name("text") || p.has_tag_name("tspan"));
+        if span != in_label || (span && node.has_attribute("class")) {
+            return Err("文字內只可使用靜態 tspan，動畫請設在文字或外層群組".into());
+        }
+        if node.has_tag_name("text") || span {
+            text_nodes += 1;
+            letters += node
+                .children()
+                .filter(Node::is_text)
+                .map(|n| n.text().unwrap_or("").chars().count())
+                .sum::<usize>();
+            if text_nodes > 64 || letters > 1024 || node.ancestors().any(|a| a.has_tag_name("defs"))
+            {
+                return Err("文字限 64 個區段、1024 個字元，且不可放在定義中".into());
+            }
         }
         if (node.has_tag_name("style") || node.has_tag_name("defs"))
             && node.parent_element() != Some(doc.root_element())
@@ -126,11 +178,13 @@ fn validate(doc: &Document<'_>) -> Result<()> {
             }
         }
     }
-    Ok(())
+    Ok(text_nodes > 0)
 }
 
 /// <summary>建立獨立的繪製層。相鄰且共用相同軌道的路徑會合併，只在動畫邊界分層。</summary>
 struct Scene<'a> {
+    options: usvg::Options<'static>,
+    detail_size: [u32; 2],
     xml: &'a str,
     header: String,
     tracks: BTreeMap<&'a str, css::Track>,
@@ -149,6 +203,7 @@ impl Scene<'_> {
         clip: bool,
     ) -> Result<()> {
         let mut shapes = String::new();
+        let mut lettering = false;
         for child in node.children().filter(Node::is_element) {
             let kind = child.tag_name().name();
             if matches!(kind, "style" | "defs" | "title" | "desc") {
@@ -160,10 +215,12 @@ impl Scene<'_> {
                     .is_some_and(|k| self.tracks.contains_key(k))
             });
             if !active {
+                lettering |= child.descendants().any(|n| n.has_tag_name("text"));
                 shapes.push_str(raw);
                 continue;
             }
-            self.push(&shapes, chain, prefix, suffix, None)?;
+            self.push(&shapes, chain, prefix, suffix, None, lettering)?;
+            lettering = false;
             shapes.clear();
             let mut path = chain.to_vec();
             let track = child
@@ -199,10 +256,10 @@ impl Scene<'_> {
                 } else {
                     None
                 };
-                self.push(&source, &path, prefix, suffix, sweep)?;
+                self.push(&source, &path, prefix, suffix, sweep, kind == "text")?;
             }
         }
-        self.push(&shapes, chain, prefix, suffix, None)
+        self.push(&shapes, chain, prefix, suffix, None, lettering)
     }
 
     /// <summary>原生向量渲染在載入時執行。掃光與外框的交集採等距圖集，時間和透明度仍由連續軌道決定。</summary>
@@ -213,11 +270,17 @@ impl Scene<'_> {
         prefix: &str,
         suffix: &str,
         sweep: Option<usize>,
+        lettering: bool,
     ) -> Result<()> {
         if raw.is_empty() {
             return Ok(());
         }
-        let [w, h] = self.size;
+        // 橫式字標和圖案的細節需要較高解析度。掃光仍維持原圖集預算。
+        let [w, h] = if sweep.is_none() {
+            self.detail_size
+        } else {
+            self.size
+        };
         let mut range = [0f32; 2];
         let side = if let Some(id) = sweep {
             let track = self.tracks.values().nth(id).ok_or("無效軌道")?;
@@ -249,7 +312,7 @@ impl Scene<'_> {
                 "{}{prefix}<g transform=\"translate({amount},0)\">{raw}</g>{suffix}</svg>",
                 self.header
             );
-            let tree = usvg::Tree::from_str(&xml, &usvg::Options::default())?;
+            let tree = usvg::Tree::from_str(&xml, &self.options)?;
             let mut tile = Pixmap::new(w, h).ok_or("分層大小錯誤")?;
             let scale = Transform::from_scale(
                 w as f32 / tree.size().width(),
@@ -262,6 +325,7 @@ impl Scene<'_> {
             }
         }
         self.layers.push(Layer {
+            lettering,
             pixels,
             tracks: chain.to_vec(),
             side,
@@ -272,7 +336,7 @@ impl Scene<'_> {
 }
 
 /// <summary>將向量來源摘要、視野框和受限的動畫配方封裝成唯讀資料。</summary>
-fn compile(xml: &str, side: u32) -> Result<Prepared> {
+fn compile_source(xml: &str, side: u32, fonts: Option<FontSource>) -> Result<Prepared> {
     let doc = Document::parse_with_options(
         xml,
         roxmltree::ParsingOptions {
@@ -296,7 +360,7 @@ fn compile(xml: &str, side: u32) -> Result<Prepared> {
     } else {
         &doc
     };
-    validate(doc)?;
+    let with_text = validate(doc)?;
     let root = doc.root_element();
     if !root.has_tag_name("svg") {
         return Err("缺少 SVG 根元素".into());
@@ -378,7 +442,28 @@ fn compile(xml: &str, side: u32) -> Result<Prepared> {
         (w * factor).round().max(1.) as u32,
         (h * factor).round().max(1.) as u32,
     ];
+    let options = if with_text {
+        let source = fonts.ok_or("向量文字需在執行時載入，建置時請先轉為輪廓")?;
+        #[cfg(feature = "text")]
+        {
+            lettering::options(source, doc)?
+        }
+        #[cfg(not(feature = "text"))]
+        {
+            let _ = source;
+            return Err("此編譯器未啟用文字支援".into());
+        }
+    } else {
+        usvg::Options::default()
+    };
+    let detail_size = if with_text && w >= 2. * h && fonts.is_some_and(|f| f.wide_preview) {
+        [768, (h * 768. / w).round().max(1.) as u32]
+    } else {
+        size
+    };
     let mut scene = Scene {
+        options,
+        detail_size,
         xml,
         header,
         tracks,
@@ -412,6 +497,46 @@ fn compile(xml: &str, side: u32) -> Result<Prepared> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// <summary>重播不提供字型來源的建置期行為。</summary>
+    fn compile(xml: &str, side: u32) -> Result<Prepared> {
+        compile_source(xml, side, None)
+    }
+    /// <summary>驗證格式及容量前不可讀取任何本機字型，無字型時也不可靜默丟掉文字。</summary>
+    #[test]
+    fn text_requires_approved_fonts_and_bounded_spans() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static READS: AtomicUsize = AtomicUsize::new(0);
+        let source = Some(FontSource {
+            wide_preview: true,
+            load: || {
+                READS.fetch_add(1, Ordering::Relaxed);
+                Vec::new()
+            },
+        });
+        let wrap = |body: &str| {
+            format!("<svg viewBox='0 0 32 16'><rect width='2' height='2'/>{body}</svg>")
+        };
+        for body in [
+            "<tspan>錯位</tspan>",
+            "<text><rect/></text>",
+            "<text><tspan onclick='x'>字</tspan></text>",
+            "<text><tspan class='rotate'>字</tspan></text>",
+            "<defs><text>字</text></defs>",
+            &format!("<text>{}</text>", "字".repeat(1025)),
+            &format!("<text>{}</text>", "<tspan>A</tspan>".repeat(64)),
+        ] {
+            assert!(compile_source(&wrap(body), 32, source).is_err());
+        }
+        assert!(compile_source(&wrap(""), 32, source).is_ok());
+        let label = wrap("<text x='0' y='10'>A<tspan>B</tspan></text>");
+        assert!(compile(&label, 32).is_err());
+        assert_eq!(READS.load(Ordering::Relaxed), 0);
+        assert!(compile_source(&label, 32, source).is_err());
+        assert_eq!(
+            READS.load(Ordering::Relaxed),
+            usize::from(cfg!(feature = "text"))
+        );
+    }
     /// <summary>執行內容、外部依賴、失控尺寸及不支援的動畫皆須明確回報。</summary>
     #[test]
     fn reject_invalid() {

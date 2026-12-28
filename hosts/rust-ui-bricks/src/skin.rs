@@ -115,7 +115,7 @@ impl Palette {
 }
 
 /// <summary>優先使用系統的繁體蘋方。資產編號隨系統變動，從字型集合內的名稱識別字重。</summary>
-fn chinese() -> Option<PathBuf> {
+pub(crate) fn chinese() -> Option<PathBuf> {
     if let Some(path) = std::env::var_os("BRICKS_FONT") {
         return Some(PathBuf::from(path));
     }
