@@ -1,6 +1,7 @@
 //! 單一本機網頁視窗的參考接入。只交換型別化命令、固定權杖與應用資料。
 mod detail;
 mod installation;
+mod layout;
 mod palette;
 mod targets;
 mod tooltip;
@@ -126,10 +127,11 @@ impl ManagedWindow {
 }
 
 struct Session {
-    // 1、2 是編輯與操作序列，3、4 只記各自的安裝確認，不佔用業務命令序號。
-    bridge: TauriBridge<4>,
+    // 1、2 是編輯與操作序列，3、4 只記各自的安裝確認，5 管理重排，不佔用業務命令序號。
+    bridge: TauriBridge<5>,
+    layout: layout::Layout,
     model: Workbench,
-    last: [Option<Result<Value, BricksError>>; 4],
+    last: [Option<Result<Value, BricksError>>; 5],
     ids: IdAllocator,
     batch: Option<Batch>,
     visual: Option<VisualUpdate>,
@@ -147,6 +149,17 @@ struct Session {
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "kind", deny_unknown_fields)]
 enum Command {
+    Layout {
+        mount: String,
+    },
+    Replace {
+        ticket: Receipt,
+        compact: bool,
+    },
+    Unmounted {
+        ticket: Receipt,
+        successor: String,
+    },
     QuickOpen,
     Hint {
         key: u32,
@@ -262,7 +275,8 @@ impl Session {
         Self {
             bridge: TauriBridge::new(id, CatalogCoveragePolicy::RequireFullCatalog),
             model,
-            last: [const { None }; 4],
+            last: [const { None }; 5],
+            layout: layout::Layout::default(),
             ids: IdAllocator::new(),
             batch: None,
             visual: None,
@@ -298,7 +312,7 @@ impl Session {
                 println!("第一個目標已確認，重載撤銷未完成候選");
             }
             // 整頁已不再公開，這裡不以全部釋放為由推進未知的候選。
-            for id in [1, 2] {
+            for id in [1, self.layout.id] {
                 if let Some(mount) = MountId::from_raw(id) {
                     let _ = batch.release(mount);
                 }
@@ -312,7 +326,8 @@ impl Session {
         self.pages = Default::default();
         self.hint = tooltip::Hint::default();
         self.hint_checked = None;
-        self.last = [const { None }; 4];
+        self.last = [const { None }; 5];
+        self.layout = layout::Layout::default();
     }
 
     /// <summary>具有外觀效果的操作延後至兩個掛載都確認，其他命令立即執行。</summary>
@@ -354,8 +369,17 @@ impl Session {
 
     /// <summary>初始同步與換色都等候前端確認。普通輸入無須重發主題候選。</summary>
     fn projection(&mut self) -> Result<Value, BricksError> {
+        self.project_layout(None)
+    }
+
+    /// <summary>掛載更新只換請求及目標集合，維持同一份正式主題。重排完成前保留復焦票。</summary>
+    fn project_layout(
+        &mut self,
+        reserved: Option<bricks_tokens::RequestId>,
+    ) -> Result<Value, BricksError> {
+        let rebind = reserved.is_some();
         // 還原設定必須等兩個樣式目標皆確認後，再交接焦點。重載直接撤銷交接。
-        let handoff = if self.model.prompt.is_none() {
+        let handoff = if !rebind && self.model.prompt.is_none() {
             self.reply.take().and_then(|id| {
                 self.model.take_prompt_target(id, true).map(|target| {
                     let key = match target {
@@ -371,7 +395,8 @@ impl Session {
         let preview = self.visual.as_ref().map(VisualUpdate::preview);
         let t = preview.as_ref().unwrap_or_else(|| self.model.theme());
         let revision = (t.publication_id, t.environment_revision);
-        let needs_ack = self.bridge.phase() == TauriBridgePhase::Recovering
+        let needs_ack = rebind
+            || self.bridge.phase() == TauriBridgePhase::Recovering
             || self.bridge.stable_pub() != Some(revision);
         if needs_ack {
             self.bridge.prepare_publish(revision.0, revision.1)?;
@@ -439,6 +464,8 @@ impl Session {
             })
         });
         let mut data = json!({
+            "compact": self.layout.compact,
+            "pane": self.layout.id.to_string(),
             "record":self.record_info(),
             "commands":self.commands(),"shortcut":bricks_workbench::Palette::shortcut().keys,
             "handoff":handoff,
@@ -458,7 +485,17 @@ impl Session {
                 .visual
                 .as_ref()
                 .map_or_else(|| self.model.current_spec(), |v| v.spec().clone());
-            let batch = Batch::new(&data, &spec, self.ids.next_id()?, self.visual.is_none())?;
+            let request = match reserved {
+                Some(id) => id,
+                None => self.ids.next_id()?,
+            };
+            let batch = Batch::new(
+                &data,
+                &spec,
+                request,
+                self.visual.is_none(),
+                MountId::try_from(self.layout.id)?,
+            )?;
             data["tickets"] = json!(batch.tickets());
             self.batch = Some(batch);
         }
@@ -474,6 +511,8 @@ impl Session {
             command,
         } = envelope;
         if page.len() > 20
+            || matches!(&command,Command::Layout{mount} | Command::Unmounted{successor:mount,..} if mount.len()>20)
+            || matches!(&command,Command::Applied{ticket} | Command::Replace{ticket,..} | Command::Unmounted{ticket,..} if ticket.oversized())
             || matches!(&command,Command::Quick{stamp,operation} if stamp.len()>50 || operation.too_large())
             || matches!(&command,Command::Reply{id,..} if id.len()>20)
             || matches!(&command,Command::Hint{step:tooltip::Step::Observe{ticket,..},..} | Command::Row{operation:detail::Operation::HintObserved{ticket},..} if ticket.len()>20)
@@ -486,9 +525,10 @@ impl Session {
         let sequence = number(&sequence)?;
         let token = decode(&token)?;
         let slot = match &command {
-            Command::Applied { ticket } => match ticket.mount.as_str() {
-                "1" => 2,
-                "2" => 3,
+            Command::Layout { .. } | Command::Replace { .. } | Command::Unmounted { .. } => 4,
+            Command::Applied { ticket } => match number(&ticket.mount)? {
+                1 => 2,
+                id if id == self.layout.id => 3,
                 _ => return Err(BricksError::invalid("bridge.mount")),
             },
             Command::QuickOpen
@@ -538,7 +578,16 @@ impl Session {
             sequence,
             ..
         } = header;
+        if let Command::Replace { ticket, compact } = command {
+            return self.reserve_pane(&ticket, compact);
+        }
+        if let Command::Unmounted { ticket, successor } = command {
+            return self.replace_pane(page, token, &ticket, &successor);
+        }
         if let Command::Applied { ticket } = command {
+            if self.layout.retiring() {
+                return Err(BricksError::stale("bridge.retiring"));
+            }
             let batch = self
                 .batch
                 .as_mut()
@@ -547,17 +596,7 @@ impl Session {
                 let waiting = json!({"stable": false});
                 return Ok(waiting);
             }
-            if let Some(update) = self.visual.take() {
-                self.model.commit_visual(update)?;
-            }
-            let theme = self.model.theme();
-            self.bridge.accept_applied_ack(
-                page,
-                token,
-                theme.publication_id,
-                theme.environment_revision,
-            )?;
-            self.batch = None;
+            self.publish_installed(page, token)?;
             let response = json!({"stable":true, "data": self.projection()?});
             return Ok(response);
         }
@@ -724,7 +763,17 @@ impl Session {
                 }
                 self.dispatch(Action::Reply(prompt.id, accept))?;
             }
-            Command::Applied { .. } | Command::Hint { .. } => {
+            Command::Layout { mount } => {
+                if number(&mount)? != self.layout.id || self.model.overlay_open() {
+                    return Err(BricksError::stale("bridge.layout"));
+                }
+                let request = self.ids.next_id()?;
+                return self.project_layout(Some(request));
+            }
+            Command::Applied { .. }
+            | Command::Hint { .. }
+            | Command::Replace { .. }
+            | Command::Unmounted { .. } => {
                 return Err(BricksError::invalid("bridge.ack"));
             }
         }
@@ -751,6 +800,7 @@ fn begin(
     managed.install.connected(observe);
     managed.synchronize(window.app_handle());
     response["probe"] = json!(managed.install.probe);
+    response["probeLayout"] = json!(managed.install.probe_layout);
     if managed.install.probe {
         println!(
             "安裝起點 頁 {} 基準 {} 深色 {}",
@@ -762,7 +812,7 @@ fn begin(
     Ok(response)
 }
 
-/// <summary>確認只對目前頁面有效。驗證模式在第二次成功套用後結束。</summary>
+/// <summary>確認只對目前頁面有效。一般驗證於重載後成功換色時結束，重排劇本另核對接手和關閉。</summary>
 #[tauri::command]
 fn send(
     window: WebviewWindow,
@@ -772,9 +822,20 @@ fn send(
     verify(&window)?;
     let mut managed = state.lock().map_err(|_| "bridge.closed")?;
     let probe = managed.install.probe;
+    let layout = managed.install.probe_layout;
+    let editor_ack =
+        layout && matches!(&envelope.command,Command::Applied{ticket} if ticket.mount=="1");
+    let pane_ack =
+        layout && matches!(&envelope.command,Command::Applied{ticket} if ticket.mount!="1");
     managed.expire_before_input();
     let was_stable = probe && managed.active()?.bridge.phase() == TauriBridgePhase::Stable;
     let outcome = managed.active()?.receive(envelope);
+    if pane_ack && matches!(&outcome, Err(error) if error.code=="bridge.mount") {
+        println!(
+            "操作區 {} 拒絕已卸載節點的確認",
+            managed.active()?.layout.id
+        );
+    }
     managed.synchronize(window.app_handle());
     let result = outcome.map_err(|e| e.code)?;
     let session = managed.active()?;
@@ -786,11 +847,22 @@ fn send(
             session.model.theme().appearance.mode == bricks_tokens::ThemeMode::Dark
         );
     }
+    // 隔離劇本在編輯器已確認、操作區仍待確認時真的縮窗。新區安裝後再回到寬窗。
+    let resize = if layout && session.resumed {
+        session
+            .layout
+            .check_resize_probe(editor_ack, &result, session.visual.is_some())
+    } else {
+        None
+    };
     let done = session.smoke
         && session.resumed
+        && (!layout || session.layout.id == 4 && !session.layout.compact)
         && result["stable"] == true
         && session.bridge.phase() == TauriBridgePhase::Stable
         && session.model.theme().appearance.mode == bricks_tokens::ThemeMode::Dark;
+    let closing =
+        layout && session.resumed && result["successor"] == "5" && session.layout.retiring();
     if done && session.model.test_output() && session.model.pending_prompts() == 0 {
         println!("快速命令 {:?} 分組返回與執行通過", session.model.screen);
         println!(
@@ -807,9 +879,27 @@ fn send(
     }
     // 原生關窗可能同步進入事件處理器，必須先釋放狀態鎖。
     drop(managed);
+    if let Some(width) = resize {
+        window
+            .set_size(tauri::LogicalSize::new(width, 720.0))
+            .map_err(|_| "bridge.resize")?;
+    }
     if done {
         println!("兩個目標均確認，已確認本機頁面基準及深色發布");
+        if layout {
+            // 再跨一次分欄門檻，在舊區尚未回覆卸載前由視窗本身請求關閉。
+            window
+                .set_size(tauri::LogicalSize::new(600.0, 720.0))
+                .map_err(|_| "bridge.resize")?;
+            return Ok(result);
+        }
+    }
+    if done || closing {
         window.close().map_err(|_| "bridge.close")?;
+        if closing {
+            // 關閉已排入事件迴圈，絕不再將接手許可交給即將離開的舊頁。
+            return Err("bridge.closed");
+        }
     }
     Ok(result)
 }
@@ -822,6 +912,10 @@ pub fn run(screen: Screen) -> Result<(), Box<dyn std::error::Error>> {
     let probe = smoke && model.test_output() && std::env::args().any(|arg| arg == "--probe-sync");
     let mut owner = ManagedWindow::new(host, model, smoke);
     owner.install.probe = probe;
+    owner.install.probe_layout = smoke
+        && !probe
+        && owner.active().is_ok_and(|s| s.model.test_output())
+        && std::env::args().any(|arg| arg == "--probe-layout");
     tauri::Builder::default()
         .manage(Mutex::new(owner))
         .on_window_event(|window, event| {
@@ -831,7 +925,23 @@ pub fn run(screen: Screen) -> Result<(), Box<dyn std::error::Error>> {
             match event {
                 tauri::WindowEvent::CloseRequested { .. } => {
                     if let Ok(mut owner) = window.state::<Mutex<ManagedWindow>>().lock() {
+                        let pending = owner.install.probe_layout
+                            && owner.install.observing()
+                            && owner.session.as_ref().is_some_and(|s| {
+                                s.layout.retiring()
+                                    && s.batch.as_ref().is_some_and(Batch::half_applied)
+                            });
                         owner.request_close();
+                        if pending
+                            && !owner.install.observing()
+                            && owner.active().is_err()
+                            && owner
+                                .session
+                                .as_ref()
+                                .is_some_and(|s| !s.layout.retiring() && s.batch.is_none())
+                        {
+                            println!("操作區 關閉已撤銷接手、掛載等待與輸入");
+                        }
                     }
                 }
                 tauri::WindowEvent::Destroyed => {

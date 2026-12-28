@@ -51,6 +51,7 @@ pub(super) struct Watch {
     channel: Option<Channel<Notice>>,
     pub(super) expired: bool,
     pub(super) probe: bool,
+    pub(super) probe_layout: bool,
 }
 
 impl Drop for Watch {
@@ -61,6 +62,11 @@ impl Drop for Watch {
 }
 
 impl Watch {
+    /// <summary>關窗劇本只觀察實際登記的計時工作與頁面通知管道。</summary>
+    pub(super) fn observing(&self) -> bool {
+        self.timer.is_some() && self.stage.is_some() && self.channel.is_some()
+    }
+
     /// <summary>先撤銷身分。即使舊喚醒已排入主執行緒，也不能改動後續等待。</summary>
     fn stop(&mut self) {
         self.stage = None;

@@ -58,6 +58,23 @@ pub(super) struct Receipt {
     targets: String,
 }
 
+impl Receipt {
+    /// <summary>在複製及計算命令摘要前拒絕超長輸入。內容是否相同仍以已凍結的完整票比對。</summary>
+    pub(super) fn oversized(&self) -> bool {
+        [
+            &self.mount,
+            &self.request,
+            &self.publication,
+            &self.environment,
+            &self.serial,
+        ]
+        .iter()
+        .any(|v| v.len() > 20)
+            || self.manifest.len() > 64
+            || self.targets.len() > 64
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum State {
     Pending,
@@ -71,16 +88,18 @@ pub(super) struct Batch {
 }
 
 impl Batch {
-    /// <summary>凍結目標、序列及樣式內容。兩個固定區塊每次同步更新，故沿用同一輪序號。</summary>
+    /// <summary>凍結目標、序列及樣式內容。編輯區和當前操作區同步更新，故沿用同一輪序號。</summary>
     pub(super) fn new(
         data: &Value,
         spec: &bricks_resolve::ThemeSpec,
         request: RequestId,
         baseline: bool,
+        pane: MountId,
     ) -> Result<Self, BricksError> {
         let (_, ids) =
             encode_binary_snapshot(spec, SnapshotBuildOptions::default_for("desktop.workbench"))?;
         let serial = request.raw().to_string();
+        let groups = pane.raw().to_string();
         let publication = data["publication"]
             .as_str()
             .ok_or_else(|| BricksError::invalid("bridge.publication"))?;
@@ -97,9 +116,9 @@ impl Batch {
             encoded(&ids.resolved_id),
             encoded(&ids.snapshot_id),
             manifest,
-            [["1", serial], ["2", serial]]
+            [["1", serial], [groups, serial]]
         ]))?;
-        let tickets = ["1", "2"].map(|mount| Receipt {
+        let tickets = ["1", groups.as_str()].map(|mount| Receipt {
             mount: mount.into(),
             request: request.raw().to_string(),
             serial: serial.clone(),
@@ -134,7 +153,7 @@ impl Batch {
         Ok(!self.states.contains(&State::Pending))
     }
 
-    /// <summary>只由 Rust 視窗銷毀或整頁撤銷路徑呼叫，前端沒有豁免確認的命令。</summary>
+    /// <summary>由 Rust 在整頁撤銷或已核對原票和卸載許可後呼叫，前端沒有豁免確認的命令。</summary>
     pub(super) fn release(&mut self, mount: MountId) -> Result<bool, BricksError> {
         let i = self
             .tickets
