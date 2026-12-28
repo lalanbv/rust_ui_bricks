@@ -542,3 +542,68 @@ fn five_host_adapters_and_tauri_bridge_protocol_contracts() {
     let manifest = TauriBridge::<8>::build_css_var_manifest(publisher.current());
     assert!(manifest.contains("--bricks-accent:"));
 }
+
+/// <summary>LC-22、INV-22。重載期間只安裝原穩定基準。失敗停在降級，另頁重試後才可再發布。</summary>
+#[test]
+fn recovery_rejects_substituted_baselines() -> Result<(), bricks_tokens::BricksError> {
+    use bricks_adapters::tauri::{HandshakeRequest, TauriBridge, TauriBridgePhase as Phase};
+    use bricks_resolve::{CatalogCoveragePolicy, CatalogVersion};
+    use bricks_tokens::{EnvironmentRevision, PublicationId, WindowId};
+    let mut b = TauriBridge::<2>::new(
+        WindowId::try_from(1)?,
+        CatalogCoveragePolicy::RequireFullCatalog,
+    );
+    let hello = |n: u8| HandshakeRequest {
+        protocol_major: 1,
+        protocol_minor: 0,
+        frontend_catalog: CatalogVersion { major: 1, minor: 0 },
+        client_challenge: [n; 32],
+        frontend_has_uncovered_entries: false,
+    };
+    let first = b.begin_handshake(hello(1), [2; 32])?;
+    let p = PublicationId::try_from(3)?;
+    let next = PublicationId::try_from(4)?;
+    let env = EnvironmentRevision::try_from(5)?;
+    b.prepare_publish(p, env)?;
+    b.mark_committing()?;
+    b.accept_applied_ack(first.page_id, first.page_token, p, env)?;
+    b.prepare_publish(next, env)?;
+    b.mark_committing()?;
+    b.on_page_load();
+    let second = b.begin_handshake(hello(3), [4; 32])?;
+    assert!(b.prepare_publish(next, env).is_err());
+    assert!(
+        b.prepare_publish(p, EnvironmentRevision::try_from(6)?)
+            .is_err()
+    );
+    assert_eq!(b.pending_installation(second.page_id), None);
+    b.prepare_publish(p, env)?;
+    assert!(
+        b.accept_applied_ack(second.page_id, second.page_token, p, env)
+            .is_err()
+    );
+    b.mark_committing()?;
+    assert!(b.mark_committing().is_err());
+    assert_eq!(b.phase(), Phase::Recovering);
+    assert!(!b.fail_page(first.page_id));
+    assert_eq!(b.pending_installation(second.page_id), Some((p, env)));
+    assert!(b.fail_page(second.page_id));
+    assert_eq!(b.phase(), Phase::Degraded);
+    assert!(
+        b.accept_applied_ack(second.page_id, second.page_token, p, env)
+            .is_err()
+    );
+    let third = b.begin_handshake(hello(5), [6; 32])?;
+    assert_eq!(b.phase(), Phase::Recovering);
+    b.prepare_publish(p, env)?;
+    b.mark_committing()?;
+    assert!(
+        b.accept_applied_ack(second.page_id, second.page_token, p, env)
+            .is_err()
+    );
+    b.accept_applied_ack(third.page_id, third.page_token, p, env)?;
+    assert_eq!(b.phase(), Phase::Stable);
+    assert_eq!(b.stable_pub(), Some((p, env)));
+    assert_eq!(b.pending_installation(third.page_id), None);
+    Ok(())
+}

@@ -119,7 +119,7 @@ impl ManagedWindow {
 struct Session {
     bridge: TauriBridge<2>,
     model: Workbench,
-    last: [Option<Value>; 2],
+    last: [Option<Result<Value, BricksError>>; 2],
     ids: IdAllocator,
     batch: Option<Batch>,
     visual: Option<VisualUpdate>,
@@ -503,11 +503,31 @@ impl Session {
         };
         if self.bridge.verify_incoming_message(header, &payload)? == MessageAccept::IdempotentReplay
         {
-            return self.last[slot]
-                .clone()
-                .ok_or_else(|| BricksError::stale("bridge.rejected"));
+            // 已拒絕也是確定結果。若連拒絕紀錄都不在，不能重跑命令來補一份。
+            if let Some(result) = &self.last[slot] {
+                return result.clone();
+            }
+            self.bridge.fail_page(page);
+            return Err(BricksError::protocol("bridge.missing_reply"));
         }
         self.last[slot] = None;
+        let result = self.apply_command(header, command);
+        self.last[slot] = Some(result.clone());
+        result
+    }
+
+    /// <summary>只在本頁的掛載接受新序號後套用一次。成功與錯誤由同一個出口保存。</summary>
+    fn apply_command(
+        &mut self,
+        header: BridgeMessageHeader,
+        command: Command,
+    ) -> Result<Value, BricksError> {
+        let BridgeMessageHeader {
+            page_id: page,
+            page_token: token,
+            sequence,
+            ..
+        } = header;
         if let Command::Applied { ticket } = command {
             let batch = self
                 .batch
@@ -515,7 +535,6 @@ impl Session {
                 .ok_or_else(|| BricksError::stale("bridge.no_batch"))?;
             if !batch.applied(&ticket)? {
                 let waiting = json!({"stable": false});
-                self.last[slot] = Some(waiting.clone());
                 return Ok(waiting);
             }
             if let Some(update) = self.visual.take() {
@@ -530,7 +549,6 @@ impl Session {
             )?;
             self.batch = None;
             let response = json!({"stable":true, "data": self.projection()?});
-            self.last[slot] = Some(response.clone());
             return Ok(response);
         }
         if self.bridge.phase() != TauriBridgePhase::Stable {
@@ -539,7 +557,6 @@ impl Session {
         if let Command::Hint { key, stamp, step } = command {
             // 幾何回覆不重新投影整頁，避免觸發同一個尺寸觀察器。
             let response = self.hint_step(key, &stamp, sequence, step);
-            self.last[slot] = Some(response.clone());
             return Ok(response);
         }
         let mut row_focus = None;
@@ -563,7 +580,6 @@ impl Session {
                 }
                 self.checking = self.model.begin_name_check()?;
                 let response = json!({"request": self.checking.as_ref().map(|check| check.request().raw().to_string())});
-                self.last[slot] = Some(response.clone());
                 return Ok(response);
             }
             Command::CompleteName { request } => {
@@ -652,7 +668,6 @@ impl Session {
                     })
                 {
                     let response = self.projection()?;
-                    self.last[slot] = Some(response.clone());
                     return Ok(response);
                 }
                 let action = groups
@@ -707,7 +722,6 @@ impl Session {
         if let Some(key) = row_focus {
             response["rowFocus"] = json!(key);
         }
-        self.last[slot] = Some(response.clone());
         Ok(response)
     }
 }
@@ -907,7 +921,7 @@ mod tests {
         Ok(())
     }
 
-    /// <summary>驗證基準確認前禁止動作，同序重試不翻轉兩次，重載後舊頁無法交付。</summary>
+    /// <summary>LC-22、INV-17。驗證基準確認前禁止動作，同序重試不翻轉兩次，重載後舊頁無法交付。</summary>
     #[test]
     fn reload_and_replay() -> Result<(), BricksError> {
         let mut s = Session::new(
@@ -979,6 +993,7 @@ mod tests {
         };
         assert_eq!(s.bridge.phase(), TauriBridgePhase::Recovering);
         let restored = s.projection()?;
+        assert_eq!(s.bridge.phase(), TauriBridgePhase::Recovering);
         assert_eq!(restored["publication"], baseline["publication"]);
         assert_eq!(restored["environment"], baseline["environment"]);
         assert_eq!(restored["colors"], baseline["colors"]);
@@ -997,8 +1012,10 @@ mod tests {
         );
         assert_eq!(s.model.text(), "");
         s.receive(new(2, ack(&fresh[1])))?;
+        assert_eq!(s.bridge.phase(), TauriBridgePhase::Recovering);
         assert!(s.receive(new(3, mode())).is_err());
         s.receive(new(4, ack(&fresh[0])))?;
+        assert_eq!(s.bridge.phase(), TauriBridgePhase::Stable);
         let retry = s.receive(new(5, mode()))?;
         assert_ne!(retry["publication"], first["publication"]);
         let final_pair = receipts(&s)?;
@@ -1194,6 +1211,52 @@ mod tests {
             assert_eq!(owner.active()?.model.pending_prompts(), 0);
             owner.destroyed()?;
         }
+        Ok(())
+    }
+
+    /// <summary>LC-23、INV-22。拒絕也會保存。淘汰舊回覆後重送無效，故障注入移除當前紀錄必須停用本頁。</summary>
+    #[test]
+    fn pinned_reply_loss_never_reapplies_a_command() -> Result<(), BricksError> {
+        let mut s = Session::new(
+            Workbench::at(Screen::Records, std::path::PathBuf::new())?,
+            false,
+        )?;
+        let page = s.bridge.begin_handshake(
+            HandshakeRequest {
+                protocol_major: 1,
+                protocol_minor: 0,
+                frontend_catalog: CatalogVersion { major: 1, minor: 0 },
+                client_challenge: [1; 32],
+                frontend_has_uncovered_entries: false,
+            },
+            [2; 32],
+        )?;
+        let edit = |n: u64| Envelope {
+            page: page.page_id.raw().to_string(),
+            token: encoded(&page.page_token),
+            sequence: n.to_string(),
+            command: Command::Edit {
+                value: "不應套用".into(),
+            },
+        };
+        s.projection()?;
+        assert_eq!(s.receive(edit(1)).unwrap_err().code, "bridge.pending");
+        assert_eq!(s.receive(edit(1)).unwrap_err().code, "bridge.pending");
+        assert_eq!(s.receive(edit(2)).unwrap_err().code, "bridge.pending");
+        let current = s.bridge.pending_installation(page.page_id);
+        assert!(current.is_some());
+        assert_eq!(s.bridge.pending_installation(page.page_id), current);
+        assert_eq!(s.receive(edit(2)).unwrap_err().code, "bridge.pending");
+        assert_eq!(
+            s.receive(edit(1)).unwrap_err().code,
+            "tauri.sequence_regressed"
+        );
+        assert_eq!(s.bridge.phase(), TauriBridgePhase::Committing);
+        s.last[0] = None;
+        assert_eq!(s.receive(edit(2)).unwrap_err().code, "bridge.missing_reply");
+        assert_eq!(s.bridge.phase(), TauriBridgePhase::Degraded);
+        assert!(s.receive(edit(3)).is_err());
+        assert_eq!(s.model.text(), "");
         Ok(())
     }
 

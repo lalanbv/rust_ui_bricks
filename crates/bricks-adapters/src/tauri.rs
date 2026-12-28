@@ -105,6 +105,7 @@ pub struct TauriBridge<const MAX_MOUNTS: usize> {
     last_challenge: [u8; 32],
     stable_pub: Option<(PublicationId, EnvironmentRevision)>,
     pending_pub: Option<(PublicationId, EnvironmentRevision)>,
+    commit_sent: bool,
     mount_seqs: [MountSeqSlot; MAX_MOUNTS],
     // 操作識別和實體指標序號屬於視窗，頁面重載不能重設。
     drag: ManipulationEngine,
@@ -138,6 +139,7 @@ impl<const MAX_MOUNTS: usize> TauriBridge<MAX_MOUNTS> {
             last_challenge: [0u8; 32],
             stable_pub: None,
             pending_pub: None,
+            commit_sent: false,
             mount_seqs: [MountSeqSlot::EMPTY; MAX_MOUNTS],
             drag: ManipulationEngine::new(),
             paint_epoch: 0,
@@ -191,6 +193,7 @@ impl<const MAX_MOUNTS: usize> TauriBridge<MAX_MOUNTS> {
         self.active_page = None;
         self.form_epoch = None;
         self.pending_pub = None;
+        self.commit_sent = false;
         for slot in &mut self.mount_seqs {
             slot.alive = false;
         }
@@ -231,7 +234,10 @@ impl<const MAX_MOUNTS: usize> TauriBridge<MAX_MOUNTS> {
         if self.active_page.is_some() {
             self.on_page_load();
         }
-        let was_recovering = self.phase == TauriBridgePhase::Recovering;
+        let was_recovering = matches!(
+            self.phase,
+            TauriBridgePhase::Recovering | TauriBridgePhase::Degraded
+        );
         self.active_page = Some((page_id, os_csprng_token));
         self.last_challenge = req.client_challenge;
         for slot in &mut self.mount_seqs {
@@ -251,7 +257,7 @@ impl<const MAX_MOUNTS: usize> TauriBridge<MAX_MOUNTS> {
         })
     }
 
-    /// 開始準備候選發布：`Stable | Recovering → Preparing`（禁止於 `Committing` 中途覆蓋在途提交）。
+    /// 開始準備候選發布：`Stable → Preparing`，重載基準維持 `Recovering`（禁止於 `Committing` 中途覆蓋在途提交）。
     pub fn prepare_publish(
         &mut self,
         pub_id: PublicationId,
@@ -270,17 +276,32 @@ impl<const MAX_MOUNTS: usize> TauriBridge<MAX_MOUNTS> {
         {
             return Err(BricksError::invalid("tauri.bridge_not_ready"));
         }
+        // 原穩定版未在新頁裝妥前，換膚或較新的環境不能冒充重載基準。
+        if self.phase == TauriBridgePhase::Recovering {
+            if self.stable_pub != Some((pub_id, env_rev)) || self.pending_pub.is_some() {
+                return Err(BricksError::stale("tauri.baseline_mismatch"));
+            }
+        } else {
+            self.phase = TauriBridgePhase::Preparing;
+        }
         self.pending_pub = Some((pub_id, env_rev));
-        self.phase = TauriBridgePhase::Preparing;
         Ok(())
     }
 
-    /// 送出 manifest 給前端進入可觀察過渡期：`Preparing → Committing`。
+    /// 送出 manifest 給前端進入可觀察過渡期：`Preparing → Committing`。基準安裝仍維持 `Recovering`。
     pub fn mark_committing(&mut self) -> Result<(), BricksError> {
-        if self.phase != TauriBridgePhase::Preparing || self.pending_pub.is_none() {
+        if !matches!(
+            self.phase,
+            TauriBridgePhase::Preparing | TauriBridgePhase::Recovering
+        ) || self.pending_pub.is_none()
+            || self.commit_sent
+        {
             return Err(BricksError::invalid("tauri.not_preparing"));
         }
-        self.phase = TauriBridgePhase::Committing;
+        self.commit_sent = true;
+        if self.phase != TauriBridgePhase::Recovering {
+            self.phase = TauriBridgePhase::Committing;
+        }
         Ok(())
     }
 
@@ -293,15 +314,48 @@ impl<const MAX_MOUNTS: usize> TauriBridge<MAX_MOUNTS> {
         env_rev: EnvironmentRevision,
     ) -> Result<(), BricksError> {
         self.verify_page_auth(page_id, page_token)?;
-        if self.phase != TauriBridgePhase::Committing {
+        if !self.commit_sent
+            || !matches!(
+                self.phase,
+                TauriBridgePhase::Committing | TauriBridgePhase::Recovering
+            )
+        {
             return Err(BricksError::stale("tauri.unexpected_ack"));
         }
         if self.pending_pub != Some((pub_id, env_rev)) {
             return Err(BricksError::stale("tauri.ack_revision_mismatch"));
         }
+        self.commit_sent = false;
         self.stable_pub = self.pending_pub.take();
         self.phase = TauriBridgePhase::Stable;
         Ok(())
+    }
+
+    /// <summary>查詢已送出的語義發布，不分配序號或完成任何目標。宿主另持有各掛載的凍結票。</summary>
+    pub fn pending_installation(
+        &self,
+        page: PageId,
+    ) -> Option<(PublicationId, EnvironmentRevision)> {
+        if self.active_page_id() == Some(page)
+            && self.commit_sent
+            && matches!(
+                self.phase,
+                TauriBridgePhase::Committing | TauriBridgePhase::Recovering
+            )
+        {
+            return self.pending_pub;
+        }
+        None
+    }
+
+    /// <summary>只有當頁的宿主可宣告安裝失敗或當前序號的回覆遺失。保留穩定版供重載，不再接收操作。</summary>
+    pub fn fail_page(&mut self, page: PageId) -> bool {
+        if self.active_page_id() != Some(page) || self.phase == TauriBridgePhase::Degraded {
+            return false;
+        }
+        self.drag.cancel(None);
+        self.phase = TauriBridgePhase::Degraded;
+        true
     }
 
     /// 驗證單一前端訊息標頭與本文摘要（同序同摘要為冪等重送；同序異摘要立即拒絕並將橋接降級為 `Degraded`，§8.4）。
@@ -319,6 +373,9 @@ impl<const MAX_MOUNTS: usize> TauriBridge<MAX_MOUNTS> {
         }
         if header.sequence == 0 {
             return Err(BricksError::protocol("tauri.zero_sequence"));
+        }
+        if header.sequence == u64::MAX {
+            return Err(BricksError::quota("tauri.sequence_exhausted"));
         }
         let actual_hash = Sha256::digest(canonical_payload);
         if actual_hash != header.payload_hash {

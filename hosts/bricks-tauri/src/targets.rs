@@ -155,7 +155,7 @@ impl Batch {
 mod tests {
     use super::*;
 
-    /// <summary>確認只有原始集合的有效票可以交付，銷毀不會製造虛假套用。</summary>
+    /// <summary>LC-21、INV-17。確認只有原始集合的有效票可以交付，銷毀不會製造虛假套用。</summary>
     #[test]
     fn released_targets_and_wrong_metadata() -> Result<(), BricksError> {
         let mut session = Session::new(
@@ -178,6 +178,16 @@ mod tests {
             .take()
             .ok_or_else(|| BricksError::invalid("test.batch"))?;
         let original = batch.tickets.clone();
+        // 凍結後禁止再簽發另一組目標。先確認一個、關閉另一個不能改動原始票。
+        let mut pair = Batch {
+            tickets: original.clone(),
+            states: [State::Pending; 2],
+        };
+        assert!(!pair.applied(&original[0])?);
+        assert!(session.projection().is_err());
+        assert!(pair.release(MountId::try_from(2)?)?);
+        assert!(pair.applied(&original[1]).is_err());
+        assert_eq!(pair.tickets, original);
         for key in [
             "targets",
             "manifest",
