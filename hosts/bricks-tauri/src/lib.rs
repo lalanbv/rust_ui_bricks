@@ -14,6 +14,7 @@ use bricks_workbench::{
     Action, Checked, ChoiceKind, ChoiceStamp, DesktopWindow, NameCheck, PromptId, PromptTarget,
     Screen, SettingsPage, VisualUpdate, WindowLease, WindowRemoval, Workbench,
 };
+use installation::LayoutExit;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::sync::Mutex;
@@ -116,12 +117,32 @@ impl ManagedWindow {
         self.host.begin_close();
     }
 
+    /// <summary>確認接手仍在進行。只有舊頁仍能輸入且持有半數確認與完整等待時，才是預期的交錯位置。</summary>
+    fn pending_layout(&self) -> bool {
+        self.install.probe_layout.is_some()
+            && self.page.is_some()
+            && self.install.observing()
+            && self.session.as_ref().is_some_and(|s| {
+                s.model.accepts_input()
+                    && s.layout.retiring()
+                    && s.batch.as_ref().is_some_and(Batch::half_applied)
+            })
+    }
+
     /// <summary>只在主視窗銷毀通知中結束頁面及模型壽命。外部仍持有的命令入口將被拒絕。</summary>
     fn destroyed(&mut self) -> Result<(), BricksError> {
+        let direct = self.pending_layout();
         self.request_close();
         self.page = None;
         self.session = None;
         self.host.confirm_removed(WindowRemoval::NativeDestroyed)?;
+        if direct
+            && self.install.cancelled()
+            && self.active().is_err()
+            && self.host.progress().is_ok_and(|state| state.resources == 0)
+        {
+            println!("操作區 直接銷毀已撤銷接手、掛載等待與輸入");
+        }
         self.host.finish(self.smoke)
     }
 }
@@ -800,7 +821,7 @@ fn begin(
     managed.install.connected(observe);
     managed.synchronize(window.app_handle());
     response["probe"] = json!(managed.install.probe);
-    response["probeLayout"] = json!(managed.install.probe_layout);
+    response["probeLayout"] = json!(managed.install.probe_layout.is_some());
     if managed.install.probe {
         println!(
             "安裝起點 頁 {} 基準 {} 深色 {}",
@@ -822,7 +843,8 @@ fn send(
     verify(&window)?;
     let mut managed = state.lock().map_err(|_| "bridge.closed")?;
     let probe = managed.install.probe;
-    let layout = managed.install.probe_layout;
+    let layout_exit = managed.install.probe_layout;
+    let layout = layout_exit.is_some();
     let editor_ack =
         layout && matches!(&envelope.command,Command::Applied{ticket} if ticket.mount=="1");
     let pane_ack =
@@ -895,7 +917,12 @@ fn send(
         }
     }
     if done || closing {
-        window.close().map_err(|_| "bridge.close")?;
+        if closing && layout_exit == Some(LayoutExit::Destroy) {
+            // 僅隔離劇本會直接銷毀測試視窗。讓真實銷毀事件負責第一次撤銷，不預先呼叫 request_close。
+            window.destroy().map_err(|_| "bridge.destroy")?;
+        } else {
+            window.close().map_err(|_| "bridge.close")?;
+        }
         if closing {
             // 關閉已排入事件迴圈，絕不再將接手許可交給即將離開的舊頁。
             return Err("bridge.closed");
@@ -912,10 +939,18 @@ pub fn run(screen: Screen) -> Result<(), Box<dyn std::error::Error>> {
     let probe = smoke && model.test_output() && std::env::args().any(|arg| arg == "--probe-sync");
     let mut owner = ManagedWindow::new(host, model, smoke);
     owner.install.probe = probe;
-    owner.install.probe_layout = smoke
+    if smoke
         && !probe
         && owner.active().is_ok_and(|s| s.model.test_output())
-        && std::env::args().any(|arg| arg == "--probe-layout");
+        && std::env::args().any(|arg| arg == "--probe-layout")
+    {
+        owner.install.probe_layout =
+            Some(if std::env::args().any(|arg| arg == "--probe-destroy") {
+                LayoutExit::Destroy
+            } else {
+                LayoutExit::Close
+            });
+    }
     tauri::Builder::default()
         .manage(Mutex::new(owner))
         .on_window_event(|window, event| {
@@ -925,15 +960,10 @@ pub fn run(screen: Screen) -> Result<(), Box<dyn std::error::Error>> {
             match event {
                 tauri::WindowEvent::CloseRequested { .. } => {
                     if let Ok(mut owner) = window.state::<Mutex<ManagedWindow>>().lock() {
-                        let pending = owner.install.probe_layout
-                            && owner.install.observing()
-                            && owner.session.as_ref().is_some_and(|s| {
-                                s.layout.retiring()
-                                    && s.batch.as_ref().is_some_and(Batch::half_applied)
-                            });
+                        let pending = owner.pending_layout();
                         owner.request_close();
                         if pending
-                            && !owner.install.observing()
+                            && owner.install.cancelled()
                             && owner.active().is_err()
                             && owner
                                 .session

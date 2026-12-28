@@ -42,6 +42,13 @@ pub(super) struct Notice {
     expired: bool,
 }
 
+/// <summary>只在隔離資料的重排驗收選擇結束事件。一般執行不持有這項設定。</summary>
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum LayoutExit {
+    Close,
+    Destroy,
+}
+
 #[derive(Default)]
 pub(super) struct Watch {
     budget: RuntimeBudget,
@@ -51,7 +58,7 @@ pub(super) struct Watch {
     channel: Option<Channel<Notice>>,
     pub(super) expired: bool,
     pub(super) probe: bool,
-    pub(super) probe_layout: bool,
+    pub(super) probe_layout: Option<LayoutExit>,
 }
 
 impl Drop for Watch {
@@ -64,7 +71,19 @@ impl Drop for Watch {
 impl Watch {
     /// <summary>關窗劇本只觀察實際登記的計時工作與頁面通知管道。</summary>
     pub(super) fn observing(&self) -> bool {
-        self.timer.is_some() && self.stage.is_some() && self.channel.is_some()
+        self.timer.is_some()
+            && self.stage.is_some()
+            && self.channel.is_some()
+            && self.deadline.is_some()
+    }
+
+    /// <summary>分別核對所有等待資源，避免只撤銷一項就被判為全部完成。</summary>
+    pub(super) fn cancelled(&self) -> bool {
+        self.timer.is_none()
+            && self.stage.is_none()
+            && self.channel.is_none()
+            && self.deadline.is_none()
+            && !self.expired
     }
 
     /// <summary>先撤銷身分。即使舊喚醒已排入主執行緒，也不能改動後續等待。</summary>
