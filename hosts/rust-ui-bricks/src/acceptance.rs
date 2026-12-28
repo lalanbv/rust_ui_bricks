@@ -330,6 +330,17 @@ impl Suite {
         self.painting = true;
         Ok((hash, bytes))
     }
+    /// <summary>讓宿主將繪製回覆綁定至當前情境。未送出畫布或已確認時不能取用舊資料。</summary>
+    pub fn pending_frame(&self) -> Option<(&'static str, &'static str, u64)> {
+        if !self.painting {
+            return None;
+        }
+        let (phase, hash) = match self.last_hash {
+            Some(hash) => ("after", hash),
+            None => ("before", self.first?),
+        };
+        Some((self.scene.id, phase, hash))
+    }
     /// <summary>等待宿主確認已經處理本幀。只有完整交付前後兩次畫面才會輸出通過記錄。</summary>
     pub fn advance(&mut self, received: Option<Input>) -> Result<Step, String> {
         if received != self.pending.take() {
