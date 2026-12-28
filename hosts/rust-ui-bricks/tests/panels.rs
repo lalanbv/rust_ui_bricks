@@ -174,6 +174,184 @@ fn modal_dismiss_and_return() -> Result<()> {
     assert_eq!(w.state, [8, 9, 1]);
     Ok(())
 }
+/// <summary>OVL-08。雙層對話框逐層退出與復焦，內層選擇只改草稿，外層確認才提交。</summary>
+#[test]
+fn nested_dialog_restores_one_trigger_per_escape() -> Result<()> {
+    let mut w = Window::new((false, Vec::new(), 0u8), |state, ui| {
+        if ui.button("背景操作") {
+            state.2 += 1;
+        }
+        if let Some(saved) = ui.dialog("edit", "編輯名稱", "重新命名", |outer| {
+            if outer
+                .dialog("pick", "挑選建議名稱", "建議名稱", |inner| {
+                    inner.button("雪山日出").then_some(())
+                })
+                .is_some()
+            {
+                state.0 = true;
+            }
+            outer.button("套用名稱").then_some(state.0)
+        }) {
+            state.1.push(saved);
+        }
+    });
+    w.click("編輯名稱")?;
+    w.click("挑選建議名稱")?;
+    w.rect("雪山日出")?;
+    w.click("背景操作")?;
+    assert_eq!(w.state, (false, vec![], 0));
+    assert!(w.rect("雪山日出").is_err());
+    w.rect("套用名稱")?;
+    w.click("挑選建議名稱")?;
+    w.press(Key::Escape);
+    assert!(w.rect("雪山日出").is_err());
+    w.rect("套用名稱")?;
+    w.press(Key::Enter);
+    w.rect("雪山日出")?;
+    w.press(Key::Escape);
+    w.press(Key::Escape);
+    assert!(w.rect("套用名稱").is_err());
+    assert_eq!(w.state, (false, vec![], 0));
+    w.press(Key::Enter);
+    w.rect("套用名稱")?;
+    w.click("挑選建議名稱")?;
+    w.click("雪山日出")?;
+    assert_eq!(w.state, (true, vec![], 0));
+    w.rect("套用名稱")?;
+    w.click("套用名稱")?;
+    assert_eq!(w.state, (true, vec![true], 0));
+    Ok(())
+}
+/// <summary>OVL-12、OVL-14。元件離開一個完整繪製回合再以同鍵返回，不應自己開窗。</summary>
+#[test]
+fn remounted_sources_start_closed() -> Result<()> {
+    for trigger in ["對話入口", "抽屜入口", "動作入口", "泡泡入口", "選單入口"]
+    {
+        let mut w = Window::new(true, |mounted, ui| {
+            if *mounted {
+                ui.dialog(1, "對話入口", "編輯", |f| {
+                    f.button("對話操作").then_some(())
+                });
+                ui.drawer(2, "抽屜入口", "明細", |f| {
+                    f.button("抽屜操作").then_some(())
+                });
+                ui.action_sheet(3, "動作入口", "操作", &["動作操作"]);
+                ui.popover(4, "泡泡入口", |f| f.button("泡泡操作").then_some(()));
+                ui.menu(
+                    5,
+                    "選單入口",
+                    &[MenuItemSpec {
+                        id: 1,
+                        label: "選單操作",
+                        disabled: false,
+                        separator: false,
+                        has_submenu: false,
+                    }],
+                );
+            }
+        });
+        let action = trigger.replace("入口", "操作");
+        w.click(trigger)?;
+        w.rect(&action)?;
+        w.state = false;
+        w.frame(vec![]);
+        w.state = true;
+        assert!(w.rect(&action).is_err(), "{trigger} 重掛時重開");
+        w.click(trigger)?;
+        w.rect(&action)?;
+    }
+    Ok(())
+}
+
+/// <summary>OVL-12。離開的懸停來源不累計等待時間，重新進入需要完整等候。</summary>
+#[test]
+fn remounted_hover_cannot_complete_an_old_deadline() -> Result<()> {
+    let mut w = Window::new((true, false), |state, ui| {
+        if state.0
+            && let (Some(mount), Some(anchor)) = (MountId::from_raw(1), MountId::from_raw(2))
+        {
+            state.1 = ui.hover_card(
+                "預覽",
+                HoverCardSpec {
+                    mount,
+                    anchor,
+                    title: "目的地",
+                    open: false,
+                    open_delay_ms: 200,
+                    close_delay_ms: 100,
+                },
+                |card| card.label("內容"),
+            );
+        }
+    });
+    let pos = w.rect("預覽")?.center();
+    w.frame(vec![Event::PointerMoved(pos)]);
+    w.frame(vec![]);
+    w.state.0 = false;
+    w.frame(vec![]);
+    w.time += 1.;
+    w.state.0 = true;
+    w.frame(vec![Event::PointerMoved(pos)]);
+    w.frame(vec![]);
+    assert!(!w.state.1);
+    w.time += 0.21;
+    w.frame(vec![]);
+    assert!(w.state.1);
+    w.state.0 = false;
+    w.frame(vec![Event::PointerGone]);
+    w.state.0 = true;
+    w.frame(vec![]);
+    assert!(!w.state.1, "新來源不應繼承上次的關閉延遲");
+    Ok(())
+}
+
+/// <summary>OVL-31。同一來源鍵由對話框改為抽屜時，新的類型不應取得舊開啟狀態。</summary>
+#[test]
+fn changing_modal_kind_does_not_transfer_an_open_layer() -> Result<()> {
+    let mut w = Window::new(false, |drawer, ui| {
+        if *drawer {
+            ui.drawer("detail", "詳細", "行程", |f| {
+                f.button("修改").then_some(())
+            });
+        } else {
+            ui.dialog("detail", "詳細", "摘要", |f| {
+                f.button("查看").then_some(())
+            });
+        }
+    });
+    w.click("詳細")?;
+    w.rect("查看")?;
+    w.state = true;
+    assert!(w.rect("修改").is_err());
+    w.click("詳細")?;
+    w.rect("修改")?;
+    Ok(())
+}
+
+/// <summary>OVL-12。父層卸載後即使同鍵重掛，內層也需重新明確開啟。</summary>
+#[test]
+fn removed_parent_disposes_the_entire_dialog_chain() -> Result<()> {
+    let mut w = Window::new(true, |mounted, ui| {
+        if *mounted {
+            ui.dialog(1, "開啟行程", "旅程", |outer| {
+                outer.dialog(1, "行程詳細", "日期", |inner| {
+                    inner.button("選擇日期").then_some(())
+                })
+            });
+        }
+    });
+    w.click("開啟行程")?;
+    w.click("行程詳細")?;
+    w.rect("選擇日期")?;
+    w.state = false;
+    w.frame(vec![]);
+    w.state = true;
+    assert!(w.rect("行程詳細").is_err());
+    w.click("開啟行程")?;
+    w.rect("行程詳細")?;
+    assert!(w.rect("選擇日期").is_err());
+    Ok(())
+}
 /// <summary>選單跳過停用與分隔，確認鍵、首字查詢及再次開啟不得重播命令。</summary>
 #[test]
 fn command_navigation() -> Result<()> {

@@ -6,7 +6,7 @@ use crate::{
     skin::*,
 };
 use egui::{Align2, Frame, Key, Modifiers, Response, Stroke, vec2};
-use std::{hash::Hash, time::Duration};
+use std::{collections::HashMap, hash::Hash, time::Duration};
 
 /// <summary>命令的標記獨立於焦點和可執行性。停用項也可以是已選的危險操作。</summary>
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -67,12 +67,70 @@ pub(crate) fn guard_ime(ctx: &egui::Context) -> bool {
     guard
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Hash)]
 enum Kind {
     Dialog,
     Alert,
     Drawer,
     Sheet,
+}
+
+/// <summary>只記錄仍在互動的彈層。復焦是一次性的，不能被另一個同名來源接收。</summary>
+#[derive(Clone, Copy)]
+enum LayerState {
+    Open,
+    Restore,
+    Menu(u64),
+    Hover(Preview),
+}
+
+/// <summary>每個視口只保留連續繪製的來源。表格容量由同時使用的彈層決定，捲過的所有列不會逐一留下關閉記錄。</summary>
+#[derive(Default, Clone)]
+struct ActiveLayers {
+    frame: u64,
+    entries: HashMap<egui::Id, (u64, LayerState)>,
+}
+
+struct LayerSlot {
+    viewport: egui::Id,
+    source: egui::Id,
+    frame: u64,
+}
+
+impl LayerSlot {
+    /// <summary>先取出舊狀態，再由本輪仍開啟的來源寫回。重排同一幀保留狀態，缺一次完整繪製即失效。</summary>
+    fn take(ctx: &egui::Context, source: egui::Id) -> (Self, Option<LayerState>) {
+        let viewport = egui::Id::new("rust-ui-bricks/active-layers").with(ctx.viewport_id());
+        let frame = ctx.cumulative_frame_nr();
+        let state = ctx.data_mut(|data| {
+            let layers = data.get_temp_mut_or_default::<ActiveLayers>(viewport);
+            if layers.frame != frame {
+                // 每幀只清一次。經過空白頁後，即使第一個回來的是舊來源也必須先清理。
+                layers
+                    .entries
+                    .retain(|_, (last, _)| last.checked_add(1) == Some(frame));
+                layers.frame = frame;
+            }
+            layers.entries.remove(&source).map(|(_, state)| state)
+        });
+        (
+            Self {
+                viewport,
+                source,
+                frame,
+            },
+            state,
+        )
+    }
+
+    /// <summary>繪製子彈層時不持有記憶體鎖，以便在同一視口內巢狀呼叫。</summary>
+    fn keep(self, ctx: &egui::Context, state: LayerState) {
+        ctx.data_mut(|data| {
+            data.get_temp_mut_or_default::<ActiveLayers>(self.viewport)
+                .entries
+                .insert(self.source, (self.frame, state));
+        });
+    }
 }
 
 /// <summary>以卡片色盤建立浮層，明暗主題共用陰影與邊緣。</summary>
@@ -187,12 +245,12 @@ impl View<'_> {
         kind: Kind,
         body: impl FnOnce(&mut View<'_>, bool) -> Option<R>,
     ) -> Option<R> {
-        let id = self.ui.make_persistent_id(("panel", key));
+        let id = self.ui.make_persistent_id(("panel", kind, key));
         let trigger = self.trigger(id, label);
         let ctx = self.ui.ctx().clone();
         // 前景層存在的最後一幀仍會封鎖背景焦點。待宿主移除該層後再交回。
-        let restore = id.with("restore");
-        if ctx.data_mut(|m| m.remove_temp::<bool>(restore)).is_some()
+        let (slot, previous) = LayerSlot::take(&ctx, id);
+        if matches!(previous, Some(LayerState::Restore))
             && trigger.enabled()
             && self.ui.is_rect_visible(trigger.rect)
             && ctx.memory(|m| m.focused().is_none_or(|f| f == trigger.id))
@@ -200,7 +258,7 @@ impl View<'_> {
             trigger.request_focus();
         }
         let opening = trigger.clicked();
-        let active = opening || ctx.data(|m| m.get_temp::<bool>(id).unwrap_or(false));
+        let active = opening || matches!(previous, Some(LayerState::Open));
         ctx.accesskit_node_builder(trigger.id, |n| n.set_expanded(active));
         if !active {
             return None;
@@ -264,14 +322,11 @@ impl View<'_> {
         });
         let dismiss = response.should_close();
         if close || response.inner.is_some() || (dismiss && kind != Kind::Alert) {
-            ctx.data_mut(|m| {
-                m.remove::<bool>(id);
-                m.insert_temp(restore, true);
-            });
+            slot.keep(&ctx, LayerState::Restore);
             trigger.request_focus();
             ctx.request_repaint();
         } else {
-            ctx.data_mut(|m| m.insert_temp(id, true));
+            slot.keep(&ctx, LayerState::Open);
         }
         response.inner
     }
@@ -286,7 +341,8 @@ impl View<'_> {
         let id = self.ui.make_persistent_id(("popover", key));
         let trigger = self.trigger(id, label);
         let ctx = self.ui.ctx().clone();
-        let mut open = ctx.data(|m| m.get_temp::<bool>(id).unwrap_or(false));
+        let (slot, previous) = LayerSlot::take(&ctx, id);
+        let mut open = matches!(previous, Some(LayerState::Open));
         if trigger.clicked() {
             open = !open;
         }
@@ -316,7 +372,9 @@ impl View<'_> {
             open = false;
             ctx.request_repaint();
         }
-        ctx.data_mut(|m| m.insert_temp(id, open));
+        if open {
+            slot.keep(&ctx, LayerState::Open);
+        }
         ctx.accesskit_node_builder(trigger.id, |n| n.set_expanded(open));
         value
     }
@@ -337,7 +395,11 @@ impl View<'_> {
         let id = self.ui.make_persistent_id(("menu", key));
         let env = self.control_appearance();
         let ctx = self.ui.ctx().clone();
-        let mut active = ctx.data(|d| d.get_temp::<u64>(id));
+        let (slot, previous) = LayerSlot::take(&ctx, id);
+        let mut active = match previous {
+            Some(LayerState::Menu(key)) => Some(key),
+            _ => None,
+        };
         let mut shown = false;
         let result = self.popover(id, label, |menu| {
             shown = true;
@@ -427,15 +489,12 @@ impl View<'_> {
             active = model.active_index.map(|i| items[i].id);
             selected
         });
-        ctx.data_mut(|m| {
-            m.remove::<u64>(id);
-            if shown
-                && result.is_none()
-                && let Some(key) = active
-            {
-                m.insert_temp(id, key);
-            }
-        });
+        if shown
+            && result.is_none()
+            && let Some(key) = active
+        {
+            slot.keep(&ctx, LayerState::Menu(key));
+        }
         result
     }
     /// <summary>左右各保留圖示欄，極窄時獨立成列。文字按實際字寬換行，焦點環畫在命中區內。</summary>
@@ -601,7 +660,11 @@ impl View<'_> {
         let r = self.trigger(id, label);
         let ctx = self.ui.ctx().clone();
         let now = ctx.input(|i| i.time);
-        let mut state = ctx.data(|m| m.get_temp::<Preview>(id).unwrap_or_default());
+        let (slot, previous) = LayerSlot::take(&ctx, id);
+        let mut state = match previous {
+            Some(LayerState::Hover(value)) => value,
+            _ => Preview::default(),
+        };
         let over = r.hovered() || r.has_focus() || spec.open;
         let inside = over
             || state.rect.is_some_and(|b| {
@@ -657,7 +720,9 @@ impl View<'_> {
                 })
                 .map(|r| r.response.rect);
         }
-        ctx.data_mut(|m| m.insert_temp(id, state));
+        if state.want || state.open || state.dismissed {
+            slot.keep(&ctx, LayerState::Hover(state));
+        }
         state.open
     }
 }
@@ -669,4 +734,64 @@ struct Preview {
     dismissed: bool,
     since: f64,
     rect: Option<egui::Rect>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// <summary>OVL-12、OVL-29。兩個視口交替使用同一個識別，其他來源每幀更換，保留量只涵蓋相鄰兩幀。</summary>
+    #[test]
+    fn overlay_history_expires_per_viewport() {
+        let ctx = egui::Context::default();
+        let first = egui::ViewportId::ROOT;
+        let second = egui::ViewportId::from_hash_of("另一扇窗");
+        let stable = egui::Id::new("相同來源");
+        // 第二個視口只在首尾兩次繪製，第一個視口的大量更新不得清掉它的狀態。
+        for step in 0..=1001 {
+            let viewport_id = if step == 0 || step == 1001 {
+                second
+            } else {
+                first
+            };
+            let mut raw = egui::RawInput {
+                viewport_id,
+                ..Default::default()
+            };
+            raw.viewports.entry(second).or_default();
+            let _ = ctx.run(raw, |ctx| {
+                let (slot, old) = LayerSlot::take(ctx, stable);
+                let expected = if viewport_id == second { 7 } else { 9 };
+                if step < 2 {
+                    assert!(old.is_none());
+                } else {
+                    assert!(matches!(old,Some(LayerState::Menu(key)) if key == expected));
+                }
+                let viewport = slot.viewport;
+                slot.keep(ctx, LayerState::Menu(expected));
+                let (row, prior) = LayerSlot::take(ctx, egui::Id::new(("列", step)));
+                assert!(prior.is_none());
+                row.keep(ctx, LayerState::Open);
+                ctx.data_mut(|data| {
+                    let entries = &data
+                        .get_temp_mut_or_default::<ActiveLayers>(viewport)
+                        .entries;
+                    assert!(entries.len() <= 3);
+                });
+            });
+        }
+        // 前一視口略過完整一幀，不得再接收任何舊選取或復焦。
+        let _ = ctx.run(Default::default(), |_| {});
+        let _ = ctx.run(Default::default(), |ctx| {
+            let (slot, old) = LayerSlot::take(ctx, stable);
+            assert!(old.is_none());
+            ctx.data_mut(|data| {
+                assert!(
+                    data.get_temp_mut_or_default::<ActiveLayers>(slot.viewport)
+                        .entries
+                        .is_empty()
+                )
+            });
+        });
+    }
 }
