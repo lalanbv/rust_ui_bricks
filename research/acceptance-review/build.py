@@ -194,6 +194,25 @@ def requirements(tasks):
     return rows
 
 
+def readbacks():
+    """<summary>只使用通過同版檢查的五份紀錄。每種宿主分開保存淺色前後與深色前後四次實測。</summary>"""
+    import verify_display
+    import verify_support
+    reports = {host: verify_display.read_report(path) for host, path in verify_display.REPORTS.items()}
+    verify_display.verify_all(reports=reports, system=verify_support.PLATFORM)
+    labels = {"Egui": "OpenGL 視窗", "Gtk4": "GSK 圖片節點", "Iced": "tiny-skia 視窗",
+              "Gpui": "Metal 場景", "Tauri": "網頁畫布"}
+    result = {}
+    for host, report in reports.items():
+        rows = {}
+        for line in report.splitlines()[2:]:
+            _, key, _, w, h, _, pixels, diff, _ = line.split("\t")
+            item = rows.setdefault(key, {"layer": labels[host], "size": f"{w} × {h}", "samples": []})
+            item["samples"].append({"difference": int(diff), "pixels": pixels})
+        result[HOSTS[host]] = rows
+    return result
+
+
 def render(folder=None, embedded=None):
     """<summary>重用工程驗收器檢查每一組搭配，所有資料以純文字嵌入，不連網取得資源。</summary>"""
     if str(ROOT / "hosts") not in sys.path:
@@ -214,7 +233,7 @@ def render(folder=None, embedded=None):
     date = re.search(r"^\d{4}-\d\d-\d\d(?: 至 \d{4}-\d\d-\d\d)?(?= 在 )", document, re.MULTILINE)
     if not date:
         raise ValueError("缺少取樣日期")
-    data = {"frames": frames(folder, embedded), "date": date[0], "items": items,
+    data = {"frames": frames(folder, embedded), "display": readbacks(), "date": date[0], "items": items,
             "tasks": cases(document), "screens": screenshots()}
     data["rules"] = requirements(data["tasks"])
     data["steps"] = [row.split(",")[1:] for row in trace_rows()[:8]]

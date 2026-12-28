@@ -41,8 +41,12 @@ header b{display:flex;align-items:center;gap:10px}picture img{display:block}
 :root{--bg:light-dark(#f2f5fa,#0f141d);--ink:light-dark(#142038,#e6ecfa);--dim:light-dark(#50617d,#afbdd6);--line:light-dark(#d8e1f0,#33445c);--paper:light-dark(#fff,#182130);--tone:light-dark(#215bea,#92bcff)}
 .facts{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding-inline:20px}
 .comparison{padding:0 12px 16px}.comparison .frames{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.comparison figure{margin:10px 0 0;min-width:0}.comparison img{display:block;max-width:100%;border-radius:12px;border:1px solid var(--line)}
+.comparison .pair{justify-content:flex-start;gap:6px;margin-top:4px}
+.comparison .extent{margin-inline-start:auto;border-color:transparent;color:var(--tone);padding-inline:6px}
+.comparison .extent:hover{border-color:var(--line)}
+.comparison figure{margin:10px 0 0;min-width:0}.comparison img{display:block;width:100%;border-radius:12px;border:1px solid var(--line);object-fit:cover;object-position:top;aspect-ratio:var(--preview,auto)}
 .comparison figcaption{padding:5px 0;font-weight:600}
+.comparison figcaption small{display:block;margin-top:4px;font-weight:400;color:var(--dim);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .steps{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .steps caption{text-align:left;padding-block:0 10px;color:var(--dim)}
 .steps th,.steps td{text-align:center;padding:8px 4px;border-bottom:1px solid var(--line)}
@@ -61,14 +65,14 @@ dd code,dd.tests{font-size:.9rem;overflow-wrap:anywhere}
   .steps th,.steps td{border:0}.steps td{font-size:1rem}
   .steps td:before{content:attr(data-field);display:block;color:var(--dim);font-size:.82rem}
 }
-@media(max-width:620px){.comparison .frames{grid-template-columns:1fr}}
+@media(max-width:620px){.comparison .frames{grid-template-columns:1fr}.comparison .pair button{padding-inline:6px;font-size:.94rem}}
 </style>
 </head>
 <body>
-<header><b><picture><source media="(prefers-color-scheme:dark)" srcset="data:image/png;base64,@@mark-dark@@"><img width="38" height="38" alt="" src="data:image/png;base64,@@mark@@"></picture>鏽磚　/　工程驗收</b><span id="date"></span></header>
+<header><b><picture><source media="(prefers-color-scheme:dark)" srcset="data:image/png;base64,@@mark-dark@@"><img width="38" height="38" alt="" src="data:image/png;base64,@@mark@@"></picture>Rust UI Bricks（鏽磚）</b><span id="date"></span></header>
 <main>
 <h1>元件操作與畫面驗收</h1>
-<p>每種元件在五個框架各重播淺色與深色操作。展開條目查看結果。畫布指紋取自交給宿主的同一份原生繪製，系統合成、讀屏和輸入法需另行驗證。</p>
+<p>每種元件在五個框架各重播淺色與深色操作。展開條目可比對共用畫布，並查看該框架繪製後的尺寸、色差和指紋。系統合成、讀屏和輸入法需另行驗證。</p>
 <section class="facts" aria-label="全部資料統計">
 <div><b id="trace"></b>已有重播流程</div><div><b id="gaps"></b>待補流程證據</div>
 <div><b id="unverified"></b>待明暗驗收</div><div><b id="totalCases"></b>原始案例</div>
@@ -215,7 +219,10 @@ function show(row){
   if(tasks===1&&row[0]==='ARCH-01'){showSteps(detail);}
   if(!tasks){
     const frame=data.frames[row[0]];
-    for(const [key,value] of [['輸入事件',frame.events+' 次'],['重播劇本',frame.script],['預期變化',frame.expected]]){
+    const display=data.display[row[3]][row[0]];
+    const maximum=Math.max(...display.samples.map(sample=>sample.difference));
+    const result=display.layer+' · '+display.size+' 像素 · 4 張 · 最大通道差 '+maximum+'/255';
+    for(const [key,value] of [['繪製讀回',result],['輸入事件',frame.events+' 次'],['重播劇本',frame.script],['預期變化',frame.expected]]){
       const dt=document.createElement('dt'),dd=document.createElement('dd');
       dt.textContent=key;
       dd.textContent=value;
@@ -223,32 +230,76 @@ function show(row){
     }
     if(frame.images.length){
       detail.addEventListener('toggle',()=>{
-        if(detail.open&&!detail.querySelector('.comparison')){compare(detail,frame,row[1]);}
+        if(detail.open&&!detail.querySelector('.comparison')){compare(detail,frame,row[1],display);}
       });
     }
   }
   byId('results').append(detail);
 }
+/// <summary>只省略兩張圖下方共有的純底色，保留 20 像素邊距。遮罩、貼邊面板或無法取樣時保留全圖。</summary>
+function previewHeight(images,theme){
+  const canvas=document.createElement('canvas');
+  canvas.width=560;
+  canvas.height=620;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  if(!ctx){return 620;}
+  const base=theme?[13,17,23,255]:[243,245,249,255];
+  let height=0;
+  for(const image of images){
+    ctx.drawImage(image,0,0);
+    const rgba=ctx.getImageData(0,0,560,620).data;
+    if(!base.every((channel,i)=>rgba[i]===channel)){return 620;}
+    const pixels=new Uint32Array(rgba.buffer,rgba.byteOffset,rgba.byteLength/4);
+    let last=pixels.length-1;
+    while(last>0&&pixels[last]===pixels[0]){last--;}
+    height=Math.max(height,Math.floor(last/560)+21);
+  }
+  return Math.min(620,height);
+}
 /// <summary>僅於展開後解碼當前的兩張圖片。每一列獨立保留使用者選擇的明暗模式。</summary>
-function compare(detail,frame,title){
+function compare(detail,frame,title,display){
   const section=document.createElement('section'),buttons=document.createElement('div'),grid=document.createElement('div');
   section.className='comparison';
   grid.className='frames';
   buttons.className='pair';
   section.append(buttons,grid);
   detail.append(section);
+  const extent=document.createElement('button');
+  extent.className='extent';
+  extent.type='button';
+  let full=false,height=620;
+  /// <summary>兩欄一併縮短或顯示全高，圖片本身仍保存每個原始像素。</summary>
+  function layout(){
+    extent.hidden=height===620;
+    extent.textContent=full?'收合留白':'顯示全圖';
+    grid.style.setProperty('--preview',full||height===620?'auto':'560 / '+height);
+  }
+  extent.onclick=()=>{full=!full;layout();};
   /// <summary>先切換按鈕的可及性狀態，再以同一組畫面替換操作前後兩欄。</summary>
   function choose(theme){
-    for(const [i,b] of Array.from(buttons.children).entries()){b.setAttribute('aria-pressed',String(i===theme));}
+    for(const [i,b] of Array.from(buttons.children).slice(0,2).entries()){b.setAttribute('aria-pressed',String(i===theme));}
     grid.replaceChildren();
+    height=620;
+    layout();
+    const images=[];
     for(const [phase,label] of ['操作前','操作後'].entries()){
       const figure=document.createElement('figure'),caption=document.createElement('figcaption'),image=document.createElement('img');
       image.alt=title+' · '+label;
       image.src='data:image/png;base64,'+frame.images[theme*2+phase];
-      caption.textContent=label;
+      images.push(image);
+      const sample=display.samples[theme*2+phase],measurement=document.createElement('small');
+      measurement.textContent=display.layer+' · 通道差 '+sample.difference+'/255 · 指紋 '+sample.pixels;
+      caption.append(label+' · 共用畫布',measurement);
       figure.append(caption,image);
       grid.append(figure);
     }
+    // 使用者切換明暗或翻頁時，舊圖的非同步回覆不得更動新畫面。
+    Promise.all(images.map(image=>image.decode())).then(()=>{
+      if(grid.isConnected&&grid.contains(images[0])){
+        height=previewHeight(images,theme);
+        layout();
+      }
+    }).catch(()=>{/* 無法另行讀取像素時沿用完整圖片。 */});
   }
   for(const [i,t] of ['淺色畫布','深色畫布'].entries()){
     const b=document.createElement('button');
@@ -257,6 +308,7 @@ function compare(detail,frame,title){
     b.onclick=()=>{choose(i);};
     buttons.append(b);
   }
+  buttons.append(extent);
   choose(matchMedia('(prefers-color-scheme:dark)').matches?1:0);
 }
 /// <summary>資料範圍切換後忽略隱藏的篩選條件，頁數變少時不保留失效頁碼。</summary>

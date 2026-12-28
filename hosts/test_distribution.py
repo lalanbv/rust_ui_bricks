@@ -717,6 +717,7 @@ class DistributionTest(unittest.TestCase):
             delivery(assemble=False)
         self.incoming.write_bytes(self.delivered.read_bytes())
         for stale in ("過期錯誤資料", original.replace("ARCH-01", "ARCH-02", 1),
+                      original.replace('"layer":"GSK 圖片節點"', '"layer":"錯誤的繪製器"', 1),
                       original.replace("four_presentations_preserve_one_frozen_write", "obsolete_test", 1),
                       original.replace('"images":[]', '"images":["AA=="]', 1),
                       original.replace("const data=", "const obsolete=", 1)):

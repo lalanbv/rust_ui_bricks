@@ -105,6 +105,12 @@ async function inspect(browser, width, scheme) {
     assert.deepEqual(issues, []);
     assert.deepEqual(await page.locator('.facts b').allTextContents(), ['445 / 445','0','0','36']);
     assert.match(await page.textContent('#count'), /89 種元件.+445 筆/);
+    const measured=await page.evaluate(()=>{
+        const rows=data.items.map(row=>data.display[row[3]][row[0]]);
+        return [new Set(rows.map(row=>row.layer)).size,rows.filter(row=>row.samples.length===4).length,
+                rows.flatMap(row=>row.samples).length];
+    });
+    assert.deepEqual(measured,[5,445,1780]);
     if (width>1000) {
         await checkGallery(page);
         await countUnique(page,445);
@@ -120,11 +126,13 @@ async function inspect(browser, width, scheme) {
             for (const [key,frame] of Object.entries(data.frames)){
                 let before;
                 if (![0,4].includes(frame.images.length)) {throw new Error(key+' 畫布缺漏');}
+                let group=[];
                 for(const [i,png] of frame.images.entries()){
                     const image=new Image();
                     image.src='data:image/png;base64,'+png;
                     await image.decode();
                     if (image.naturalWidth!==560 || image.naturalHeight!==620) {throw new Error(key+' 畫布尺寸不符');}
+                    group.push(image);
                     ctx.clearRect(0,0,560,620);
                     ctx.drawImage(image,0,0);
                     const rgba=ctx.getImageData(0,0,560,620).data;
@@ -160,6 +168,14 @@ async function inspect(browser, width, scheme) {
                     // 排除單點噪聲。兩種配色各自驗證，不允許把明暗切換當作輸入反饋。
                     if (i%2===0) {before=rgba;}
                     else {
+                        const height=previewHeight(group,i>1?1:0);
+                        if(overlay&&height!==620){throw new Error(key+' 遮罩被裁切');}
+                        for(const picture of [before,rgba]){
+                            for(let j=(height===620?620:height-20)*560*4;j<picture.length;j++){
+                                if(picture[j]!==picture[j%4]){throw new Error(key+' 元件被裁切');}
+                            }
+                        }
+                        group=[];
                         if (changed<16) {throw new Error(key+' 操作前後僅 '+changed+' 個明顯差異像素');}
                         minimum=Math.min(changed,minimum);
                     }
@@ -182,6 +198,7 @@ async function inspect(browser, width, scheme) {
     assert.equal(await page.locator('summary').count(),1);
     await page.locator('summary').press('Enter');
     assert.match(await page.textContent('details[open] dl'),/旅程備註.+山景.+明暗操作通過/);
+    assert.match(await page.textContent('details[open] dl'),/繪製讀回GSK 圖片節點 · 1120 × 1240 像素 · 4 張 · 最大通道差 [012]\/255/);
     assert.match(await page.textContent('details[open] dl'),/GTK4 0\.11\.5 · macOS 27\.3\.1 arm64.+受限，待驗 鍵盤、讀屏、縮放、減少動效、實際呈現/);
     await checkWidth(page);
     await page.fill('#query','查無此操作');
@@ -206,6 +223,22 @@ async function inspect(browser, width, scheme) {
         for (const theme of ['淺色畫布','深色畫布']){
             await page.getByRole('button',{name:theme}).click();
             assert.equal(await page.locator('details[open] .frames img').count(),2);
+            const start=theme==='淺色畫布'?0:2;
+            const expected=await page.locator('details[open]').evaluate((detail,index)=>{
+                const host=detail.querySelector('summary strong').textContent.split('·　').pop();
+                const key=detail.querySelector('summary small').textContent;
+                return data.display[host][key].samples.slice(index,index+2).map(frame=>frame.pixels);
+            },start);
+            const labels=await page.locator('details[open] figcaption small').allTextContents();
+            assert.deepEqual(labels.map(value=>value.split('指紋 ').pop()),expected);
+            const expand=page.getByRole('button',{name:'顯示全圖'});
+            await expand.waitFor({state:'visible'});
+            const picture=page.locator('details[open] .frames img').first();
+            const compact=(await picture.boundingBox()).height;
+            await expand.click();
+            assert.ok((await picture.boundingBox()).height>compact);
+            await page.getByRole('button',{name:'收合留白'}).click();
+            assert.equal((await picture.boundingBox()).height,compact);
             await checkWidth(page);
         }
     }
