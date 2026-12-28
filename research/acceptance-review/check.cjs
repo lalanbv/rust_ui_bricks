@@ -182,6 +182,8 @@ async function inspect(browser, width, scheme) {
     assert.equal(await page.locator('summary').count(),1);
     await page.locator('summary').press('Enter');
     assert.match(await page.textContent('details[open] dl'),/旅程備註.+山景.+明暗操作通過/);
+    assert.match(await page.textContent('details[open] dl'),/GTK4 0\.11\.5 · macOS 27\.3\.1 arm64.+受限，待驗 鍵盤、讀屏、縮放、減少動效、實際呈現/);
+    await checkWidth(page);
     await page.fill('#query','查無此操作');
     assert.equal(await page.textContent('#count'),'沒有符合的條目');
     assert.ok(await page.isDisabled('#next') && await page.isDisabled('#back'));
@@ -269,6 +271,13 @@ async function inspect(browser, width, scheme) {
     await page.click('#rules');
     assert.match(await page.textContent('#count'), /共 423 筆/);
     if(width>1000){await countUnique(page,423);}
+    for (const id of ['INV-20','OVL-36']){
+        await page.fill('#query',id);
+        await page.locator('summary').filter({hasText:id}).first().press('Enter');
+        assert.match(await page.textContent('details[open]'),/實機待核對.+test_distribution\.py#\d+.+只測同版證據/);
+        await checkWidth(page);
+    }
+    await page.click('#reset');
     await page.selectOption('#category','主題相容');
     assert.match(await page.textContent('#count'), /共 40 筆/);
     await page.fill('#query','TH-01');

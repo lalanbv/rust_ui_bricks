@@ -19,6 +19,7 @@ import package
 import portable_kit
 import verify_integrated
 import verify_scenarios
+import verify_support
 import verify_vectors
 from verify_distribution import delivery, delivery_manifest, executables
 from verify_preview import BASE, EVIDENCE, verify_core, verify_gallery
@@ -101,6 +102,7 @@ class IntegratedEvidenceTest(unittest.TestCase):
                 unit.mkdir(parents=True)
                 (unit / "lib.rs").write_text("/// LC-23\n#[test]\nfn record() {}\n")
                 (unit / "targets.rs").write_text("/// LC-21\nfn helper() {}\n")
+                copyfile(__file__, root / "hosts/test_distribution.py")
                 with patch.object(review, "ROOT", root):
                     snapshots.append(review.requirements([]))
             self.assertEqual(snapshots[0], snapshots[1])
@@ -109,6 +111,10 @@ class IntegratedEvidenceTest(unittest.TestCase):
             self.assertEqual(next(row[7] for row in snapshots[1] if row[0] == "LC-23"),
                              "hosts/bricks-tauri/src/lib.rs#1")
             self.assertEqual(next(row[2] for row in snapshots[1] if row[0] == "LC-21"), "待核對")
+            for code in ("INV-20", "OVL-36"):
+                row = next(item for item in snapshots[1] if item[0] == code)
+                self.assertEqual(row[2], "實機待核對")
+                self.assertRegex(row[7], r"^hosts/test_distribution\.py#\d+$")
 
     def test_packaged_macro(self):
         """<summary>接受 Cargo 程序巨集和重複相依標記，同時拒絕解析後落在壓縮包外的來源。</summary>"""
@@ -160,6 +166,11 @@ class IntegratedEvidenceTest(unittest.TestCase):
         """<summary>以同數量的其他成功行替換匯出或外部範例，核對驗收器仍能發現缺項。</summary>"""
         read = verify_integrated.read
         for report, marker, replacement, error in (
+            ("catalog", "published_theme_paints_actual_native_buttons", "lost_style", "按鈕配色實繪"),
+            ("catalog", "decorated_menu_separates_state_icons_and_commands", "lost_menu", "明暗與方向"),
+            ("catalog", "split_focus_drag_and_disable_follow_published_direction", "lost_split", "明暗與方向"),
+            ("catalog", "translated_tooltips_obey_modal_mask_and_keyboard_insets", "lost_mask", "明暗與方向"),
+            ("consumer", "新專案已用單一相依完成分層主題載入、發布與原生繪製", "未執行", "分層主題"),
             ("catalog", "live_updates_follow_the_focused_item", "lost_announcement", "拖曳"),
             ("catalog", "interrupted_split_never_writes_back", "unrelated_case", "拖曳"),
             ("consumer", "新專案已用單一相依完成欄寬確認、面板回復與交錯標記", "未執行", "幾何操作"),
@@ -203,7 +214,7 @@ class IntegratedEvidenceTest(unittest.TestCase):
         """<summary>同名目標、同一目標內的重複成功與截斷的尾段都不可充當新通過。</summary>"""
         rows = verify_integrated.read("catalog").splitlines()[2:]
         groups = verify_integrated.catalog_groups(rows)
-        self.assertEqual(sum(map(len, groups.values())), 234)
+        self.assertEqual(sum(map(len, groups.values())), 238)
         self.assertIn("disabled_check_keeps_focus_and_global_position",groups["rust-ui-bricks/rows"])
         self.assertIn("table_cache_only_reuses_a_valid_publication",groups["rust-ui-bricks/compose"])
         self.assertIn("related_messages_only_point_to_current_nodes", groups["rust-ui-bricks/fields"])
@@ -255,6 +266,36 @@ class IntegratedEvidenceTest(unittest.TestCase):
 
 class PairEvidenceTest(unittest.TestCase):
     """<summary>由已通過的明暗證據複製錯誤樣本，每次只改一個條件。</summary>"""
+
+    def test_same_build_device_evidence(self):
+        """<summary>INV-20 驗證同一格的來源、宿主、鎖檔、平台與實測內容，換版或混用一律拒收。</summary>"""
+        stamp = verify_support.identity("bricks.dialog", "Egui", "a" * 64)
+        device = "裝置\t繪製後端\t工具鏈\t字型\t輔助工具"
+        record = stamp + "\n" + device + "\n" + "\n".join(
+            f"{key}\t通過\t在實體視窗觀察到 {key}" for key in verify_support.CHECKS)
+        self.assertEqual(verify_support.missing(stamp, record), ())
+        for item in stamp.split("\t"):
+            with self.subTest(field=item), self.assertRaises(ValueError):
+                verify_support.missing(stamp, record.replace(item, "別版", 1))
+        with self.assertRaises(ValueError):
+            verify_support.missing(stamp, record + "\n" + record.splitlines()[2])
+        with self.assertRaises(ValueError):
+            verify_support.missing(stamp, record.replace(device, "未記錄"))
+        with self.assertRaises(ValueError):
+            verify_support.missing(stamp, record.replace("在實體視窗觀察到 鍵盤", " "))
+
+    def test_overlay_device_dependencies(self):
+        """<summary>OVL-36 逐宿主移除或拒絕一項實測，檢查共用畫布的成功不能抵銷缺項。</summary>"""
+        required = ("鍵盤", "讀屏", "縮放", "減少動效", "實際呈現")
+        for host in pairs.HOSTS:
+            for name in ("dialog", "tooltip", "popover", "menu", "drawer"):
+                stamp = verify_support.identity("bricks." + name, host, "b" * 64)
+                self.assertEqual(verify_support.missing(stamp, None), required)
+                for absent in required:
+                    rows = [f"{k}\t通過\t個別觀察 {k}" for k in required if k != absent]
+                    for extra in ([], [f"{absent}\t未通過\t功能無回應"]):
+                        record = "\n".join([stamp, "裝置\t後端\t工具鏈\t字型\t讀屏", *rows, *extra])
+                        self.assertEqual(verify_support.missing(stamp, record), (absent,))
 
     def test_capture_order_and_source(self):
         """<summary>同一組圖片交換次序、缺圖或配對版本變動，皆不能延用舊收據。</summary>"""

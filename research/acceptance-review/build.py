@@ -21,7 +21,7 @@ LAYERS = {
 }
 MATERIALS = {"Flat": "平面", "Glass": "玻璃"}
 SUPPORT = {
-    "NativeFull": "原生支援",
+    "NativeFull": "預計採原生呈現",
     "DegradedSupported(ModalSheetFallback)": "改用模態面板",
     "DegradedSupported(PagedFallback)": "改用分頁",
     "DegradedSupported(ImeCompositionFallback)": "組字降級",
@@ -164,6 +164,15 @@ def requirements(tasks):
             if attribute.strip() == "#[test]" and text.lstrip().startswith("///"):
                 for key in set(reference.findall(text)):
                     tests.setdefault(key, []).append(str(path.relative_to(ROOT)) + "#" + str(line))
+    # 交付驗證器只測證據約束。實機觀察必須另行提供，索引時單獨標示。
+    checks = {}
+    source = ROOT / "hosts/test_distribution.py"
+    lines = source.read_text(encoding="utf-8").splitlines()
+    for line, (signature, doc) in enumerate(zip(lines, lines[1:]), 2):
+        if signature.strip().startswith("def test_") and doc.strip().startswith('"""<summary>'):
+            for key in reference.findall(doc):
+                if key in {"INV-20", "OVL-36"}:
+                    checks[key] = f"hosts/test_distribution.py#{line}"
     for task in tasks:
         for key in reference.findall(task[8]):
             if key not in expected:
@@ -172,6 +181,12 @@ def requirements(tasks):
     rows = []
     for key, label in expected.items():
         rules = definitions[key]
+        if key in checks:
+            rows.append([key, label, "實機待核對", "、".join(links.get(key, [])) or "未直接列入原始案例",
+                         "　".join(t[0] for t in rules), rules[0][1].split(" | ")[0],
+                         "　".join(t[1] for t in rules), checks[key],
+                         "只測同版證據和缺項處理。請依元件與框架檢視各宿主的實機缺口。"])
+            continue
         rows.append([key, label, "測試有引用" if key in tests else "待核對", "、".join(links.get(key, [])) or "未直接列入原始案例",
                      "　".join(t[0] for t in rules), rules[0][1].split(" | ")[0],
                      "　".join(t[1] for t in rules), "　".join(tests.get(key, [])) or "無直接編號引用",
@@ -184,14 +199,18 @@ def render(folder=None, embedded=None):
     if str(ROOT / "hosts") not in sys.path:
         sys.path.insert(0, str(ROOT / "hosts"))
     from verify_preview import verify_catalog, verify_coverage
+    import verify_support
     from verify_scenarios import trace_rows
     rows = list(records("hosts/evidence/component-coverage.tsv"))
     traces, combinations = verify_coverage(rows)
+    pending = verify_support.audit()
     verify_catalog((ROOT / "hosts/evidence/catalog-macos-arm64.txt").read_text(encoding="utf-8"))
     document = (ROOT / "hosts/驗收記錄.md").read_text(encoding="utf-8")
     items = [[r["元件識別"], r["名稱"], GROUPS[r["分類"]], HOSTS[r["宿主"]], r["應用流程"],
               r["可重跑操作"], SUPPORT[r["能力推算"]], r["獨立元件驗收"],
-              MATERIALS[r["玻璃材質推算"]], LAYERS[r["層級"]], r["核心引擎"], r["規格角色"]] for r in rows]
+              MATERIALS[r["玻璃材質推算"]], LAYERS[r["層級"]], r["核心引擎"], r["規格角色"],
+              HOSTS[r["宿主"]] + " " + verify_support.VERSIONS[r["宿主"]] + " · " + verify_support.PLATFORM,
+              "、".join(pending[r["元件識別"], r["宿主"]])] for r in rows]
     date = re.search(r"^\d{4}-\d\d-\d\d(?: 至 \d{4}-\d\d-\d\d)?(?= 在 )", document, re.MULTILINE)
     if not date:
         raise ValueError("缺少取樣日期")

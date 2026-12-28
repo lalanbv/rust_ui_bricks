@@ -10,6 +10,7 @@ import verify_gtk_memory
 import verify_latency
 import verify_pressure
 import verify_scenarios
+import verify_support
 import verify_windows
 
 ROOT = Path(__file__).resolve().parent
@@ -205,6 +206,7 @@ def comparison():
     expected = {sha256((EVIDENCE / name).read_bytes()).hexdigest() + "  " + name for name in names}
     check(len(checksums) == len(expected) and set(checksums) == expected, "畫面或配對資料已變更")
     data = read("consumer")
+    check(data.splitlines().count("新專案已用單一相依完成分層主題載入、發布與原生繪製")==1, "缺少分層主題外部範例執行紀錄")
     check(data.splitlines().count("新專案已用單一相依完成跨頁選取、凍結及確認") == 1, "缺少跨頁選取範例執行紀錄")
     check(data.splitlines().count("新專案已用單一相依完成受控排序及拒絕重複發布") == 1, "缺少受控排序範例執行紀錄")
     check(data.splitlines().count("新專案已用單一相依完成欄寬確認、面板回復與交錯標記") == 1, "缺少幾何操作範例執行紀錄")
@@ -226,7 +228,12 @@ def comparison():
                           "圖鑑排版 118 份原生範例，360、700、1120 點"], "圖鑑複製或排版未驗證")
     groups = catalog_groups(catalog[2:])
     tests = groups.pop("rust-ui-bricks/catalog") + groups.pop("rust-ui-bricks/egui_bento")
-    check(len(groups) == 39 and sum(map(len, groups.values())) == 209, "程式庫或整合測試缺漏")
+    check(len(groups) == 39 and sum(map(len, groups.values())) == 213, "程式庫或整合測試缺漏")
+    check("published_theme_paints_actual_native_buttons" in groups.get("rust-ui-bricks/surfaces", []), "缺少按鈕配色實繪")
+    for case in ("decorated_menu_separates_state_icons_and_commands",
+                 "split_focus_drag_and_disable_follow_published_direction",
+                 "translated_tooltips_obey_modal_mask_and_keyboard_insets"):
+        check(case in groups.get("rust-ui-bricks/panels", []), "缺少明暗與方向重播 "+case)
     for case in ("tooltip_focus_description_and_blank_content", "menu_ime_and_tab_preserve_single_delivery"):
         check(case in groups.get("rust-ui-bricks/panels", []), "缺少桌面浮層重播 "+case)
     for target, case in (
@@ -291,6 +298,9 @@ def verify():
     check(read("allocations").splitlines()[-1] == read("import").splitlines()[2],
           "內嵌動畫取樣不是同一輪")
     comparison()
+    pending = verify_support.audit()
+    check(len(pending) == 445, "實機觀察範圍與配對不符")
+    print(f"{verify_support.PLATFORM} 共 {len(pending)} 組，{sum(map(bool, pending.values()))} 組尚缺完整實機觀察")
     report = StringIO()
     with redirect_stdout(report):
         verify_latency.verify(RUN)
@@ -298,7 +308,7 @@ def verify():
     verify_windows.verify(RUN / "windows.csv")
     verify_gtk_memory.verify()
     verify_pressure.verify()
-    print("鏽磚整合紀錄一致。桌面共 234 項，含 209 項程式庫及整合測試、11 項圖鑑、14 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 35 項生命週期案例（含新增 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
+    print("鏽磚整合紀錄一致。桌面共 238 項，含 213 項程式庫及整合測試、11 項圖鑑、14 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 35 項生命週期案例（含 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
 
 
 if __name__ == "__main__":
