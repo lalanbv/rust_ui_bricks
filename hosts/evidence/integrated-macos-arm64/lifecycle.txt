@@ -1,3 +1,4 @@
+test editor_defers_rebuild_and_consumes_only_current_measurements ... ok
 test independent_text_owners_cannot_settle_matching_stamps ... ok
 test local_duplicates_and_stale_mounts_are_inert ... ok
 test only_latest_proposal_can_settle ... ok
@@ -8,7 +9,7 @@ test unchanged_reset_revokes_without_user_intent ... ok
 test failed_freeze_never_consumes_a_slot_or_discloses_text ... ok
 test full_snapshot_pool_preserves_values_and_reclaims_each_lease ... ok
 test production_capacity_edges_and_shutdown ... ok
-快照 峰值=4 欄數=32 每欄=256 資料=32768 池大小=35944 租約=2152 交付值=8976 歸還後=0
+快照 峰值=4 欄數=32 每欄=256 資料=32768 池大小=35944 租約=2160 交付值=8976 歸還後=0
 容量 掛載=128 意圖=1024 完成=1024 文字=64 診斷=512 完成池大小=16416 文字佇列大小=19472
 test cancelled_review_never_revives_on_repeated_identifiers ... ok
 test completion_and_cleanup_have_separate_lifetimes ... ok
@@ -22,6 +23,7 @@ test transient_edits_retire_undelivered_reviews ... ok
 test warning_review_keeps_navigation_separate ... ok
 test save::tests::close_abandons_undelivered_write ... ok
 test save::tests::independent_writer_settles_once_and_exits_before_cleanup ... ok
+test save::tests::measured_checks_and_writes_keep_new_edits ... ok
 test save::tests::pending_validation_never_autosaves ... ok
 儲存順序 取消先到=0 寫入衝突=0 可發布=1 峰值=1 剩餘工作=0 剩餘位置=0
 儲存順序 取消先到=0 寫入衝突=1 可發布=1 峰值=1 剩餘工作=0 剩餘位置=0

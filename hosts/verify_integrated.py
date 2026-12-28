@@ -96,6 +96,7 @@ def lifecycle(text):
     rows = text.splitlines()
     cases = [line for line in rows if line.startswith("test ")]
     expected = {f"test {name} ... ok" for name in (
+        "editor_defers_rebuild_and_consumes_only_current_measurements",
         "independent_text_owners_cannot_settle_matching_stamps", "local_duplicates_and_stale_mounts_are_inert",
         "only_latest_proposal_can_settle", "oversized_utf8_and_full_queue_can_recover",
         "reversed_validation_replies_are_stale", "sustained_overload_drains_in_order",
@@ -107,7 +108,7 @@ def lifecycle(text):
         "warning_review_keeps_navigation_separate", "failed_freeze_never_consumes_a_slot_or_discloses_text",
         "full_snapshot_pool_preserves_values_and_reclaims_each_lease", "production_capacity_edges_and_shutdown",
         "save::tests::close_abandons_undelivered_write", "save::tests::independent_writer_settles_once_and_exits_before_cleanup",
-        "save::tests::pending_validation_never_autosaves",
+        "save::tests::pending_validation_never_autosaves", "save::tests::measured_checks_and_writes_keep_new_edits",
         "authoritative_replacement_retires_both_replies", "business_ownership_changes_only_at_delivery",
         "close_is_independent_of_exhausted_form_budgets", "committed_text_survives_overflow_without_persisting_a_prefix",
         "errors_follow_live_navigation_and_related_edits", "latest_check_wins_in_every_order",
@@ -207,6 +208,7 @@ def comparison():
     check(data.splitlines().count("新專案已用單一相依完成跨頁選取、凍結及確認") == 1, "缺少跨頁選取範例執行紀錄")
     check(data.splitlines().count("新專案已用單一相依完成受控排序及拒絕重複發布") == 1, "缺少受控排序範例執行紀錄")
     check(data.splitlines().count("新專案已用單一相依完成欄寬確認、面板回復與交錯標記") == 1, "缺少幾何操作範例執行紀錄")
+    check(data.splitlines().count("新專案已用單一相依完成跨欄驗證及整批發布")==1, "缺少跨欄驗證外部範例執行紀錄")
     check("新專案已用單一相依完成表單凍結、交付和結案" in data, "缺少表單範例執行紀錄")
     check(data.splitlines().count("新專案已用單一相依完成受控重設、空值檢查與一次性警告確認")==1, "缺少型別化表單範例執行紀錄")
     check(data.splitlines().count("新專案已用單一相依完成樹狀核取、穩定排序與篩選查詢")==1, "缺少資料列表外部範例執行紀錄")
@@ -296,7 +298,7 @@ def verify():
     verify_windows.verify(RUN / "windows.csv")
     verify_gtk_memory.verify()
     verify_pressure.verify()
-    print("鏽磚整合紀錄一致。桌面共 234 項，含 209 項程式庫及整合測試、11 項圖鑑、14 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 33 項生命週期案例（含新增 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
+    print("鏽磚整合紀錄一致。桌面共 234 項，含 209 項程式庫及整合測試、11 項圖鑑、14 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 35 項生命週期案例（含新增 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
 
 
 if __name__ == "__main__":

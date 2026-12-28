@@ -627,6 +627,7 @@ page.table(&["會議室", "每小時"], &rows, &mut table);
 use rust_ui_bricks::{
     behavior::{DismissPolicy, FocusScope, LayerClass, Modality, OpenOverlayRequest,
                OverlayKind, ScrollPolicy},
+    overlay_style::OverlayRecipes,
     overlays::{Content, DismissOutcome, FocusChoices, Hit, Origin, OverlayStack,
                ReleaseRoute, Restore},
     tokens::{BricksError, GeometryRevision, InputId, MountId, OverlayId, ScopeId},
@@ -634,6 +635,11 @@ use rust_ui_bricks::{
 
 /// <summary>保留觸發與呈現容器的不同身分。交付後如使用者已移到別處，不奪回焦點。</summary>
 fn main() -> Result<(), BricksError> {
+    let mut recipes = OverlayRecipes::default();
+    recipes.apply(OverlayKind::Popover, &[("padding", 12), ("focus-ring", 1)])
+        .map_err(|_| BricksError::invalid("example.style"))?;
+    // 一組外觀中任何欄位不合規，整組都保持原狀。
+    assert!(recipes.apply(OverlayKind::Popover, &[("padding", 8), ("focus-ring", 2)]).is_err());
     let mut layers = OverlayStack::<u64, 4>::new()?;
     let source = MountId::try_from(10)?;
     let container = MountId::try_from(20)?;
@@ -671,7 +677,7 @@ fn main() -> Result<(), BricksError> {
 
 - 以 `Origin::parent`（邏輯父層）保留巢狀關係。容器依明確指定、父層、來源作用域、視窗的順序決定。鍵盤可觸發且內容沒有必要互動時才選用純提示。外點傳入同一視窗遞增的輸入號，保留原命中與幾何版次。
 - 以 `activate_locked`（取得背景鎖）保存實體掛載、原位置、捲軸寬度和樣式識別。同一範圍的所有持有者都用此入口。交接後立即以 `take_background`（取回首次快照）核對目前掛載。須由宿主實際還原。內部捲動與視口變動分開送交，每幀只取最新重排。
-- 資源登記與解除各一次。以 `retiring`（待清理世代）找出需處理的舊票。強制卸載不重送已取走的意圖。視窗關閉後不嘗試復焦。新回傳的 `DismissReason::Back`（返回）和 `ScrollThreshold`（超過捲動門檻）保留既有原因的代碼，逐一列舉原因的舊程式要補上這兩個分支。
+- 資源登記與解除各一次。以 `retiring`（待清理世代）找出需處理的舊票。強制卸載不重送已取走的意圖。視窗關閉後不嘗試復焦。取消按鈕改回報 `DismissReason::Cancel`（取消），編碼為 8。新回傳的 `DismissReason::Back`（返回）和 `ScrollThreshold`（超過捲動門檻）保留既有原因的代碼，逐一列舉原因的舊程式要補上這三個分支。
 - 既有同步仲裁器的無世代回覆只適用於首次攔截。需要重試時保存並交回當次的 `DismissGeneration`（判斷世代），或如上例使用完整票據。
 
 ## 資料列表與穩定排序
@@ -720,6 +726,39 @@ fn main() -> Result<(), BricksError> {
 - 對未載全的遠端資料使用 `SortExecution::Remote`（由供應者排序），避免在本頁重新排列。樹狀資料以 `order_tree`（依兄弟節點排序）保留階層，延遲載入的子列不繼承之前的核取命令。
 - `ListRow::semantics`（套用列語義）可直接接收 `row_semantics`（讀取列語義）。十萬列等大型唯讀鍵序以 `LogicalRows`（完整邏輯列）借用不可變鍵和呼叫端的反查緩衝。稀疏核取只適用於全部可選的集合。資料更換時重建索引並核對選取，不要按舊下標移植。
 - 無法提供完整鍵盤與輔助集合時使用 `RowAccess::Paged`（普通分頁）。同一時間只保留一份視口量測，切換頁面或視口會撤銷舊回覆。核心固定容量的配置量測不涵蓋桌面索引擴容、文字大小寫轉換、輔助節點或繪製。
+
+## 跨欄驗證與重排
+
+選取一個欄位後，可以指定哪些規則讀它，以及會更新哪些欄位。應用取走票據後可在借用結束時運算。每個輸出鍵只交回一次，順序可不同。以下例子只選起點，同時檢查終點。
+
+```rust
+use rust_ui_bricks::{
+    behavior::{FieldOwnership, FieldValidationState as State, FormEngine,
+               form::{ValidationRule, ValidationSelection, ValidationStatus}},
+    tokens::{BricksError, FieldKey, IdAllocator},
+};
+
+/// <summary>範例中起點和終點不同。交回前任一依賴變更，都不能發布舊結果。</summary>
+fn main() -> Result<(), BricksError> {
+    let mut ids = IdAllocator::new();
+    let mut form = FormEngine::<2>::new(ids.next_id()?);
+    let keys: [FieldKey; 2] = [ids.next_id()?, ids.next_id()?];
+    for key in keys {
+        form.register_field(key, ids.next_id()?, FieldOwnership::Local, true)?;
+    }
+    let rules = [ValidationRule { inputs: &keys, outputs: &keys }];
+    let flight = form.begin_validation_batch(
+        ValidationSelection::Explicit(&keys[..1]), &rules, ids.next_id()?,
+    )?;
+    let (from, to) = ("臺北", "臺中");
+    let end = if from != to { State::Valid } else { State::Warning { code: "same" } };
+    let report = form.apply_validation_batch(&flight, &[(keys[1], end), (keys[0], State::Valid)])?;
+    assert_eq!((report.selected, report.updated, report.status()), (1, 2, ValidationStatus::Passed));
+    Ok(())
+}
+```
+
+放棄作業時呼叫 `cancel_validation_batch`（撤回當輪仍有效的驗證）。空選取會明確拒絕。`reorder`（調整導覽）和 `reorder_data`（調整資料順序）各自有版次。資料路徑改變會令相關舊票失效。僅調整顯示次序時，欄位值與驗證跟隨原鍵。
 
 ## 型別化欄位與驗證
 
