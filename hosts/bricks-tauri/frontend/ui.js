@@ -5,7 +5,10 @@ const station = byId('station');
 let dialog = byId('confirmation');
 const invoke = window.__TAURI__.core.invoke;
 let session, promptId, sequence = 0n, composing = false, pending = Promise.resolve();
-const counters = [0n, 0n];
+const counters = [0n, 0n, 0n];
+const layoutKinds = new Set(['Layout', 'Replace', 'Unmounted']);
+const narrow = matchMedia('(max-width:709px)');
+let scheduled = false;
 const editorKinds = new Set(['Edit', 'StationEdit', 'StationStep', 'StationConfirm', 'CheckName', 'CompleteName']);
 let waiting, handshakeTimer, stopped = false;
 let latestEdit = 0, inFlight = false;
@@ -430,7 +433,8 @@ async function checkCommands(settings) {
 function protectEditors() {
   const blocked = oversized.size > 0;
   for (const id of ['groups', 'settings-actions', 'station-options', 'geometry']) {
-    byId(id).inert = blocked;
+    const region = byId(id);
+    if (region) { region.inert = blocked; }
   }
   byId('page-size').inert = blocked;
   for (const input of [field, station]) {
@@ -459,8 +463,8 @@ function send(command) {
   if (stopped || !session) { return Promise.reject(Error('closed')); }
   sequence++;
   // 安裝回覆以凍結的原序列尋址，不消耗任一業務序號。
-  const serial = command.kind === 'Applied' ? command.ticket.serial :
-    String(++counters[editorKinds.has(command.kind) ? 0 : 1]);
+  const slot = layoutKinds.has(command.kind) ? 2 : editorKinds.has(command.kind) ? 0 : 1;
+  const serial = command.kind === 'Applied' ? command.ticket.serial : String(++counters[slot]);
   return invoke('send', { envelope: { page: session.page, token: session.token, sequence: serial, command } });
 }
 
@@ -843,8 +847,118 @@ function renderSettings(page) {
   byId('groups').replaceChildren(section(page.brands, 'brands'), materials);
 }
 
+/** <summary>僅響應跨欄數的最後一次變化。模態與組字期間保留原節點，由下一次穩定投影再檢查。</summary> */
+function scheduleLayout() {
+  if (scheduled || stopped || !session || !stableData || stableData.needsAck ||
+      stableData.compact === narrow.matches || composing || oversized.size ||
+      commands.open || dialog.open || detail.open) { return; }
+  scheduled = true;
+  pending = pending.then(async () => {
+    if (stopped || stableData.needsAck || stableData.compact === narrow.matches ||
+        composing || oversized.size || commands.open || dialog.open || detail.open) { return; }
+    const edit = latestEdit;
+    const next = await layoutRequest({kind:'Layout', mount:stableData.pane});
+    await render(next, edit);
+  }).catch(failed).finally(() => {
+    scheduled = false;
+    scheduleLayout();
+  });
+}
+
+/** <summary>拆除或保留許可遺失時不可再拆一次。由原生端的安裝期限與本頁等待共同收尾。</summary> */
+async function layoutRequest(command) {
+  let timer;
+  try {
+    return await Promise.race([send(command), new Promise((_, reject) => {
+      timer = setTimeout(() => { reject(Error('layout-timeout')); }, 5000);
+    })]);
+  } finally { clearTimeout(timer); }
+}
+
+/** <summary>隔離劇本等候原生改變視窗尺寸。未發生實際斷點切換就不通過。</summary> */
+async function waitForNarrowWindow() {
+  if (narrow.matches) { return; }
+  await new Promise((resolve, reject) => {
+    /** <summary>只在媒體條件確實轉入窄窗時完成，並撤回逾時計時。</summary> */
+    const resize = () => {
+      if (narrow.matches) {
+        clearTimeout(limit);
+        narrow.removeEventListener('change', resize);
+        resolve();
+      }
+    };
+    const limit = setTimeout(() => {
+      narrow.removeEventListener('change', resize);
+      reject(Error('resize'));
+    }, 1500);
+    narrow.addEventListener('change', resize);
+  });
+}
+
+/** <summary>單欄移至編輯與摘要之後，寬窗放回內容欄。舊節點離開文件後才交回原票。</summary> */
+async function replacePane(data, edit, compact) {
+  const ticket = data.tickets[1];
+  const old = byId('groups');
+  const permit = await layoutRequest({kind:'Replace', ticket, compact});
+  if (stopped || !old.isConnected || old !== byId('groups') || permit.request !== ticket.request ||
+      permit.stable !== false || BigInt(permit.successor) !== BigInt(data.pane) + 1n) { throw Error('permit'); }
+  if (session.probeLayout) { byId('action-10').focus({preventScroll:true}); }
+  const focused = document.activeElement;
+  const focusId = focused.id;
+  const scroll = old.querySelector('.table-viewport')?.scrollLeft ?? 0;
+  const input = field.value;
+  // 第一輪的開關仍反映正式狀態，安裝完成後才換成新模式。其他勾選應保持原樣。
+  /** <summary>收集本輪不應被換色改變的選項，按文件順序核對。</summary> */
+  const selection = node => {
+    return Array.from(node.querySelectorAll('input:checked:not(#action-10)'), item => { return item.id; });
+  };
+  const checked = session.probeLayout ? selection(old) : null;
+  // 跨程序回覆到達前留住原高度，避免捲動容器短暫縮小而把使用者送回頂端。
+  const space = document.createElement('div');
+  space.id = 'layout-space';
+  space.style.height = old.getBoundingClientRect().height + 'px';
+  space.setAttribute('aria-hidden', 'true');
+  old.replaceWith(space);
+  if (old.isConnected || byId('groups')) { throw Error('detach'); }
+  const result = await layoutRequest({kind:'Unmounted', ticket, successor:permit.successor});
+  const next = result.data;
+  if (stopped || !result.released || result.stable !== false || !next.needsAck ||
+      next.compact !== compact || next.pane !== permit.successor || next.publication !== data.publication ||
+      next.environment !== data.environment || next.tickets[1].request === ticket.request ||
+      next.tickets[1].targets === ticket.targets || next.tickets[1].manifest !== ticket.manifest ||
+      !next.tickets[1].baseline) { throw Error('replacement'); }
+  if (session.probeLayout) {
+    // 在同一個實際視窗中重送剛剛撤銷的舊票，不能替新區塊表決。
+    let refused = false;
+    try { await send({kind:'Applied', ticket}); }
+    catch (error) { refused = String(error) === 'bridge.mount'; }
+    if (!refused) { throw Error('stale-pane'); }
+  }
+  space.remove();
+  const pane = document.createElement('div');
+  pane.id = 'groups';
+  document.querySelector(compact ? 'main' : '.content').append(pane);
+  groupSnapshot = undefined;
+  await render(next, edit, () => {
+    const viewport = pane.querySelector('.table-viewport');
+    if (viewport) { viewport.scrollLeft = scroll; }
+    if (focusId && document.activeElement === document.body) {
+      byId(focusId)?.focus({preventScroll:true});
+    }
+    if (session.probeLayout) {
+      if (old.isConnected || !pane.isConnected || compact !== narrow.matches ||
+          !focusId || document.activeElement !== byId(focusId) || input !== field.value ||
+          byId('action-10').checked !== next.dark ||
+          (next.station !== null ? field.value !== '重排保留草稿' :
+            !byId('action-3412')?.checked || !byId('action-72')?.checked ||
+            pane.querySelector('th[aria-sort]')?.getAttribute('aria-sort') !== 'ascending') ||
+          JSON.stringify(checked) !== JSON.stringify(selection(pane))) { throw Error('layout-state'); }
+    }
+  });
+}
+
 /** <summary>只更新固定屬性和值，應用內容一律當作文字。</summary> */
-async function render(data, edit) {
+async function render(data, edit, replacing) {
   if (stopped) { return; }
   stableData = data;
   const root = document.documentElement;
@@ -927,6 +1041,7 @@ async function render(data, edit) {
   else if (priorFilter && !byId(prior)) { byId('action-120')?.focus(); }
   else if (prior.startsWith('action-')) { byId(prior)?.focus(); }
   if (data.needsAck) {
+    if (replacing) { replacing(); }
     // 鎖定或遮蔽桌面可暫停動畫回呼。隔離測試直接要求網頁引擎計算兩個掛載的版面，
     // 下面仍逐項比對實際樣式，缺少掛載或樣式不符時絕不回覆成功。
     if (session.smoke && session.testOutput) {
@@ -945,7 +1060,7 @@ async function render(data, edit) {
       const ticket = data.tickets[i];
       /** <summary>每次讀取時核對原節點、實際版面和所有凍結值。</summary> */
       function measure() {
-        if (!node?.isConnected || byId(id) !== node || ticket.mount !== String(i + 1) ||
+        if (!node?.isConnected || byId(id) !== node || ticket.mount !== (i === 0 ? '1' : data.pane) ||
             stableData !== data || stopped) { throw Error('mount'); }
         const box = node.getBoundingClientRect();
         if (box.width <= 0 || box.height <= 0) { throw Error('layout'); }
@@ -967,6 +1082,15 @@ async function render(data, edit) {
         location.reload();
         return;
       }
+      if (i === 0 && !replacing) {
+        if (session.probeLayout && session.resumed && data.dark && data.pane === '2') {
+          await waitForNarrowWindow();
+        }
+        if (narrow.matches !== data.compact) {
+          await replacePane(data, edit, narrow.matches);
+          return;
+        }
+      }
       if (result.stable) {
         if (result.data.needsAck || result.data.publication !== data.publication ||
             result.data.environment !== data.environment) { throw Error('revision'); }
@@ -974,6 +1098,7 @@ async function render(data, edit) {
       }
     }
   }
+  scheduleLayout();
 }
 
 /** <summary>失敗時停止本頁交付，避免自動重送寫檔動作。</summary> */
@@ -990,10 +1115,11 @@ function failed() {
   station.disabled = true;
   oversized.clear();
   byId('summary').hidden = true;
+  byId('layout-space')?.remove();
   byId('geometry').hidden = true;
   byId('sync').textContent = '同步中斷';
   for (const id of ['groups', 'settings-actions', 'station-options', 'geometry', 'page-size']) {
-    byId(id).replaceChildren();
+    byId(id)?.replaceChildren();
   }
   if (dialog.open) { dialog.close(); }
   const reload = document.createElement('button');
@@ -1066,11 +1192,13 @@ async function checkOldPrompt(old) {
       document.activeElement !== byId('cancel')) { throw Error('old-dialog'); }
 }
 window.addEventListener('pagehide', () => {
+  narrow.removeEventListener('change', scheduleLayout);
   stopped = true;
   clearTimeout(handshakeTimer);
   waiting?.cancel();
   session = null;
 }, {once:true});
+narrow.addEventListener('change', scheduleLayout);
 pending = handshake()
   .then(async initial => {
     if (stopped) { return; }
@@ -1092,6 +1220,12 @@ pending = handshake()
           }
           if (!rejected) { throw Error('stale'); }
           await render(await send({kind:'CompleteName', request}), 0);
+          if (session.probeLayout) {
+            field.value = '重排保留草稿';
+            field.dispatchEvent(new Event('input'));
+            await pending;
+            if (stableData.value !== field.value) { throw Error('layout-edit'); }
+          }
         }
         byId('action-10').click();
         return;
