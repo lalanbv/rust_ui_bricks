@@ -320,6 +320,39 @@ class IntegratedEvidenceTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify_display.verify(report.replace(second[6], second[5], 1))
 
+    def test_five_renderers_cannot_share_or_exchange_evidence(self):
+        """<summary>同一組驗收必須有五個不同執行檔和正確後端，不接受缺頁、跨平台或混用工具鏈。</summary>"""
+        reports = {host: path.read_text(encoding="utf-8") for host, path in verify_display.REPORTS.items()}
+        verified = verify_display.verify_all(reports=reports, system=verify_support.PLATFORM)
+        self.assertEqual(verified.count("356 張"), 5)
+        for missing in reports:
+            with self.subTest(host=missing), self.assertRaisesRegex(ValueError, "五個宿主"):
+                verify_display.verify_all(reports={key: value for key, value in reports.items() if key != missing})
+        with self.assertRaisesRegex(ValueError, "繪製後端"):
+            verify_display.verify_all(reports={**reports, "Iced": reports["Gpui"]})
+        with self.assertRaisesRegex(ValueError, "實測平台"):
+            verify_display.verify_all(reports=reports, system="不符的平台")
+        header, body = reports["Gtk4"].split("\n", 1)
+        for field, value in [(2, "glow"), (3, "另一平台"), (5, reports["Egui"].split("\t")[5]),
+                             (6, "rustc 0.0.0")]:
+            columns = header.split("\t")
+            columns[field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                verify_display.verify_all(reports={**reports, "Gtk4": "\t".join(columns) + "\n" + body})
+
+    def test_web_canvas_requires_exact_original_pixels(self):
+        """<summary>網頁取回的是未縮放的畫布，拒絕把兩倍繪製結果或容差套在直接取樣上。</summary>"""
+        report = verify_display.REPORTS["Tauri"].read_text(encoding="utf-8")
+        rows = report.splitlines()
+        verify_display.verify(report, host="Tauri")
+        for fields in ({3: "1120", 4: "1240", 6: "0" * 16, 7: "1"}, {6: "0" * 16, 7: "1"}, {7: "1"}):
+            first = rows[2].split("\t")
+            for index, value in fields.items():
+                first[index] = value
+            changed = "\n".join([*rows[:2], "\t".join(first), *rows[3:]])
+            with self.subTest(fields=fields), self.assertRaisesRegex(ValueError, "尺寸、差異"):
+                verify_display.verify(changed, host="Tauri")
+
     def test_display_requires_archived_pixels_when_requested(self):
         """<summary>報告格式正確也不能充當原圖，原圖缺少、截斷或尺寸錯誤都要拒收。</summary>"""
         report = verify_display.REPORT.read_text(encoding="utf-8")
@@ -668,6 +701,10 @@ class DistributionTest(unittest.TestCase):
 
     def test_delivery_rebuilds_review_without_local_shots(self):
         """<summary>允許未附元件圖的文字版。來源、程式與畫布都必須相符，即使重新算過整包摘要也一樣。</summary>"""
+        # 先計算真實工程識別。下方最小包會把覆核用的來源清單暫時換成單一測試檔。
+        source_stamp = patch.object(verify_support, "fingerprint", return_value=verify_support.fingerprint())
+        source_stamp.start()
+        self.addCleanup(source_stamp.stop)
         self.prepare_delivery()
         spec = spec_from_file_location("review", package.ROOT / "research/acceptance-review/build.py")
         review = module_from_spec(spec)

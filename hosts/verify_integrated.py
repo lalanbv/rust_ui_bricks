@@ -333,8 +333,7 @@ def verify():
     check(read("allocations").splitlines()[-1] == read("import").splitlines()[2],
           "內嵌動畫取樣不是同一輪")
     comparison()
-    display = verify_display.REPORT.read_text(encoding="utf-8")
-    print(verify_display.verify(display, build=verify_support.fingerprint()))
+    print(verify_display.verify_all(system=verify_support.PLATFORM))
     pending = verify_support.audit()
     check(len(pending) == 445, "實機觀察範圍與配對不符")
     print(f"{verify_support.PLATFORM} 共 {len(pending)} 組，{sum(map(bool, pending.values()))} 組尚缺完整實機觀察")
