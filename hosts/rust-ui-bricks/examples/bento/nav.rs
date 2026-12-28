@@ -264,15 +264,19 @@ impl Gallery {
     }
 
     /// <summary>搜尋已註冊的目的地和動作，按上下鍵選擇，確認鍵執行。</summary>
-    fn commands(&mut self, ui: &mut egui::Ui) {
-        if let Some(i) = self.commands.content(
+    fn commands(&mut self, ui: &mut egui::Ui) -> bool {
+        let (action, close) = self.commands.content_with_close(
             ui,
             "搜尋目的地、元件或頁面",
             &COMMANDS.map(|(name, _)| name),
-        ) && let Err(reason) = self.start_at(COMMANDS[i].1)
+            "關閉",
+        );
+        if let Some(i) = action
+            && let Err(reason) = self.start_at(COMMANDS[i].1)
         {
             self.notify(ui.ctx(), reason);
         }
+        close
     }
     /// <summary>原生對話框阻隔背景輸入，所有預訂及退票只有本機示範效果。</summary>
     pub(super) fn overlays(&mut self, ctx: &Context, t: Palette) {
@@ -303,7 +307,10 @@ impl Gallery {
                     });
                     ui.separator();
                     match panel {
-                        Panel::Commands => self.commands(ui),
+                        Panel::Commands => {
+                            close = self.commands(ui);
+                            return;
+                        }
                         Panel::Summary | Panel::Confirm | Panel::Refund => {
                             ui.label(self.summary());
                             ui.label("本機示範，不會聯絡航空公司或扣款。");

@@ -1,4 +1,4 @@
-Tauri	2.12.7	canvas2d	macOS 27.3.1 arm64	d893b5982a7ecaf7738a1febf0ceae703efed012e979c6f2359d6c6352e60f0c	cbe4b8a52370ab6716c2dc126c712b3ac67cd88bde1429b0f08bed69cae44f17	rustc 1.100.1 (20ddd0171 2026-11-25)
+Tauri	2.12.7	canvas2d	macOS 27.3.1 arm64	d51f23d8151eca0f7ef8daef5f81bc0e92534624774e4e73d7063fdd388423a8	7dfceb2a3b6e82fcd4bc86ca7cbc0080d7df00e793c27407a8286e4065d6f708	rustc 1.100.1 (20ddd0171 2026-11-25)
 主題	元件	時點	像素寬	像素高	畫布指紋	視窗指紋	最大通道差	圖片摘要
 light	bricks.button	before	560	620	a44f597dd1924e4b	a44f597dd1924e4b	0	019c8dbd48888feecfd0a96dba33fc4004aeff306edc67d3cb5d232de1c63c3f
 light	bricks.button	after	560	620	bf0e380832088cfb	bf0e380832088cfb	0	a1f70c59aac74f1347bcac2a22c51c718aedbf847fa3c0d3acf5a3067adbf234

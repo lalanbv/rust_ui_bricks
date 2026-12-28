@@ -284,7 +284,12 @@ class IntegratedEvidenceTest(unittest.TestCase):
         """<summary>同名目標、同一目標內的重複成功與截斷的尾段都不可充當新通過。</summary>"""
         rows = verify_integrated.read("catalog").splitlines()[2:]
         groups = verify_integrated.catalog_groups(rows)
-        self.assertEqual(sum(map(len, groups.values())), 255)
+        self.assertEqual(sum(map(len, groups.values())), 259)
+        for case in ("command_palette_named_focus_cycle", "command_accessible_selection_tracks_results",
+                     "command_focused_row_cannot_activate_a_replacement", "command_long_list_focus_scroll_and_commit",
+                     "commands_ime_and_stale_item"):
+            with self.assertRaisesRegex(ValueError, "命令焦點案例缺漏"):
+                verify_integrated.catalog_groups([row.replace(case, "substitution") for row in rows])
         self.assertIn("command_focus_returns_once_to_an_eligible_source", groups["rust-ui-bricks/reuse"])
         self.assertIn("bento::tests::nested_window_shortcuts", groups["rust-ui-bricks/egui_bento"])
         self.assertIn("check::nested_dialog_in_catalog", groups["rust-ui-bricks/catalog"])

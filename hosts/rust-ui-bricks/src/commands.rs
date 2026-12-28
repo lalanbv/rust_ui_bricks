@@ -31,8 +31,44 @@ pub struct CommandPalette {
     focus: bool,
     composition: crate::controls::Composition,
     ranked: Vec<RankedCommand>,
-    selected: Option<(usize, String)>,
+    selected: Option<Selection>,
+    close_button: Option<egui::Id>,
     restore: Option<CommandOrigin>,
+}
+/// <summary>來源索引、標題與實際按鈕共同識別目前命令，不把排名位置當作焦點身分。</summary>
+struct Selection {
+    index: usize,
+    title: String,
+    button: egui::Id,
+}
+
+/// <summary>常用命令借用本輪的固定空間，超過容量才建立完整陣列。兩條路徑均以來源次序編號，不截短搜尋結果。</summary>
+fn command_items<'a, 's, T: Copy + Into<Command<'a>>>(
+    commands: &[T],
+    inline: &'s mut [CommandItemRef<'a>],
+    overflow: &'s mut Vec<CommandItemRef<'a>>,
+) -> &'s [CommandItemRef<'a>] {
+    let mut items = commands.iter().copied().enumerate().map(|(i, c)| {
+        let c = c.into();
+        CommandItemRef {
+            id: CommandId::from_raw(i as u64 + 1).unwrap_or(CommandId::INVALID),
+            page_id: 0,
+            group_id: 0,
+            label: c.label,
+            keywords: c.keywords,
+            disabled: c.disabled,
+        }
+    });
+    if commands.len() > inline.len() {
+        overflow.clear();
+        overflow.extend(items);
+        return overflow;
+    }
+    let used = &mut inline[..commands.len()];
+    for (slot, item) in used.iter_mut().zip(&mut items) {
+        *slot = item;
+    }
+    used
 }
 /// <summary>以視口和圖層限定鍵盤來源，關閉只可交接至下一次繪製。</summary>
 struct CommandOrigin {
@@ -48,6 +84,7 @@ impl CommandPalette {
         self.restore = None;
         self.focus = true;
         self.selected = None;
+        self.close_button = None;
         self.query.clear();
         self.composition = Default::default();
     }
@@ -147,9 +184,101 @@ impl CommandPalette {
     pub fn close(&mut self) {
         self.engine.close();
         self.selected = None;
+        self.close_button = None;
         self.composition = Default::default();
         self.restore = None;
         self.focus = false;
+    }
+    /// <summary>完整命令面板使用三個具名焦點。傳回執行的來源索引及關閉按鈕是否被按下。外層仍負責取消、切頁與復焦。</summary>
+    pub fn content_with_close<'a, T: Copy + Into<Command<'a>>>(
+        &mut self,
+        ui: &mut Ui,
+        hint: &str,
+        commands: &[T],
+        close_label: &str,
+    ) -> (Option<usize>, bool) {
+        if !self.is_open() {
+            return (None, false);
+        }
+        let search = ui.make_persistent_id("command_search");
+        let prior = ui.memory(|m| m.focused());
+        // 框架在建立元件時已會移動焦點。先接住本層的切換，再依本次排名略過捲軸和停用項。
+        let mut cycle = if ui.is_enabled()
+            && ui.memory(|m| m.top_modal_layer() == Some(ui.layer_id()))
+            && ui.input(|i| i.focused && i.key_pressed(Key::Tab) && !i.pointer.any_pressed())
+            && prior.is_some_and(|id| {
+                (id == search
+                    || Some(id) == self.close_button
+                    || self.selected.as_ref().is_some_and(|s| s.button == id))
+                    && ui
+                        .ctx()
+                        .read_response(id)
+                        .is_some_and(|r| r.layer_id == ui.layer_id())
+            }) {
+            ui.input_mut(|i| {
+                let mut direction = None;
+                i.events.retain(|event| {
+                    if let egui::Event::Key {
+                        key: Key::Tab,
+                        pressed: true,
+                        modifiers,
+                        ..
+                    } = event
+                        && !modifiers.alt
+                        && !modifiers.command
+                        && !modifiers.ctrl
+                        && !modifiers.mac_cmd
+                    {
+                        direction = Some(modifiers.shift);
+                        return false;
+                    }
+                    true
+                });
+                direction
+            })
+        } else {
+            None
+        };
+        if cycle.is_some() {
+            ui.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
+            // 部分輸入法用定位鍵選字，從預編輯到提交的整輪都應留在原搜尋欄。
+            if prior == Some(search)
+                && (self.composition.check_focus(ui.ctx()) == Some(search)
+                    || ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Ime(_)))))
+            {
+                cycle = None;
+            }
+        }
+        let action = self.content(ui, hint, commands);
+        ui.separator();
+        let close = ui.button(close_label);
+        self.close_button = Some(close.id);
+        if let Some(back) = cycle
+            && action.is_none()
+            && !close.clicked()
+        {
+            let current = self.selected.as_ref().map(|s| s.button);
+            let target = if prior == Some(search) {
+                if back {
+                    close.id
+                } else {
+                    current.unwrap_or(close.id)
+                }
+            } else if prior == Some(close.id) {
+                if back {
+                    current.unwrap_or(search)
+                } else {
+                    search
+                }
+            } else if back {
+                search
+            } else {
+                close.id
+            };
+            ui.memory_mut(|m| m.request_focus(target));
+            ui.ctx().request_repaint();
+        }
+        (action, close.clicked())
     }
     /// <summary>搜尋已註冊的目的地和動作，按上下鍵選擇，確認鍵執行。回傳來源清單索引。</summary>
     pub fn content<'a, T: Copy + Into<Command<'a>>>(
@@ -178,71 +307,95 @@ impl CommandPalette {
             edit.request_focus();
             self.focus = false;
         }
-        let items: Vec<_> = commands
-            .iter()
-            .copied()
-            .enumerate()
-            .map(|(i, c)| {
-                let c = c.into();
-                CommandItemRef {
-                    id: CommandId::from_raw(i as u64 + 1).unwrap_or(CommandId::INVALID),
-                    page_id: 0,
-                    group_id: 0,
-                    label: c.label,
-                    keywords: c.keywords,
-                    disabled: c.disabled,
-                }
-            })
-            .collect();
+        // 內建的十九項及常見短清單只借用堆疊。借用不跨繪製回合，避免在面板保留應用的文字。
+        let mut inline = [CommandItemRef {
+            id: CommandId::INVALID,
+            page_id: 0,
+            group_id: 0,
+            label: "",
+            keywords: "",
+            disabled: true,
+        }; 32];
+        let mut overflow = Vec::new();
+        let items = command_items(commands, &mut inline, &mut overflow);
         self.ranked.resize(items.len(), RankedCommand::EMPTY);
         let count = self
             .engine
-            .filter_and_rank(&self.query, &items, &mut self.ranked);
+            .filter_and_rank(&self.query, items, &mut self.ranked);
         let ranks = &self.ranked[..count];
+        let on_result = self
+            .selected
+            .as_ref()
+            .is_some_and(|s| ctx.memory(|m| m.has_focus(s.button)));
         if count == 0 {
             self.selected = None;
-            if edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
+            if on_result || (edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter))) {
                 edit.request_focus();
             }
+            ctx.accesskit_node_builder(id, |node| {
+                node.set_label(hint);
+                node.set_description("沒有符合的項目");
+            });
             ui.label("沒有符合的項目");
             return None;
         }
         // 重新排名後按來源與文字找回選項，已被替換或停用的項目不能收到舊的確認。
         let mut stale = false;
         if !edit.changed()
-            && let Some((idx, title)) = &self.selected
+            && let Some(selection) = &self.selected
         {
             if let Some(i) = ranks.iter().position(|r| {
-                r.item_index == *idx && items[*idx].label == title && !items[*idx].disabled
+                r.item_index == selection.index
+                    && items[r.item_index].label == selection.title
+                    && !items[r.item_index].disabled
             }) {
-                self.engine.move_to_page(ranks, &items, i..i + 1);
+                self.engine.move_to_page(ranks, items, i..i + 1);
             } else {
                 stale = true;
             }
         }
-        let keys = ui.is_enabled() && (edit.has_focus() || edit.lost_focus()) && !composing;
+        let keys = ui.is_enabled()
+            && ctx.input(|i| i.focused)
+            && ui.memory(|m| m.allows_interaction(ui.layer_id()))
+            && (edit.has_focus() || edit.lost_focus() || on_result)
+            && !composing;
         let mut moved = false;
         if keys && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::ArrowDown)) {
-            self.engine.move_next(ranks, &items);
+            self.engine.move_next(ranks, items);
             moved = true;
         }
         if keys && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::ArrowUp)) {
-            self.engine.move_prev(ranks, &items);
+            self.engine.move_prev(ranks, items);
             moved = true;
         }
         if moved {
             ui.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
         }
         let selected = self.engine.active_result_index();
-        self.selected = selected.map(|i| {
-            let ix = ranks[i].item_index;
-            (ix, items[ix].label.to_owned())
+        if selected.is_none() {
+            self.selected = None;
+        }
+        if on_result && (stale || selected.is_none()) {
+            edit.request_focus();
+        }
+        // 即使焦點留在輸入框，輔助技術仍能取得目前結果及位置，不把提示字當成搜尋內容。
+        ctx.accesskit_node_builder(id, |node| {
+            node.set_label(hint);
+            if let Some(i) = selected {
+                node.set_description(format!(
+                    "第 {} 項，共 {count} 項，{}",
+                    i + 1,
+                    items[ranks[i].item_index].label
+                ));
+            } else {
+                node.set_description("沒有可執行的命令");
+            }
         });
         let mut action = None;
         if keys
             && !stale
             && ui.input(|i| i.key_pressed(Key::Enter))
-            && self.engine.confirm_active(ranks, &items).is_some()
+            && self.engine.confirm_active(ranks, items).is_some()
         {
             action = selected.map(|i| ranks[i].item_index);
         }
@@ -252,16 +405,44 @@ impl CommandPalette {
                 for (i, rank) in ranks.iter().enumerate() {
                     let item = &items[rank.item_index];
                     let active = selected == Some(i);
-                    let r = ui.add_enabled(
-                        !item.disabled,
-                        egui::Button::selectable(active, item.label)
-                            .truncate()
-                            .min_size(egui::vec2(ui.available_width(), 32.)),
-                    );
-                    if r.clicked() {
+                    let r = ui
+                        .push_id((rank.item_index, item.label), |ui| {
+                            ui.add_enabled(
+                                !item.disabled,
+                                egui::Button::selectable(active, item.label)
+                                    .truncate()
+                                    .min_size(egui::vec2(ui.available_width(), 32.)),
+                            )
+                        })
+                        .inner;
+                    ctx.accesskit_node_builder(r.id, |node| {
+                        node.set_selected(active);
+                        if active {
+                            node.set_description("目前命令");
+                        }
+                    });
+                    if active {
+                        let selection = self.selected.get_or_insert_with(|| Selection {
+                            index: rank.item_index,
+                            title: String::new(),
+                            button: r.id,
+                        });
+                        selection.index = rank.item_index;
+                        selection.button = r.id;
+                        if selection.title != item.label {
+                            item.label.clone_into(&mut selection.title);
+                        }
+                        ctx.accesskit_node_builder(id, |node| {
+                            node.set_active_descendant(egui::accesskit::NodeId(r.id.value()));
+                        });
+                        if on_result && moved && !stale {
+                            r.request_focus();
+                        }
+                    }
+                    if r.clicked() && !(on_result && stale) {
                         action = Some(rank.item_index);
                     }
-                    if active && (moved || edit.changed()) {
+                    if active && (moved || edit.changed() || r.gained_focus()) {
                         r.scroll_to_me(None);
                     }
                 }
@@ -312,9 +493,7 @@ impl CommandPalette {
                 body.style_mut().visuals = ui.visuals().clone();
                 body.spacing_mut().item_spacing = egui::vec2(8., 8.);
                 body.heading("快速命令");
-                action = self.content(body, hint, commands);
-                body.separator();
-                close = body.button("關閉").clicked();
+                (action, close) = self.content_with_close(body, hint, commands, "關閉");
             });
         if close || action.is_some() || response.should_close() {
             self.dismiss(ctx, response.response.layer_id);

@@ -371,16 +371,16 @@ def starter(stage, root, kit_items):
         cargo(project, "build", *args)
         if template == "bento":
             result = cargo(project, "test", *args, "--", "--test-threads=1", "--format", "pretty")
-            if "test result: ok. 17 passed; 0 failed; 0 ignored;" not in result:
+            if "test result: ok. 18 passed; 0 failed; 0 ignored;" not in result:
                 raise ValueError(f"展廳操作未全部通過 {result}")
             # 保存搬移後真正執行的名稱，覆蓋表可逐筆回查，避免只核對測試總數。
             cases = [line.removeprefix("test bento::tests::").removesuffix(" ... ok")
                      for line in result.splitlines() if line.startswith("test bento::tests::") and line.endswith(" ... ok")]
-            if len(cases) != 17 or len(set(cases)) != 17:
+            if len(cases) != 18 or len(set(cases)) != 18 or "command_palette_named_focus_cycle" not in cases:
                 raise ValueError("展廳重播缺少具名結果")
             for name in sorted(cases):
                 print(f"展廳通過 {name}")
-    print("整合應用搬移重建通過，含測試僅一個直接相依，展廳重播 17 項通過")
+    print("整合應用搬移重建通過，含測試僅一個直接相依，展廳重播 18 項通過")
     return archive
 
 

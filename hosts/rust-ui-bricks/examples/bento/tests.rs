@@ -187,6 +187,40 @@ fn nested_window_shortcuts() -> Result<(), Box<dyn Error>> {
     assert!(f.ctx.memory(|m| m.focused().is_none()));
     Ok(())
 }
+/// <summary>OVL-08。命令面板只在搜尋、目前結果與關閉間循環，長清單的捲軸不應成為無名稱焦點。</summary>
+#[test]
+fn command_palette_named_focus_cycle() -> Result<(), Box<dyn Error>> {
+    for (width, scale) in [(450., 1.), (760., 1.5), (1180., 2.)] {
+        let mut f = Fixture::new()?;
+        f.viewport = vec2(width, 620.);
+        f.scale = scale;
+        f.app.start_at("catalog")?;
+        f.frame(vec![]);
+        f.chord(Key::K, Modifiers::COMMAND);
+        f.press(Key::ArrowDown);
+        f.press(Key::Tab);
+        f.focus_is("元件展廳");
+        f.press(Key::ArrowDown);
+        f.focus_is("範例工作台");
+        f.press(Key::Tab);
+        f.focus_is("關閉");
+        f.press(Key::Tab);
+        f.focus_is("搜尋目的地、元件或頁面");
+        for expected in ["關閉", "範例工作台", "搜尋目的地、元件或頁面"] {
+            f.chord(Key::Tab, Modifiers::SHIFT);
+            f.focus_is(expected);
+        }
+        f.frame(vec![Event::Text("找不到這個目的地".into())]);
+        f.press(Key::Tab);
+        f.focus_is("關閉");
+        f.chord(Key::Tab, Modifiers::SHIFT);
+        f.focus_is("搜尋目的地、元件或頁面");
+        f.press(Key::Escape);
+        assert!(f.app.modal.is_none());
+        assert_eq!(f.app.route, Route::Catalog);
+    }
+    Ok(())
+}
 /// <summary>視窗失焦、重複按鍵與不同快捷鍵均不能打開命令，回到前景後仍可正常開啟。</summary>
 #[test]
 fn command_shortcut_only_on_fresh_input() -> Result<(), Box<dyn Error>> {

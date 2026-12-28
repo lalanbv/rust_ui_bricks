@@ -203,6 +203,198 @@ fn command_focus_returns_once_to_an_eligible_source() {
         assert!(ctx.memory(|m| m.focused().is_none()));
     }
 }
+/// <summary>OVL-08。搜尋時用實際節點識別指向唯一目前命令，停用與查無結果時撤銷指向。</summary>
+#[test]
+fn command_accessible_selection_tracks_results() -> Result<(), &'static str> {
+    let ctx = context();
+    ctx.enable_accesskit();
+    let mut palette = CommandPalette::default();
+    palette.open();
+    let mut frame = |events, disabled| {
+        let mut action = None;
+        let output = ctx.run(input(events), |ctx| {
+            show(ctx, &mut Theme::Midnight, |ui| {
+                let commands = ["海岸", "停用", "山景"].map(|label| Command {
+                    label,
+                    keywords: "",
+                    disabled: disabled || label == "停用",
+                });
+                if let Some(index) = ui.commands("目的地", &mut palette, &commands) {
+                    action = Some(index);
+                }
+            })
+        });
+        assert_eq!(action, None);
+        output.platform_output.accesskit_update.ok_or("沒有輔助樹")
+    };
+    frame(vec![], false)?;
+    for (events, disabled, description, selected) in [
+        (vec![], false, "第 1 項，共 3 項，海岸", Some("海岸")),
+        (
+            press(Key::ArrowDown),
+            false,
+            "第 3 項，共 3 項，山景",
+            Some("山景"),
+        ),
+        (vec![], true, "沒有可執行的命令", None),
+        (
+            vec![Event::Text("雪".into())],
+            false,
+            "沒有符合的項目",
+            None,
+        ),
+    ] {
+        let tree = frame(events, disabled)?;
+        let field = tree
+            .nodes
+            .iter()
+            .find(|(_, n)| {
+                n.label() == Some("目的地") && n.role() == egui::accesskit::Role::TextInput
+            })
+            .ok_or("沒有具名搜尋欄")?;
+        assert_eq!(tree.focus, field.0);
+        assert_eq!(field.1.description(), Some(description));
+        let mut active = tree
+            .nodes
+            .iter()
+            .filter(|(_, n)| n.is_selected() == Some(true));
+        let node = active.next();
+        assert!(active.next().is_none());
+        assert_eq!(field.1.active_descendant(), node.map(|(id, _)| *id));
+        assert_eq!(node.and_then(|(_, n)| n.label()), selected);
+        if let Some((_, item)) = node {
+            assert!(!item.is_disabled());
+            assert_eq!(item.description(), Some("目前命令"));
+        }
+    }
+    Ok(())
+}
+
+/// <summary>OVL-13。聚焦於清單時，替換、停用、重排或刪除目標都不能把舊確認轉移給另一個結果。</summary>
+#[test]
+fn command_focused_row_cannot_activate_a_replacement() -> Result<(), &'static str> {
+    for replacement in ["新名稱", "停用", "重排", "刪除", "不變"] {
+        let ctx = context();
+        ctx.enable_accesskit();
+        let mut palette = CommandPalette::default();
+        palette.open();
+        let mut actions = Vec::new();
+        let mut frame = |events, change| {
+            let output = ctx.run(input(events), |ctx| {
+                show(ctx, &mut Theme::Frost, |ui| {
+                    let mut commands = [Command::from("北站"), Command::from("南站")];
+                    let mut count = 2;
+                    if change {
+                        match replacement {
+                            "停用" => commands[1].disabled = true,
+                            "重排" => commands.swap(0, 1),
+                            "刪除" => count = 1,
+                            "新名稱" => commands[1].label = "西站",
+                            _ => {}
+                        }
+                    }
+                    if let Some(index) = ui.commands("目的地", &mut palette, &commands[..count])
+                    {
+                        actions.push(index);
+                    }
+                })
+            });
+            let tree = output
+                .platform_output
+                .accesskit_update
+                .ok_or("沒有輔助樹")?;
+            Ok::<_, &'static str>(
+                tree.nodes
+                    .iter()
+                    .find(|(id, _)| *id == tree.focus)
+                    .and_then(|(_, n)| n.label())
+                    .map(str::to_owned),
+            )
+        };
+        frame(vec![], false)?;
+        frame(vec![], false)?;
+        frame(press(Key::ArrowDown), false)?;
+        frame(press(Key::Tab), false)?;
+        assert_eq!(frame(vec![], false)?.as_deref(), Some("南站"));
+        frame(press(Key::Enter), true)?;
+        let focused = frame(vec![], true)?;
+        if replacement == "不變" {
+            assert_eq!(actions, [1]);
+            assert!(!palette.is_open());
+        } else {
+            assert!(actions.is_empty(), "{replacement} 誤觸 {actions:?}");
+            assert_eq!(focused.as_deref(), Some("目的地"), "{replacement}");
+            assert!(palette.is_open());
+        }
+    }
+    Ok(())
+}
+
+/// <summary>短清單與超出內嵌容量的清單皆可循環到最後一列，鍵盤移入及按下確認時保持原索引。</summary>
+#[test]
+fn command_long_list_focus_scroll_and_commit() -> Result<(), &'static str> {
+    for count in [32, 33, 128] {
+        let ctx = context();
+        ctx.enable_accesskit();
+        let names: Vec<_> = (1..=count).map(|i| format!("車站 {i}")).collect();
+        let commands: Vec<_> = names.iter().map(String::as_str).collect();
+        let mut palette = CommandPalette::default();
+        palette.open();
+        let mut action = Vec::new();
+        let mut tick = 0;
+        let mut frame = |events| {
+            let mut raw = input(events);
+            tick += 1;
+            raw.time = Some(tick as f64 / 30.);
+            let output = ctx.run(raw, |ctx| {
+                show(ctx, &mut Theme::Frost, |ui| {
+                    if let Some(index) = ui.commands("定位車站", &mut palette, &commands) {
+                        action.push(index);
+                    }
+                })
+            });
+            output.platform_output.accesskit_update.ok_or("無清單節點")
+        };
+        frame(vec![])?;
+        frame(vec![])?;
+        frame(press(Key::ArrowUp))?;
+        frame(press(Key::Tab))?;
+        for _ in 0..12 {
+            frame(vec![])?;
+        }
+        let tree = frame(vec![])?;
+        let row = tree
+            .nodes
+            .iter()
+            .find(|(id, _)| *id == tree.focus)
+            .ok_or("失去清單焦點")?;
+        assert_eq!(row.1.label(), Some(commands[count - 1]));
+        let bounds = row.1.bounds().ok_or("目前結果缺少位置")?;
+        let top = tree
+            .nodes
+            .iter()
+            .find(|(_, n)| {
+                n.label() == Some("定位車站") && n.role() == egui::accesskit::Role::TextInput
+            })
+            .and_then(|(_, n)| n.bounds())
+            .ok_or("缺少搜尋欄")?;
+        let bottom = tree
+            .nodes
+            .iter()
+            .find(|(_, n)| n.label() == Some("關閉"))
+            .and_then(|(_, n)| n.bounds())
+            .ok_or("缺少關閉鈕")?;
+        assert!(
+            bounds.y0 >= top.y1 && bounds.y1 <= bottom.y0,
+            "結果未捲入面板 {bounds:?}"
+        );
+        frame(press(Key::Enter))?;
+        frame(vec![])?;
+        assert_eq!(action, [count - 1]);
+    }
+    Ok(())
+}
+
 /// <summary>候選字不交給正式搜尋，輸入法確認與執行指令分兩次處理。</summary>
 #[test]
 fn commands_ime_and_stale_item() {
@@ -227,6 +419,8 @@ fn commands_ime_and_stale_item() {
         Event::Ime(ImeEvent::Preedit("hai".into())),
     ];
     assert_eq!(frame(preedit, "海岸廳"), (None, String::new()));
+    // 候選清單也會使用定位鍵，不能丟失正在確認的字或將焦點移交命令。
+    assert_eq!(frame(press(Key::Tab), "海岸廳"), (None, String::new()));
     let mut commit = vec![Event::Ime(ImeEvent::Commit("海".into()))];
     commit.extend(press(Key::Enter));
     assert_eq!(frame(commit, "海岸廳"), (None, "海".into()));
