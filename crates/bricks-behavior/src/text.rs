@@ -290,3 +290,131 @@ impl TextField {
         Ok(())
     }
 }
+
+/// <summary>繪製不回填文字。要求重建時只保留最新字型，等輸入法結束後才交給宿主。</summary>
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EditorUpdate {
+    Repaint,
+    Deferred,
+    Rebuild(bricks_tokens::LayoutRevision),
+}
+
+/// <summary>量測票僅保存識別和版次。數值結果由宿主繪製，不保存任何原文。</summary>
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TextMeasure {
+    layout: u64,
+    text: TextStamp,
+    font: bricks_tokens::LayoutRevision,
+    geometry: bricks_tokens::GeometryRevision,
+    serial: u64,
+}
+
+/// <summary>一個原生編輯器一份，與欄位一起卸載。同一文字欄位的兩個檢視也不能互換量測。</summary>
+#[derive(Debug)]
+pub struct EditorLayout {
+    owner: u64,
+    layout: u64,
+    font: bricks_tokens::LayoutRevision,
+    desired: bricks_tokens::LayoutRevision,
+    composing: bool,
+    serial: u64,
+    pending: Option<TextMeasure>,
+}
+
+impl EditorLayout {
+    /// <summary>從實際使用的字型開始，不持有編輯器或表單的借用。</summary>
+    pub fn new(
+        field: &TextField,
+        font: bricks_tokens::LayoutRevision,
+    ) -> Result<Self, BricksError> {
+        if !font.is_valid() {
+            return Err(BricksError::invalid("text.font"));
+        }
+        let layout = NEXT_TEXT
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+            .map_err(|_| BricksError::quota("text.owner_exhausted"))?;
+        Ok(Self {
+            owner: field.stamp().owner,
+            layout,
+            font,
+            desired: font,
+            composing: false,
+            serial: 0,
+            pending: None,
+        })
+    }
+
+    /// <summary>純換色或組字通知傳入空字型。字型版次由宿主嚴格遞增，傳入舊版不改變預編輯狀態。</summary>
+    pub fn update(
+        &mut self,
+        composing: bool,
+        font: Option<bricks_tokens::LayoutRevision>,
+    ) -> Result<EditorUpdate, BricksError> {
+        if let Some(next) = font {
+            if !next.is_valid() || next < self.desired {
+                return Err(BricksError::stale("text.font"));
+            }
+            self.desired = next;
+        }
+        self.composing = composing;
+        if composing || self.desired != self.font {
+            self.pending = None;
+        }
+        if self.desired == self.font {
+            return Ok(EditorUpdate::Repaint);
+        }
+        if composing {
+            return Ok(EditorUpdate::Deferred);
+        }
+        self.font = self.desired;
+        Ok(EditorUpdate::Rebuild(self.font))
+    }
+
+    /// <summary>只量測穩定的正式值。新一輪即使幾何和文字相同也會撤銷前一輪。</summary>
+    pub fn measure(
+        &mut self,
+        field: &TextField,
+        geometry: bricks_tokens::GeometryRevision,
+    ) -> Result<TextMeasure, BricksError> {
+        if self.composing
+            || !field.can_submit()
+            || self.owner != field.stamp().owner
+            || !geometry.is_valid()
+        {
+            return Err(BricksError::invalid("text.not_measurable"));
+        }
+        self.serial = self
+            .serial
+            .checked_add(1)
+            .ok_or_else(|| BricksError::quota("text.measure"))?;
+        let ticket = TextMeasure {
+            layout: self.layout,
+            text: field.stamp(),
+            font: self.font,
+            geometry,
+            serial: self.serial,
+        };
+        self.pending = Some(ticket);
+        Ok(ticket)
+    }
+
+    /// <summary>只交付一次，拒絕舊掛載、同值重設、預編輯、過期字型和幾何。</summary>
+    pub fn accept(
+        &mut self,
+        ticket: TextMeasure,
+        field: &TextField,
+        geometry: bricks_tokens::GeometryRevision,
+    ) -> bool {
+        if self.pending != Some(ticket)
+            || ticket.text != field.stamp()
+            || !field.can_submit()
+            || geometry != ticket.geometry
+            || self.font != ticket.font
+            || self.composing
+        {
+            return false;
+        }
+        self.pending = None;
+        true
+    }
+}

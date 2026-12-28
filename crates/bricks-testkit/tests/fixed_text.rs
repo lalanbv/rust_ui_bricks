@@ -210,3 +210,44 @@ fn independent_text_owners_cannot_settle_matching_stamps() -> Result<(), BricksE
     assert_eq!(b.value(), "丁");
     Ok(())
 }
+
+/// <summary>API-04、INV-16。中文組字中可換色，字型只在穩定後重建。舊字、舊版及同鍵其他視窗不得改寫量測。</summary>
+#[test]
+fn editor_defers_rebuild_and_consumes_only_current_measurements() -> Result<(), BricksError> {
+    use bricks_behavior::text::{EditorLayout, EditorUpdate};
+    use bricks_tokens::{GeometryRevision, LayoutRevision};
+    let mount = MountId::try_from(1)?;
+    let mut field = TextField::new(mount, FieldOwnership::Local, "鏽磚")?;
+    let twin = TextField::new(mount, FieldOwnership::Local, "鏽磚")?;
+    let font = LayoutRevision::try_from(1)?;
+    let newer = LayoutRevision::try_from(3)?;
+    let g = GeometryRevision::try_from(9)?;
+    let mut layout = EditorLayout::new(&field, font)?;
+    let initial = field.stamp();
+    let before = layout.measure(&field, g)?;
+    assert_eq!(layout.update(true, None)?, EditorUpdate::Repaint);
+    assert_eq!(
+        layout.update(true, Some(LayoutRevision::try_from(2)?))?,
+        EditorUpdate::Deferred
+    );
+    assert_eq!(layout.update(true, Some(newer))?, EditorUpdate::Deferred);
+    assert!(layout.update(false, Some(font)).is_err());
+    assert!(layout.measure(&field, g).is_err());
+    assert_eq!((field.stamp(), field.value()), (initial, "鏽磚"));
+    assert_eq!(layout.update(false, None)?, EditorUpdate::Rebuild(newer));
+    assert_eq!(layout.update(false, None)?, EditorUpdate::Repaint);
+    assert!(!layout.accept(before, &field, g));
+    let old = layout.measure(&field, g)?;
+    let mut changes = TextQueue::<1>::default();
+    field.edit(initial, "鏽磚元件", &mut changes)?;
+    assert!(!layout.accept(old, &field, g));
+    let ticket = layout.measure(&field, g)?;
+    let fresh = layout.measure(&field, g)?;
+    assert!(!layout.accept(ticket, &field, g));
+    assert!(!layout.accept(fresh, &twin, g));
+    assert!(!layout.accept(fresh, &field, GeometryRevision::try_from(10)?));
+    assert!(layout.accept(fresh, &field, g));
+    assert!(!layout.accept(fresh, &field, g));
+    assert_eq!(changes.pending(), 1);
+    Ok(())
+}
