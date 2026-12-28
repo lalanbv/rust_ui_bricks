@@ -251,6 +251,15 @@ class IntegratedEvidenceTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "靜態圖拒收"):
             verify_integrated.captures(report.replace("starter", "mac"))
 
+    def test_early_exit_reports_input_without_retry(self):
+        """<summary>視窗在回報前結束須指出哪個檔案失敗，不能當成暫時失焦。</summary>"""
+        failed = CompletedProcess(["preview"], 1, "", 'Error: "未能擷取展廳"')
+        with patch.object(verify_vectors.subprocess, "run", return_value=failed) as calls:
+            with self.assertRaisesRegex(ValueError, r"\[preview --check-svg logo-dark.svg\].*未能擷取展廳") as error:
+                verify_vectors.replay("/private/preview", "--check-svg", Path("/private/logo-dark.svg"))
+            self.assertNotIn("/private/", str(error.exception))
+            calls.assert_called_once()
+
     def test_vector_foreground_timeout(self):
         """<summary>前景播放未完成仍須報錯，且須保留原始訊息。其他錯誤不能歸因於桌面狀態。</summary>"""
         for message, expected in (("標誌未在前景完成播放", "舊預覽.*標誌未在前景完成播放"),
@@ -260,11 +269,21 @@ class IntegratedEvidenceTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, expected):
                     verify_vectors.replay("preview")
 
+    def test_interruption_recovery_requires_exact_states(self):
+        """<summary>缺項、重複、擅自採用未發布檔、回退已發布檔或暫存未回收均須拒收。</summary>"""
+        data = verify_integrated.read("recovery")
+        verify_integrated.recovery(data)
+        rows = data.splitlines(keepends=True)
+        for bad in (data + rows[0], "".join(rows[1:]), data.replace("原版本", "新版本", 1),
+                    data.replace("新版本", "缺檔", 1), data.replace("殘留=0", "殘留=1", 1)):
+            with self.assertRaisesRegex(ValueError, "儲存中斷"):
+                verify_integrated.recovery(bad)
+
     def test_catalog_groups_cannot_be_counted_twice(self):
         """<summary>同名目標、同一目標內的重複成功與截斷的尾段都不可充當新通過。</summary>"""
         rows = verify_integrated.read("catalog").splitlines()[2:]
         groups = verify_integrated.catalog_groups(rows)
-        self.assertEqual(sum(map(len, groups.values())), 240)
+        self.assertEqual(sum(map(len, groups.values())), 244)
         self.assertIn("disabled_check_keeps_focus_and_global_position",groups["rust-ui-bricks/rows"])
         self.assertIn("table_cache_only_reuses_a_valid_publication",groups["rust-ui-bricks/compose"])
         self.assertIn("related_messages_only_point_to_current_nodes", groups["rust-ui-bricks/fields"])

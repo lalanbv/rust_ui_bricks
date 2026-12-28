@@ -33,6 +33,18 @@ def read(name):
     return (RUN / (name + ".txt")).read_text(encoding="utf-8")
 
 
+def recovery(data):
+    """<summary>逐一核對兩種文件、兩種起始狀態及四個中斷點。替換成功前不可讀到新版本。</summary>"""
+    expected = []
+    for target in ("settings", "board"):
+        for existed in (0, 1):
+            prior = "原版本" if existed else "缺檔"
+            for phase in ("created", "partial", "synced", "published"):
+                value = "新版本" if phase == "published" else prior
+                expected.append(f"中斷重開 {target} 原檔={existed} {phase} 讀回={value} 再存成功 殘留=0")
+    check(data.splitlines() == expected, "儲存中斷階段、讀回版本或回收結果不符")
+
+
 def allocations(data):
     """<summary>每條路徑各自核對迭代次數、配置、釋放、位元組以及百分位數順序。</summary>"""
     rows = data.splitlines()
@@ -231,7 +243,11 @@ def comparison():
                           "圖鑑排版 118 份原生範例，360、700、1120 點"], "圖鑑複製或排版未驗證")
     groups = catalog_groups(catalog[2:])
     tests = groups.pop("rust-ui-bricks/catalog") + groups.pop("rust-ui-bricks/egui_bento")
-    check(len(groups) == 39 and sum(map(len, groups.values())) == 215, "程式庫或整合測試缺漏")
+    check(len(groups) == 39 and sum(map(len, groups.values())) == 219, "程式庫或整合測試缺漏")
+    for case in ("restart_after_interrupted_publication", "cleanup_is_per_document_and_requires_current_baseline",
+                 "invalid_receipts_preserve_published_file", "replaced_paths_never_authorize_recovery"):
+        check("storage::interruption::" + case in groups.get("bricks-workbench/bricks_workbench", []),
+              "缺少儲存中斷驗證 " + case)
     check("tests::text_requires_approved_fonts_and_bounded_spans" in groups.get("bricks-svg-core/bricks_svg_core", [])
           and "brand::tests::original_wordmarks_keep_visible_type_and_release_textures" in groups.get("rust-ui-bricks/rust_ui_bricks", []),
           "缺少字型限制或標誌原稿測試")
@@ -294,6 +310,7 @@ def verify():
     scenarios = verify_scenarios.verify()
     print(f"核心案例 {len(scenarios)} 項的來源、具名重播與四種呈現軌跡核對相符")
     lifecycle(read("lifecycle"))
+    recovery(read("recovery"))
     desktop(read("desktop"))
     verify_web_sync.verify(read("web-sync"))
     allocations(read("allocations"))
@@ -315,7 +332,7 @@ def verify():
     verify_windows.verify(RUN / "windows.csv")
     verify_gtk_memory.verify()
     verify_pressure.verify()
-    print("鏽磚整合紀錄一致。桌面共 240 項，含 215 項程式庫及整合測試、11 項圖鑑、14 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 35 項生命週期案例（含 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
+    print("鏽磚整合紀錄一致。桌面共 244 項，含 219 項程式庫及整合測試、11 項圖鑑、14 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 16 種中斷重開、35 項生命週期案例（含 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
 
 
 if __name__ == "__main__":

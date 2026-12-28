@@ -1,0 +1,16 @@
+中斷重開 settings 原檔=0 created 讀回=缺檔 再存成功 殘留=0
+中斷重開 settings 原檔=0 partial 讀回=缺檔 再存成功 殘留=0
+中斷重開 settings 原檔=0 synced 讀回=缺檔 再存成功 殘留=0
+中斷重開 settings 原檔=0 published 讀回=新版本 再存成功 殘留=0
+中斷重開 settings 原檔=1 created 讀回=原版本 再存成功 殘留=0
+中斷重開 settings 原檔=1 partial 讀回=原版本 再存成功 殘留=0
+中斷重開 settings 原檔=1 synced 讀回=原版本 再存成功 殘留=0
+中斷重開 settings 原檔=1 published 讀回=新版本 再存成功 殘留=0
+中斷重開 board 原檔=0 created 讀回=缺檔 再存成功 殘留=0
+中斷重開 board 原檔=0 partial 讀回=缺檔 再存成功 殘留=0
+中斷重開 board 原檔=0 synced 讀回=缺檔 再存成功 殘留=0
+中斷重開 board 原檔=0 published 讀回=新版本 再存成功 殘留=0
+中斷重開 board 原檔=1 created 讀回=原版本 再存成功 殘留=0
+中斷重開 board 原檔=1 partial 讀回=原版本 再存成功 殘留=0
+中斷重開 board 原檔=1 synced 讀回=原版本 再存成功 殘留=0
+中斷重開 board 原檔=1 published 讀回=新版本 再存成功 殘留=0
