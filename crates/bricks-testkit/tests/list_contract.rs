@@ -92,7 +92,7 @@ fn semantic_noops_leave_revisions_and_tickets_unchanged() -> Result<(), BricksEr
     Ok(())
 }
 
-/// <summary>LIST-N。滿載時不得為新選取驅逐舊世代。整批操作失敗時舊項和版本完整保留。</summary>
+/// <summary>API-30、LIST-N。滿載時不得為新選取驅逐舊世代。整批操作失敗時舊項和版本完整保留。</summary>
 #[test]
 fn detached_items_do_not_pay_for_a_new_selection() -> Result<(), BricksError> {
     let mut s = mounted()?;
@@ -235,7 +235,7 @@ fn scope_replay_matches_an_independent_bitset() -> Result<(), BricksError> {
     Ok(())
 }
 
-/// <summary>LIST-C、LIST-D、LIST-09。換序、停用或頁面方向改變後都不得延伸舊錨點。</summary>
+/// <summary>API-26、LIST-C、LIST-D、LIST-09。換序、停用或頁面方向改變後都不得延伸舊錨點。</summary>
 #[test]
 fn ranges_use_one_publication_and_current_anchors() -> Result<(), BricksError> {
     let mut s = mounted()?;
@@ -250,7 +250,7 @@ fn ranges_use_one_publication_and_current_anchors() -> Result<(), BricksError> {
     );
     assert_eq!(s.selection_revision(), before + 1);
     assert!(s.is_selected(1) && s.is_selected(2) && s.is_selected(4) && !s.is_selected(3));
-    for change in 0..3 {
+    for change in 0..4 {
         let mut list = mounted()?;
         assert!(list.toggle_row(1, false));
         match change {
@@ -259,6 +259,11 @@ fn ranges_use_one_publication_and_current_anchors() -> Result<(), BricksError> {
             }
             1 => {
                 list.publish_collection(&[(1, false), (2, true), (3, false), (4, true)])?;
+            }
+            2 => {
+                list.publish_collection(&[(2, true), (3, false), (4, true)])?;
+                list.publish_collection(&[(1, true), (2, true), (3, false), (4, true)])?;
+                list.publish_order(&[1, 2, 3, 4])?;
             }
             _ => {
                 list.publish_order(&[2, 4])?;
@@ -355,7 +360,7 @@ fn scoped_actions_check_their_own_basis() -> Result<(), BricksError> {
     Ok(())
 }
 
-/// <summary>LIST-K、LIST-01、LIST-12、INV-31。同鍵取代與先刪後加都需要顯式核對，重複或缺失鍵必須整批回滾。</summary>
+/// <summary>API-29、LC-39、LIST-K、LIST-01、LIST-12、INV-31。同鍵取代與先刪後加都需要顯式核對，重複或缺失鍵必須整批回滾。</summary>
 #[test]
 fn replacement_and_reconciliation_never_revive_old_tickets() -> Result<(), BricksError> {
     let id = ActionId::try_from(3)?;
@@ -379,6 +384,9 @@ fn replacement_and_reconciliation_never_revive_old_tickets() -> Result<(), Brick
         assert_eq!(s.prepare_action_ticket(&[]).excluded_detached_count, 1);
         s.reconcile_selection(1)?;
         assert!(s.deliver_selection_action(old, id, &[]).is_err());
+        let current = s.prepare_selection_action(id, All, &[])?;
+        let expected = *current.report();
+        assert_eq!(s.deliver_selection_action(current, id, &[])?, expected);
         assert!(s.is_selected(1));
         assert_ne!(
             s.prepare_action_ticket(&[]).ready_slice(),
@@ -388,7 +396,7 @@ fn replacement_and_reconciliation_never_revive_old_tickets() -> Result<(), Brick
     Ok(())
 }
 
-/// <summary>LIST-F、LIST-22、LIST-23、LIST-24、API-27。三輪查詢依六種次序返回，只允許最新資料和當下選取同時發布。</summary>
+/// <summary>LC-37、LIST-F、LIST-22、LIST-23、LIST-24、API-27。三輪查詢依六種次序返回，只允許最新資料和當下選取同時發布。</summary>
 #[test]
 fn three_queries_finish_in_every_order() -> Result<(), BricksError> {
     for indices in [
@@ -439,7 +447,7 @@ fn three_queries_finish_in_every_order() -> Result<(), BricksError> {
     Ok(())
 }
 
-/// <summary>LIST-G、LIST-21、LIST-31。供應者只收到自己的游標。空白頁可前進，跨頁重鍵、循環與舊排序一律拒絕。</summary>
+/// <summary>API-28、LC-38、LIST-G、LIST-21、LIST-31。供應者只收到自己的游標。空白頁可前進，跨頁重鍵、循環與舊排序一律拒絕。</summary>
 #[test]
 fn cursor_progress_is_bound_to_the_accepted_chain() -> Result<(), BricksError> {
     let mut s = mounted()?;
@@ -488,7 +496,7 @@ fn cursor_progress_is_bound_to_the_accepted_chain() -> Result<(), BricksError> {
     Ok(())
 }
 
-/// <summary>LIST-H、LIST-19。第 3 頁只有 10 筆時，不虛構第 75 筆或最後一頁，錯誤的頁長與溢位直接拒絕。</summary>
+/// <summary>API-28、LC-38、LIST-H、LIST-19。第 3 頁只有 10 筆時，不虛構第 75 筆或最後一頁，錯誤的頁長與溢位直接拒絕。</summary>
 #[test]
 fn exact_ranges_use_the_actual_page_length() -> Result<(), BricksError> {
     let mode = PageMode::Offset { index: 2, size: 25 };
@@ -527,7 +535,7 @@ fn exact_ranges_use_the_actual_page_length() -> Result<(), BricksError> {
     Ok(())
 }
 
-/// <summary>LIST-L、LIST-28、LIST-N、INV-34。初始失敗、背景失敗、零列、取消、重試和關閉均為可識別狀態。</summary>
+/// <summary>API-30、LC-37、LIST-L、LIST-28、LIST-N、INV-34。初始失敗、背景失敗、零列、取消、重試和關閉均為可識別狀態。</summary>
 #[test]
 fn failed_empty_cancelled_and_closed_are_distinct() -> Result<(), BricksError> {
     let mut s = Store::new(CollectionId::try_from(1)?);
@@ -607,5 +615,87 @@ fn republication_retires_input_without_reordering() -> Result<(), BricksError> {
     assert!(!s.accept_query_result(query, &[], &[])?);
     assert!(s.resolve_selection(proposal, true).is_err());
     assert_eq!(s.selected_count(), 0);
+    Ok(())
+}
+
+/// <summary>API-07、API-08、LC-12。切換排序或篩選重建索引，同一個選取鍵改變位置。關閉後的查詢與舊量測不能更新新掛載。</summary>
+#[test]
+fn reusing_row_storage_cannot_reuse_measurements_or_queries() -> Result<(), BricksError> {
+    use bricks_list_data::{LogicalRows, RowAccess};
+    let access = RowAccess::Virtual {
+        height: 32,
+        overscan: 0,
+    };
+    let mut scratch = [0; 4];
+    for order in [&[4, 3, 2, 1][..], &[4, 1, 2][..], &[2, 1][..]] {
+        let mut data = mounted()?;
+        assert!(data.toggle_row(1, false));
+        let first = {
+            let mut rows = LogicalRows::<_, 1>::new(&[1, 2, 3, 4], &mut scratch, access)?;
+            rows.scroll(0, 32)?;
+            rows.set_checked(1, true)?;
+            rows.focus_key(1)?;
+            let old = rows.measure(0)?;
+            rows.scroll(64, 32)?;
+            old
+        };
+        data.publish_order(order)?;
+        let row = data.row_semantics(1).unwrap();
+        assert!(row.selected);
+        let i = row.position - 1;
+        assert!(i > 0);
+        let stale = {
+            let mut rows = LogicalRows::<_, 1>::new(order, &mut scratch, access)?;
+            rows.scroll(0, 32)?;
+            rows.set_checked(1, row.selected)?;
+            let window = rows.focus_key(1)?;
+            let measurement = rows.measure(i)?;
+            assert!(!rows.accept_measurement(first, 900));
+            assert_eq!((rows.window(), rows.measured()), (window, None));
+            assert!(rows.accept_measurement(measurement, 33));
+            let (key, selected) = rows.at(i).unwrap();
+            assert!(key == 1 && selected.focused && selected.selected);
+            rows.measure(i)?
+        };
+        let q = data.try_begin_query(RequestId::try_from(1)?, false)?;
+        data.close();
+        let mut live = mounted()?;
+        let mut rows = LogicalRows::<_, 1>::new(&[1, 2, 3, 4], &mut scratch, access)?;
+        rows.scroll(0, 128)?;
+        rows.focus_key(2)?;
+        let current = rows.measure(i)?;
+        assert!(!data.accept_query_result(q, &[], &[])?);
+        assert!(!live.accept_query_result(q, &[], &[])?);
+        assert!(!rows.accept_measurement(stale, 800));
+        assert!(rows.at(1).unwrap().1.focused);
+        assert!(rows.accept_measurement(current, 32));
+        assert!(data.row_semantics(1).is_none() && !live.is_selected(1));
+    }
+    Ok(())
+}
+
+/// <summary>API-25。範圍外與停用列都在準備時核對，核准快照必須和最終交付的業務鍵、列世代及次序完全相同。</summary>
+#[test]
+fn scoped_delivery_preserves_the_frozen_eligible_set() -> Result<(), BricksError> {
+    let mut s = mounted()?;
+    let action = ActionId::try_from(1)?;
+    let page = [1, 2, 3];
+    assert!(s.toggle_row(4, false));
+    s.apply_scope(CurrentPage, &page, ScopeCommand::Select)?;
+    assert_eq!(s.header_check_state(&page), HeaderCheckState::Checked);
+    assert!(s.is_selected(4) && !s.is_selected(3));
+    for (scope, expected) in [(All, &[4, 1, 2][..]), (CurrentPage, &[1, 2][..])] {
+        let ticket = s.prepare_selection_action(action, scope, &page)?;
+        let frozen = *ticket.report();
+        assert!(
+            frozen
+                .ready_slice()
+                .iter()
+                .flatten()
+                .map(|v| v.key)
+                .eq(expected.iter().copied())
+        );
+        assert_eq!(s.deliver_selection_action(ticket, action, &page)?, frozen);
+    }
     Ok(())
 }

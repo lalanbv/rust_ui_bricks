@@ -151,7 +151,7 @@ fn link(key: u32, parent: Option<u32>, incomplete: bool) -> TreeLink<u32> {
     }
 }
 
-/// <summary>LIST-E、LIST-11、INV-31、INV-35。先選父列與已載入的可用子列，延遲資料抵達不派生新選取。</summary>
+/// <summary>LC-41、LIST-E、LIST-11、INV-31、INV-35。先選父列與已載入的可用子列，延遲資料抵達不派生新選取。</summary>
 #[test]
 fn lazy_children_never_inherit_a_past_command() -> Result {
     let mut s = ListStore::<u32, 6>::new(CollectionId::try_from(1)?);
@@ -251,7 +251,7 @@ use bricks_list_data::{
 };
 const LOCAL: SortExecution = SortExecution::Local { complete: true };
 
-/// <summary>LIST-14、LIST-15。明確指定比較語系版本，測試混合數值精度、時間單位、缺值方向與空字串。</summary>
+/// <summary>LC-42、LIST-14、LIST-15。明確指定比較語系版本，測試混合數值精度、時間單位、缺值方向與空字串。</summary>
 #[test]
 fn typed_sort_orders_nulls_numbers_and_localized_text() -> Result {
     use SortValue::*;
@@ -333,7 +333,7 @@ fn typed_sort_orders_nulls_numbers_and_localized_text() -> Result {
     Ok(())
 }
 
-/// <summary>LIST-16。響應式隱藏保留排序條件，結構移除、供應者不支援與不完整的本地排序分別拒收。</summary>
+/// <summary>LC-42、LIST-16。響應式隱藏保留排序條件，結構移除、供應者不支援與不完整的本地排序分別拒收。</summary>
 #[test]
 fn remote_keeps_provider_order_and_rejects_missing_schema() -> Result {
     let mut grid = TableEngine::<2, 2>::new(3);
@@ -589,7 +589,7 @@ fn controlled_rejection_preserves_draft_and_retires_old_authority() -> Result {
     Ok(())
 }
 
-/// <summary>LIST-I、LIST-26、INV-36。十萬個實際鍵。焦點與核取可分別在掛載範圍外，晚到量測不得令視口回跳。</summary>
+/// <summary>API-26、LC-12、LC-40、LIST-I、LIST-26、INV-36。十萬個實際鍵。焦點與核取可分別在掛載範圍外，晚到量測不得令視口回跳。</summary>
 #[test]
 fn one_hundred_thousand_keys_outlive_the_window() -> Result {
     use bricks_list_data::{LogicalRows, RowAccess};
@@ -835,7 +835,7 @@ fn adapters_project_the_same_selection_and_query() -> Result {
     Ok(())
 }
 
-/// <summary>LIST-30、INV-34。確認綁定頁面、掛載及資料版次，重載只接續穩定選取，所有待決工作失效。</summary>
+/// <summary>API-30、LC-37、LC-43、LIST-30、INV-34。確認綁定頁面、掛載及資料版次，重載只接續穩定選取，所有待決工作失效。</summary>
 #[test]
 fn list_reload_rejects_pending_work_and_late_acks() -> Result {
     use bricks_adapters::tauri::{HandshakeRequest, TauriBridge};
@@ -895,13 +895,54 @@ fn list_reload_rejects_pending_work_and_late_acks() -> Result {
     let core = bridge.list_input(old.page_id, &mut list)?;
     let proposal = core.propose_selection(2, false, SelectionMode::Multiple)?;
     let action = ActionId::try_from(1)?;
+    // 已交付的值由應用持有，換頁不能讓它重送，也不能撤銷應用端資料。
+    let sent = core.prepare_selection_action(action, SelectionScope::All, &[1, 2])?;
+    let business = core.deliver_selection_action(sent, action, &[1, 2])?;
     let frozen = core.prepare_selection_action(action, SelectionScope::All, &[1, 2])?;
     let q = core.try_begin_query(RequestId::try_from(2)?, false)?;
     let pending = bridge.publish_row(old.page_id, &mut list, 1)?;
+    // LC-44。在另一份同頁資料中填滿選取與查詢槽位。拒收新工作後還要能清除、取消與重新掛載。
+    let mut full = bridge.mount_list::<2>(old.page_id, MountId::try_from(99)?, collection)?;
+    let items = bridge.list_input(old.page_id, &mut full)?;
+    items.publish_collection(&[(7, true), (8, true)])?;
+    items.publish_order(&[7, 8])?;
+    assert!(items.toggle_row(7, false) && items.toggle_row(8, false));
+    items.publish_collection(&[(9, true), (10, true)])?;
+    items.publish_order(&[9, 10])?;
+    let kept = items.prepare_action_ticket(&[]);
+    assert!(!items.toggle_row(9, false));
+    assert_eq!(items.prepare_action_ticket(&[]), kept);
+    let active = items.try_begin_query(RequestId::try_from(42)?, false)?;
+    // 一般更新可取代在途查詢，即使外部編號相同，完整的票仍由內部序號隔開。
+    let latest = items.try_begin_query(active.request, false)?;
+    assert_ne!(latest, active);
+    assert!(!items.accept_query_result(active, &[], &[])?);
+    assert!(!items.cancel_query(active));
+    // 明確重試不可搶佔正在更新的唯一工作槽。
+    assert!(items.retry_query(RequestId::try_from(43)?).is_err());
+    assert_eq!(items.current_query(), Some(latest));
+    assert!(items.cancel_query(latest));
+    items.clear_selection();
+    assert!(items.toggle_row(10, false));
+    let stale = items.try_begin_query(RequestId::try_from(43)?, false)?;
+    let old_row = bridge.publish_row(old.page_id, &mut full, 10)?;
     bridge.on_page_load();
     assert!(bridge.list_input(old.page_id, &mut list).is_err());
     let new = setup(&mut bridge, 4)?;
     bridge.restore_list(new.page_id, &mut list)?;
+    bridge.restore_list(new.page_id, &mut full)?;
+    assert!(
+        bridge
+            .accept_row_ack(&mut full, old.page_token, old_row)
+            .is_err()
+    );
+    let items = bridge.list_input(new.page_id, &mut full)?;
+    assert!(!items.accept_query_result(stale, &[], &[])?);
+    assert!(
+        items.current_query().is_none() && items.is_selected(10) && items.selected_count() == 1
+    );
+    items.close();
+    assert!(items.row_semantics(10).is_none());
     assert!(
         bridge
             .accept_row_ack(&mut list, old.page_token, pending)
@@ -921,6 +962,16 @@ fn list_reload_rejects_pending_work_and_late_acks() -> Result {
     bridge.accept_row_ack(&mut list, new.page_token, stable)?;
     let core = bridge.list_input(new.page_id, &mut list)?;
     assert!(!core.accept_query_result(q, &[(2, true)], &[2])?);
+    // 交付票已被消耗，重載後仍能由應用結案的是下方交付結果。
+    assert_eq!(
+        business
+            .ready_slice()
+            .iter()
+            .flatten()
+            .map(|item| item.key)
+            .collect::<Vec<_>>(),
+        [1]
+    );
     assert!(core.resolve_selection(proposal, true).is_err());
     assert!(
         core.deliver_selection_action(frozen, action, &[1, 2])
