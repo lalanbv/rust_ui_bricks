@@ -124,6 +124,48 @@ fn main() -> AppResult {
 
 已有設定中心可直接傳入 `center.palette()`。局部預覽使用 `page.styled(palette, |ui| { ui.palette_strip(); })`。透過 `page.palette().semantic()` 可取得文字、背景、選取、焦點及狀態色。應用內嵌圖鑑時可呼叫 `catalog::program_styled("bricks.switch", palette)` 取得含完整外觀的程式。
 
+## 從同一份主題檔切換明暗和作用域
+
+使用預設功能時，`theme`（主題）模組與 `Palette::published`（已發布色盤）均由根套件提供。下例只在載入時解析檔案，並把同一份色盤交給現有視窗。需要局部套用時可呼叫 `View::styled`。在切換外觀或正式發布時重新取得色盤即可。
+
+```rust
+use rust_ui_bricks::{prelude::*, theme::{parse_bricks_theme_json, ThemePublisher}, tokens::BricksError};
+
+/// <summary>直接由單一套件載入主題，核對子層識別與顏色並在原生介面繪製一次。</summary>
+fn main() -> Result<(), BricksError> {
+    let doc = parse_bricks_theme_json(br##"{
+        "format":"bricks-theme","formatVersion":1,"id":"reader","surface":"bento",
+        "modes":{"light":{"parts":{"button.root.background":[
+            {"set":{"color":"#173965"}},
+            {"when":{"variant":"primary","states":["hover"]},"set":{"ref":"semantic.primary.hover"}}
+        ]}},"dark":{}},
+        "scopes":[{"id":"panel","parent":"root","modes":{
+            "light":{"semantic":{"primary.hover":{"set":{"color":"#342143"}}}},"dark":{}
+        }}]
+    }"##)?;
+    let publisher = ThemePublisher::new(&doc.spec)?;
+    let panel = doc.spec.declarations.as_ref()
+        .and_then(|d| d.scope_id("panel")).ok_or(BricksError::invalid("missing.panel"))?;
+    let palette = Palette::published(publisher.current(), Some(panel))?;
+    assert_eq!(palette.semantic().accent_hover, Color::hex(0x342143));
+    let ctx = rust_ui_bricks::egui::Context::default();
+    let mut preview = None;
+    let frame = ctx.run(Default::default(), |ctx| {
+        show_styled(ctx, palette, &mut preview, |page| {
+            page.button("套用");
+        });
+    });
+    assert!(!frame.shapes.is_empty());
+    Ok(())
+}
+```
+
+簡式品牌檔可繼續使用。分層檔須同時宣告 `light`（淺色）和 `dark`（深色）。本版支援 `brand.primary`（品牌主色）、主色的背景、前景、懸停與按下角色，以及按鈕背景和前景。相同位址可使用陣列指定預設值和較具體的變體、懸停規則。未知角色、狀態、重複選擇器、低對比配對和引用循環會拒絕整份候選。分層檔請使用文字格式往返，舊版二進位快照不支援此表。
+
+字型及圖示由應用先核准並驗證解碼。將獨立的 `AssetInput`（核准內容）、索引和位元組預算交給 `AssetCatalog::verify`，再以 `parse_bricks_theme_with_assets` 載入。支援已驗證的 TTF、OTF 字型和 PNG 點陣圖。只有本次主題可達的內容能用 `snapshot.asset` 借用。宿主負責字型安裝、替代報告與實際量測。可縮放向量圖仍走上方的原生向量入口。
+
+使用 `View::menu_decorated` 可單獨標記已選和危險命令，命令可用性由選單項目決定。`View::split_pane`（分欄）會隨已發布的閱讀方向鏡射。`View::help_in` 接受已扣除軟鍵盤和安全邊距的可見區，長提示自動換行。放不下時保留觸發項目的完整輔助說明。
+
 ## 從元件圖鑑取得可以執行的程式
 
 在開發包根目錄執行 `cargo run --locked --example catalog`。也可以在鏽磚展廳選「元件圖鑑」。試著搜尋「輪播」、`slider` 或「日期」，選取項目後操作右側的實際控制項。窄窗的預覽位於清單下方。切換配色會保留操作狀態，「重設範例」會還原當前資料。在展廳可調整直飛、預算或票價動畫。範例工作台將行程編排、空間預約、旅程偏好、選擇日期和卡片材質放在同一列切換。

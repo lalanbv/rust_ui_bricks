@@ -152,6 +152,11 @@ def verify(root):
     (project / "src/main.rs").write_text(cross)
     cargo(project, "run", "--locked", "-q")
     print("新專案已用單一相依完成跨欄驗證及整批發布")
+    # 在同一個外部應用載入明暗宣告，從子作用域建立原生色盤並真正繪製。
+    theme = guide.split("## 從同一份主題檔切換明暗和作用域", 1)[1].split(fence + "rust\n", 1)[1].split(fence, 1)[0]
+    (project / "src/main.rs").write_text(theme)
+    cargo(project, "run", "--locked", "-q")
+    print("新專案已用單一相依完成分層主題載入、發布與原生繪製")
     # 表單命令與警告政策必須可從公開元件庫取得，不依賴工作台的內部文字欄位。
     typed = guide.split("## 型別化欄位與驗證", 1)[1].split(fence + "rust\n", 1)[1].split(fence, 1)[0]
     (project / "src/main.rs").write_text(typed)
