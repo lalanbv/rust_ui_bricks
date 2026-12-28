@@ -212,7 +212,17 @@ impl Workbench {
         self.pending_visual = None;
         let proposal =
             Arc::try_unwrap(update.proposal).map_err(|_| BricksError::stale("visual.owner"))?;
-        self.visual_publisher().commit_prepared(proposal)?;
+        // 與實際傳給各宿主的畫布和卡片文字配對核對。半透明合成及宿主強制色仍須在宿主另驗。
+        let projected = proposal.preview();
+        let surface = projected.query_surface(None);
+        self.visual_publisher().commit_projected(
+            &proposal,
+            &projected,
+            &[
+                (surface.text, surface.canvas_background),
+                (surface.text, surface.surface_background),
+            ],
+        )?;
         self.resume_input();
         self.notice.clear();
         if self.screen == Screen::Settings {

@@ -258,6 +258,42 @@ impl ThemePublisher {
         Ok(prepared.candidate_id)
     }
 
+    /// <summary>只保留最新的準備要求。取代後舊回覆一律過期，新主題編譯失敗也不會恢復舊票。</summary>
+    pub fn prepare_latest(
+        &mut self,
+        spec: &ThemeSpec,
+        appearance: AppearanceInput,
+    ) -> Result<PreparedPublication, BricksError> {
+        self.pending_candidate = None;
+        self.prepare_with_appearance(spec, appearance)
+    }
+
+    /// <summary>核對此次宿主實際合成的文字與底色。舊量測不消耗現行票，當次無法證明對比時取消候選。</summary>
+    pub fn commit_projected(
+        &mut self,
+        prepared: &PreparedPublication,
+        measured: &PublishedTheme,
+        text_pairs: &[(bricks_tokens::Color, bricks_tokens::Color)],
+    ) -> Result<PublicationId, BricksError> {
+        if !self.owns_candidate(prepared)
+            || measured.publication_id != prepared.candidate_id
+            || measured.environment_revision != prepared.appearance.revision
+            || measured.appearance != prepared.appearance
+            || !Arc::ptr_eq(&measured.snapshot, &prepared.snapshot)
+        {
+            return Err(BricksError::stale("pub.stale_projection"));
+        }
+        if text_pairs.is_empty()
+            || text_pairs.iter().any(|(fg, bg)| {
+                fg.meets_contrast_on(*bg, bricks_tokens::ContrastThreshold::Text) != Some(true)
+            })
+        {
+            self.pending_candidate = None;
+            return Err(BricksError::contrast("pub.projected_text"));
+        }
+        self.commit_prepared(prepared.clone())
+    }
+
     /// <summary>多視窗持有候選票時，必須同時比對序號及快照來源。</summary>
     pub fn cancel_prepared(&mut self, prepared: &PreparedPublication) -> bool {
         if !self.owns_candidate(prepared) {
@@ -346,10 +382,13 @@ impl ThemePublisher {
         let rev = self.alloc_env_revision()?;
         self.pending_candidate = None;
         next_appearance.revision = rev;
-        let forced_changed = next_appearance.forced_colors != self.stable.appearance.forced_colors;
+        let changed = self
+            .stable
+            .appearance
+            .visual_presentation_differs(&next_appearance);
         self.stable.appearance = next_appearance;
         self.stable.environment_revision = rev;
-        if forced_changed && self.health != PublishHealth::Degraded {
+        if changed && self.health != PublishHealth::Degraded {
             self.health = PublishHealth::EnvironmentStale;
         }
         Ok(rev)
@@ -360,10 +399,12 @@ impl ThemePublisher {
         &mut self,
         mut next_appearance: AppearanceInput,
     ) -> Result<(PublicationId, EnvironmentRevision), BricksError> {
-        let visual_changed = self
-            .stable
-            .appearance
-            .visual_presentation_differs(&next_appearance);
+        // 系統可能已經先套用強制色。即使新的輸入與最近觀察相等，待驗的呈現仍需新發布號。
+        let visual_changed = self.health == PublishHealth::EnvironmentStale
+            || self
+                .stable
+                .appearance
+                .visual_presentation_differs(&next_appearance);
         if self.env_alloc.is_exhausted() {
             self.health = PublishHealth::Degraded;
             return Err(BricksError::quota("env.exhausted"));

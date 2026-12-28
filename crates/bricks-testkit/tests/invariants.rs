@@ -99,9 +99,14 @@ fn id_quota_never_wraps_and_theme_publisher_is_atomic() {
         ErrorKind::InvalidState
     );
 
-    // LC-17。候選對比失敗不得破壞穩定發布；回復亦建立新 PublicationId
+    // LC-17、API-11。候選對比失敗不得破壞穩定發布；回復亦建立新 PublicationId
     let mut publisher = ThemePublisher::new(&ThemeSpec::default()).unwrap();
     let p1 = publisher.current().publication_id;
+    assert_eq!(
+        publisher.publish_spec(&cyclic).unwrap_err().code,
+        "scope.cycle"
+    );
+    assert_eq!(publisher.current().publication_id, p1);
 
     let clay_spec = ThemeSpec {
         default_brand: BrandPreset::Clay,
@@ -714,6 +719,7 @@ fn deep_edge_cases_scope_reset_overlay_quota_and_unclosed_drop() {
         ErrorKind::ContrastViolation
     );
 
+    // TH-04。根層指定品牌、子層重設、孫層繼承，亮暗兩版都使用模式預設。
     let child_id = ScopeId::from_raw(10).unwrap();
     let grand_id = ScopeId::from_raw(11).unwrap();
     let spec = ThemeSpec {
