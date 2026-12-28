@@ -177,6 +177,72 @@ pub fn verify() -> Result<()> {
     Ok(())
 }
 
+/// <summary>OVL-08。以實際圖鑑範例逐層退出、回到建議、修改草稿並從外層提交。</summary>
+#[test]
+fn nested_dialog_in_catalog() -> Result<()> {
+    for (width, theme) in [(360., Theme::Midnight), (1120., Theme::Frost)] {
+        let mut s = Session::new();
+        s.width = width;
+        s.theme = theme;
+        s.search("bricks.dialog")?;
+        s.click("編輯名稱")?;
+        s.click("挑選建議名稱")?;
+        let press = |s: &mut Session, key| {
+            for pressed in [true, false] {
+                s.frame(vec![Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed,
+                    repeat: false,
+                    modifiers: Modifiers::NONE,
+                }]);
+            }
+        };
+        s.rect("山谷夜景")?;
+        press(&mut s, egui::Key::Escape);
+        assert!(s.rect("山谷夜景").is_err());
+        s.rect("行程名稱")?;
+        press(&mut s, egui::Key::Enter);
+        s.click("湖畔散步")?;
+        s.rect("行程名稱")?;
+        let output = s.frame(vec![]);
+        let tree = output
+            .platform_output
+            .accesskit_update
+            .ok_or("沒有對話框節點")?;
+        assert!(
+            tree.nodes
+                .iter()
+                .any(|(_, node)| node.label() == Some("行程名稱")
+                    && node.value() == Some("湖畔散步"))
+        );
+        assert!(
+            tree.nodes
+                .iter()
+                .any(|(_, node)| node.value() == Some("冬日雪山"))
+        );
+        s.click("套用名稱")?;
+        assert!(s.rect("行程名稱").is_err());
+        let output = s.frame(vec![]);
+        let tree = output
+            .platform_output
+            .accesskit_update
+            .ok_or("沒有名稱節點")?;
+        assert!(
+            tree.nodes
+                .iter()
+                .any(|(_, node)| node.value() == Some("湖畔散步"))
+        );
+        assert!(
+            !tree
+                .nodes
+                .iter()
+                .any(|(_, node)| node.value() == Some("冬日雪山"))
+        );
+    }
+    Ok(())
+}
+
 /// <summary>透過公開操作改變範例資料，切換主題保留選項，重設只影響當前卡片。</summary>
 #[cfg(test)]
 pub fn interactions() -> Result<()> {

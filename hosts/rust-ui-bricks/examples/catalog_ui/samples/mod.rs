@@ -154,7 +154,7 @@ examples! {
     timeline [Timeline] "timeline" "反向排列時間軸，保留每筆事件的語義色。";
     callout [Callout] "callout" "關閉提醒後可再次顯示。";
     result [Result] "result" "確認後顯示結果，按下主動作返回。";
-    dialog [Dialog] "dialog" "套用前只編輯草稿。";
+    dialog [Dialog] "dialog" "編輯名稱時可挑選建議。退出鍵只關閉最上層，套用前保留草稿。";
     drawer [Drawer] "drawer" "套用前只編輯草稿。";
     action_sheet [ActionSheet] "action_sheet" "從底部選擇分享對象。";
     popover [Popover] "popover" "打開浮層並切換偏好。";
