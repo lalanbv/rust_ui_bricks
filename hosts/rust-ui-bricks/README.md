@@ -62,6 +62,29 @@ fn main() -> AppResult {
 }
 ```
 
+## 區域減少動效
+
+在「向量圖片與標誌動畫」開啟「此區減少動效」，預覽會停在靜止影格，導覽列仍保留原來的播放設定。若要逐幀查看，開啟「暫停此視窗的向量動畫以定位」再拖曳時間。這個手動暫停會影響同一視窗的其他向量圖。
+
+```rust
+use rust_ui_bricks::prelude::*;
+
+/// <summary>限制預覽區的動效，保留其他區域的播放狀態。</summary>
+fn main() -> AppResult {
+    let mut preview = VectorPreview::default();
+    let mut reduce = false;
+    run("向量預覽", move |ui| {
+        preview.show_with_motion_control(ui, &mut reduce);
+    })
+}
+```
+
+`show_with_motion_control`（帶開關的預覽）是整合圖鑑與外部範例共同使用的方法。若已有自己的開關，可改用 `ui.with_reduced_motion(reduce, |panel| preview.show(panel));`。
+
+`View::with_reduced_motion`（區域動效限制）不需要設定中心。傳入 `false` 會沿用父層要求。子區域換色、暫時預覽其他主題及從該區開啟的對話框都會保留限制。自訂元件可讀取 `ui.reduced_motion()`。在 macOS 上，系統減少動作也會限制內建動效。
+
+減少動效時，`number_flow`（動態數字）當幀顯示目標值，`skeleton`（載入骨架）停止變色，內嵌及匯入向量圖不再為該區排程播放。自行呼叫 `AnimatedNumber::text` 或指定 `paint` 的時間時，請自行套用動效偏好。區域限制不會更動儲存的主題或系統設定。
+
 ## 原生向量動畫
 
 ### 執行時載入
