@@ -16,7 +16,7 @@
 
 需要跨頁全選、分頁查詢和延後確認時，可直接使用[跨頁選取與延後確認範例](hosts/rust-ui-bricks/README.md#跨頁選取與延後確認)。動作票會驗證原始列表與目前資料，拒絕跨視窗回填。刪除後同鍵重加須由應用明確核對。
 
-在圖鑑的「向量圖片與標誌動畫」拖入本機 SVG（向量圖形）後可暫停或拖曳時間，設定中心統一管理程式外觀。也可直接執行 `hosts/run.zsh app --svg hosts/rust-ui-bricks/examples/orbit.svg`。開發者可用 [原生 SVG（向量圖）範例](hosts/rust-ui-bricks/README.md#原生向量動畫)載入自己的循環動效。
+在圖鑑的「向量圖片與標誌動畫」可直接選取 [八份品牌原稿](assets/logo/)，或拖入本機 SVG（向量圖形）。含中英文的橫標可單獨切換底色，播放、暫停或定位都在同一頁完成。也可直接執行 `hosts/run.zsh app --svg hosts/rust-ui-bricks/examples/orbit.svg`。開發者可用 [原生 SVG（向量圖）範例](hosts/rust-ui-bricks/README.md#原生向量動畫)載入自己的循環動效。
 
 **本機開發預覽**已在 Apple 晶片的 macOS 驗證。五種框架各有獨立診斷入口，正式使用者只需一個鏽磚應用。各框架皆以相同的原生元件繪製和輸入判定進行配對驗收。跨系統、讀屏、真實輸入法及長時間穩定性仍需另驗。
 
