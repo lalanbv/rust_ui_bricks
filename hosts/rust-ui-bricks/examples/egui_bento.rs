@@ -50,10 +50,12 @@ impl MotionProbe {
             let rect = self.crop.take().ok_or("截圖沒有對應的向量範圍")?;
             let x = (rect.min.x * scale).round() as usize;
             let y = (rect.min.y * scale).round() as usize;
-            let side = (rect.width() * scale).round() as usize;
-            if side == 0
-                || x.saturating_add(side) > image.width()
-                || y.saturating_add(side) > image.height()
+            let width = (rect.width() * scale).round() as usize;
+            let height = (rect.height() * scale).round() as usize;
+            if width == 0
+                || height == 0
+                || x.saturating_add(width) > image.width()
+                || y.saturating_add(height) > image.height()
             {
                 return Err("視窗截圖尺寸異常".into());
             }
@@ -61,8 +63,8 @@ impl MotionProbe {
                 .pixels
                 .chunks_exact(image.width())
                 .skip(y)
-                .take(side)
-                .flat_map(|row| row[x..x + side].iter().copied())
+                .take(height)
+                .flat_map(|row| row[x..x + width].iter().copied())
                 .collect();
             self.frames.push(crop);
             self.pending = false;
@@ -252,8 +254,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let checking = (args.len() == 1 && args[0] == "--check-animation")
         || (args.len() == 2 && args[0] == "--check-svg");
     let vector = match args.as_slice() {
-        [flag, path] if flag == "--svg" || flag == "--check-svg" => {
-            Some(rust_ui_bricks::svg::Document::open(path, 256)?)
+        [flag, path, ..]
+            if flag == "--svg"
+                || flag == "--check-svg"
+                || flag == "--capture-svg"
+                || flag == "--capture-svg-narrow" =>
+        {
+            Some(rust_ui_bricks::svg::Document::open_preview(path)?)
         }
         _ => None,
     };
@@ -261,7 +268,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (page, target, single, width) =
         match args.as_slice() {
             [] => ("catalog", None, false, 1180.),
-            [_,_] if imported=>("vector",None,false,1180.),
+            [flag,_] if flag == "--svg" || flag == "--check-svg" =>("vector",None,false,1180.),
+            [flag,_,path] if flag == "--capture-svg" || flag == "--capture-svg-narrow" =>
+                ("vector", Some(path), true, if flag == "--capture-svg" {1180.} else {450.}),
             [_] if checking => ("home", None, false, 1180.),
             [flag, page] if flag == "--page" || flag == "--open" => (
                 page.to_str().ok_or("請指定頁面或元件鍵")?,
@@ -282,7 +291,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 },
             ),
             _ => return Err(
-                "可用 --svg 檔案、--page 頁面、--open 元件鍵、--capture 新圖.png、--capture-page 頁面 新圖.png"
+                "可用 --svg 檔案、--page 頁面、--open 元件鍵、--capture 新圖.png、--capture-page 頁面 新圖.png、--capture-svg 或 --capture-svg-narrow 檔案 新圖.png"
                     .into(),
             ),
         };
@@ -311,7 +320,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let directory = preview.as_ref().map(|p| p.path().to_path_buf());
     let options = eframe::NativeOptions {
         viewport: rust_ui_bricks::branded_viewport()
-            .with_inner_size([width, if saving { 760. } else { 920. }])
+            .with_inner_size([width, if saving && !imported { 760. } else { 920. }])
             .with_min_inner_size([450., 460.]),
         ..Default::default()
     };

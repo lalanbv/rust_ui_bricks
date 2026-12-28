@@ -515,6 +515,22 @@ fn vector_preview_and_motion() -> Result<(), Box<dyn Error>> {
     f.app.start_at("vector")?;
     f.frame(vec![]);
     f.frame(vec![]);
+    #[cfg(target_os = "macos")]
+    {
+        f.click_label("標誌原稿 · 深色雙語")?;
+        f.frame(vec![]);
+        f.frame(vec![]);
+        f.click_label("預覽淺色底")?;
+        f.frame(vec![]);
+        f.click_label("預覽深色底")?;
+        let view = &f.app.catalog.as_ref().ok_or("未建立圖鑑")?.vector;
+        assert_eq!(
+            view.selected_logo(),
+            Some(rust_ui_bricks::BrandLogo::BilingualDark)
+        );
+        let area = view.rect.ok_or("缺少標誌區")?;
+        assert!(area.width() >= 300. && (area.aspect_ratio() - 476. / 92.).abs() < 0.02);
+    }
     // 使用真的視窗拖曳事件，確定錯誤回復、還原和退場都不損及下方的附件清單。
     let svg = egui::DroppedFile {
         name:"pulse.svg".into(),
@@ -533,6 +549,15 @@ fn vector_preview_and_motion() -> Result<(), Box<dyn Error>> {
     };
     let count = f.app.tools.files.len();
     offer(&mut f, svg.clone());
+    assert!(
+        f.app
+            .catalog
+            .as_ref()
+            .ok_or("未建立圖鑑")?
+            .vector
+            .selected_logo()
+            .is_none()
+    );
     let digest = f
         .app
         .catalog
