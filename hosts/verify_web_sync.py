@@ -23,7 +23,11 @@ def verify(text):
     text, marker, layout = text.partition("寬窄窗交接\n")
     if not marker:
         raise ValueError("缺少寬窄窗交接")
-    verify_layout(layout)
+    layout, marker, direct = layout.partition("交接中直接銷毀\n")
+    if not marker:
+        raise ValueError("缺少交接中直接銷毀")
+    verify_layout(layout, "關閉")
+    verify_layout(direct, "直接銷毀")
     sections = text.split("劇本 ")
     scenarios = cases()
     if len(sections) != 3 or sections[0] or len(scenarios) != 2:
@@ -55,7 +59,7 @@ def verify(text):
             raise ValueError(f"{name} 網頁查詢、恢復或原生關窗順序錯誤 {transitions}")
 
 
-def verify_layout(text):
+def verify_layout(text, termination):
     """<summary>新區不能接收舊區確認。兩次換位沿用最後發布，第三次只有預留和撤銷。</summary>"""
     sections = text.split("劇本 ")
     scenarios = cases()
@@ -80,7 +84,7 @@ def verify_layout(text):
             f"操作區 4 已安裝 窄窗 false 發布 {revision}",
             COMPLETE,
             "操作區 4 保留下一輪 5",
-            "操作區 關閉已撤銷接手、掛載等待與輸入",
+            f"操作區 {termination}已撤銷接手、掛載等待與輸入",
             "視窗結案 原生銷毀 世代 1 資源 3 訂閱 0 未結案 0",
         ]
         transitions = [line for line in log.splitlines()
@@ -111,10 +115,11 @@ def run(directory, record):
             raise ValueError(f"{name} 一般劇本進入故障測試")
         probe = smoke.check(name, required, *args, "--probe-sync")
         logs.append(f"劇本 {name}\n{probe}")
-    logs.append("寬窄窗交接\n")
-    for name, required, args in cases():
-        resize = smoke.check(name, required, *args, "--probe-layout")
-        logs.append(f"劇本 {name}\n{resize}")
+    for title, options in (("寬窄窗交接", ()), ("交接中直接銷毀", ("--probe-destroy",))):
+        logs.append(f"{title}\n")
+        for name, required, args in cases():
+            resize = smoke.check(name, required, *args, "--probe-layout", *options)
+            logs.append(f"劇本 {name}\n{resize}")
     report = "".join(logs)
     verify(report)
     compare_pairs(directory)
@@ -125,7 +130,7 @@ def run(directory, record):
             temporary = Path(scratch) / REPORT.name
             temporary.write_text(report, encoding="utf-8")
             temporary.replace(REPORT)
-    print("網頁驗收通過，兩個一般視窗、兩個故障視窗、兩個重排視窗、178 次共用畫布配對")
+    print("網頁驗收通過，兩個一般視窗、兩個故障視窗、重排中請求關閉及直接銷毀各兩個視窗、178 次共用畫布配對")
 
 
 if __name__ == "__main__":

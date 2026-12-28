@@ -58,6 +58,26 @@ class IntegratedEvidenceTest(unittest.TestCase):
             with self.subTest(before=before), self.assertRaises(ValueError):
                 verify(original.replace(before, after, 1))
 
+    def test_web_sync_requires_direct_destruction_for_both_windows(self):
+        """<summary>交接途中直接銷毀需有獨立紀錄，不得代用關閉請求、重複撤銷或留下資源。</summary>"""
+        original = verify_integrated.read("web-sync")
+        verify = verify_integrated.verify_web_sync.verify
+        verify(original)
+        prior, header, direct = original.partition("交接中直接銷毀\n")
+        evidence = "操作區 直接銷毀已撤銷接手、掛載等待與輸入\n"
+        self.assertEqual(direct.count(evidence), 2)
+        with self.assertRaises(ValueError):
+            verify(prior)
+        for change in (
+            direct.replace(evidence, evidence.replace("直接銷毀", "關閉"), 1),
+            direct.replace(evidence, evidence * 2, 1),
+            direct.replace("未結案 0", "未結案 1", 1),
+            direct.replace("劇本 tauri_records", "劇本 tauri_settings", 1),
+            "".join(direct.rsplit(evidence, 1)),
+        ):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                verify(prior + header + change)
+
     def test_scenario_fingerprint_and_ownership(self):
         """<summary>單一測試可支援多個不同情境，但不能改掛目標、複製結果或沿用換版前紀錄。</summary>"""
         original = verify_scenarios.REPORT.read_text(encoding="utf-8")
