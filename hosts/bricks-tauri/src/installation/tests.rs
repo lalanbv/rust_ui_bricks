@@ -149,3 +149,168 @@ fn close_cancels_a_queued_observation() -> Test {
     assert_eq!(owner.host.progress()?.resources, 0);
     Ok(())
 }
+
+/// <summary>LC-21、T-10。撤銷前核對整張票及接手識別，新目標不能參與已凍結的發布。</summary>
+#[test]
+fn replace_only_after_authorized_detachment() -> Test {
+    let (host, model) = DesktopWindow::at(Screen::Records, std::path::PathBuf::new())?;
+    let mut owner = ManagedWindow::new(host, model, false);
+    let page = owner.begin_page([1; 32], 1)?;
+    let original = &page["data"]["tickets"];
+    let ticket: Receipt = serde_json::from_value(original[1].clone())?;
+    let reserve = |n| {
+        message(
+            &page,
+            n,
+            Command::Replace {
+                ticket: ticket.clone(),
+                compact: true,
+            },
+        )
+    };
+    let unmount = |n, id: &str| {
+        message(
+            &page,
+            n,
+            Command::Unmounted {
+                ticket: ticket.clone(),
+                successor: id.into(),
+            },
+        )
+    };
+    let session = owner.active()?;
+    assert!(session.receive(reserve("1")).is_err());
+    assert_eq!(session.receive(ack(&page, 0)?)?["stable"], false);
+    assert!(session.receive(unmount("2", "3")).is_err());
+    let mut bad = ticket.clone();
+    bad.request = "0".into();
+    assert!(
+        session
+            .receive(message(
+                &page,
+                "3",
+                Command::Replace {
+                    ticket: bad,
+                    compact: true
+                }
+            ))
+            .is_err()
+    );
+    assert_eq!(session.receive(reserve("4"))?["successor"], "3");
+    assert_eq!(session.receive(reserve("4"))?["successor"], "3");
+    assert!(session.receive(reserve("5")).is_err());
+    assert!(session.receive(unmount("6", "4")).is_err());
+    assert!(session.receive(ack(&page, 1)?).is_err());
+    assert!(session.bridge.stable_pub().is_none());
+    assert_eq!(
+        json!(session.batch.as_ref().ok_or("batch")?.tickets()),
+        *original
+    );
+    let result = session.receive(unmount("7", "3"))?;
+    assert_eq!(result, session.receive(unmount("7", "3"))?);
+    assert_eq!(result["stable"], false);
+    assert_eq!(result["released"], true);
+    assert_eq!(result["data"]["pane"], "3");
+    let next = &result["data"]["tickets"];
+    assert_eq!(next[1]["baseline"], true);
+    assert_eq!(next[1]["mount"], "3");
+    for key in ["request", "serial", "targets"] {
+        assert_ne!(next[1][key], original[1][key]);
+    }
+    for key in ["publication", "environment", "manifest"] {
+        assert_eq!(next[1][key], original[1][key]);
+    }
+    assert_eq!(session.bridge.phase(), TauriBridgePhase::Committing);
+    assert!(session.receive(ack(&page, 1)?).is_err());
+    assert!(session.receive(unmount("8", "3")).is_err());
+    assert!(
+        session
+            .receive(message(&page, "1", Command::QuickOpen))
+            .is_err()
+    );
+    let resumed = json!({"data":result["data"],"page":page["page"],"token":page["token"]});
+    assert_eq!(session.receive(ack(&resumed, 0)?)?["stable"], false);
+    assert_eq!(session.receive(ack(&resumed, 1)?)?["stable"], true);
+    assert_eq!(session.bridge.phase(), TauriBridgePhase::Stable);
+    owner.destroyed()?;
+    Ok(())
+}
+
+/// <summary>LC-22、T-12。預留後導航或關閉即丟棄接手資格，不能誤放新頁的同號操作區。</summary>
+#[test]
+fn navigation_and_close_retire_queued_replacement() -> Test {
+    let (host, model) = DesktopWindow::at(Screen::Settings, std::path::PathBuf::new())?;
+    let mut owner = ManagedWindow::new(host, model, false);
+    let mut late = None;
+    for index in 1..=16 {
+        let page = owner.begin_page([index; 32], 1)?;
+        let session = owner.active()?;
+        if let Some(previous) = late.take() {
+            assert!(session.receive(previous).is_err());
+        }
+        assert_eq!(session.layout.id, 2);
+        assert!(!session.layout.retiring());
+        session.receive(ack(&page, 0)?)?;
+        let ticket: Receipt = serde_json::from_value(page["data"]["tickets"][1].clone())?;
+        session.receive(message(
+            &page,
+            "1",
+            Command::Replace {
+                ticket: ticket.clone(),
+                compact: true,
+            },
+        ))?;
+        late = Some(message(
+            &page,
+            "2",
+            Command::Unmounted {
+                ticket,
+                successor: "3".into(),
+            },
+        ));
+        assert!(session.layout.retiring());
+        if index < 16 {
+            owner.loading();
+            assert_eq!(owner.host.progress()?.resources, 1);
+        }
+    }
+    owner.request_close();
+    assert!(owner.active().is_err());
+    owner.destroyed()?;
+    assert_eq!(owner.host.progress()?.resources, 0);
+    Ok(())
+}
+
+/// <summary>識別耗盡與超長訊息都不能撤銷仍在畫面的掛載，也不能占用下一筆正規命令。</summary>
+#[test]
+fn replacement_exhaustion_preserves_the_current_quorum() -> Test {
+    let (host, model) = DesktopWindow::at(Screen::Settings, std::path::PathBuf::new())?;
+    let mut owner = ManagedWindow::new(host, model, false);
+    let page = owner.begin_page([1; 32], 1)?;
+    let session = owner.active()?;
+    session.receive(ack(&page, 0)?)?;
+    let mut ticket: Receipt = serde_json::from_value(page["data"]["tickets"][1].clone())?;
+    let original = ticket.clone();
+    ticket.request = "1".repeat(21);
+    let reserve = |ticket| {
+        message(
+            &page,
+            "1",
+            Command::Replace {
+                ticket,
+                compact: true,
+            },
+        )
+    };
+    assert_eq!(
+        session.receive(reserve(ticket)).map_err(|e| e.code),
+        Err("bridge.payload")
+    );
+    session.ids = IdAllocator::starting_at(u64::MAX, u64::MAX);
+    assert!(session.receive(reserve(original)).is_err());
+    assert!(!session.layout.retiring());
+    assert_eq!(session.receive(ack(&page, 1)?)?["stable"], true);
+    assert_eq!(session.layout.id, 2);
+    owner.destroyed()?;
+    Ok(())
+}
