@@ -10,7 +10,7 @@ use bricks_components::{
 };
 use bricks_resolve::{ResolvedSnapshot, ThemeSpec};
 
-/// <summary>逐一比對全部品牌和明暗環境。直接取用內建色盤和完整主題的查詢結果必須相同。</summary>
+/// <summary>API-14。逐一比對全部品牌和明暗環境。直接取用內建色盤和完整主題的查詢結果必須相同。</summary>
 #[test]
 fn presets_match_published_styles() -> Result<(), BricksError> {
     let mut ids = IdAllocator::new();

@@ -664,7 +664,7 @@ fn measure_submission_paths() {
     assert!(second.resolve(active, true).unwrap());
 }
 
-/// <summary>校準後逐項量測純核心，宿主程序另記。</summary>
+/// <summary>API-13、INV-19。校準後逐項量測純核心，宿主程序另記。</summary>
 #[test]
 fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
     verify_counts();
@@ -786,6 +786,14 @@ fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
     let fk = FieldKey::from_raw(1).unwrap();
     form.register_field(fk, m1, FieldOwnership::Local, true)
         .unwrap();
+    let other = FieldKey::try_from(2).unwrap();
+    form.register_field(
+        other,
+        MountId::try_from(2).unwrap(),
+        FieldOwnership::Local,
+        false,
+    )
+    .unwrap();
     let mut cb = ComboboxEngine::new(0);
     let north = &STATIONS[1..4];
     let mut fseq = 10_000u64;
@@ -831,6 +839,26 @@ fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
         if let Ok(t) = form.begin_field_validation(fk, req) {
             let _ = form.apply_validation(t, FieldValidationState::Valid);
         }
+        // 將單欄選取展開成兩個結果，在相同計數範圍中檢查跨欄發布。
+        use bricks_behavior::form::{ValidationRule, ValidationSelection, ValidationStatus};
+        let targets = [fk, other];
+        let batch = form
+            .begin_validation_batch(
+                ValidationSelection::Explicit(&[fk]),
+                &[ValidationRule {
+                    inputs: &targets,
+                    outputs: &targets,
+                }],
+                req,
+            )
+            .unwrap();
+        let report = form
+            .apply_validation_batch(&batch, &targets.map(|k| (k, FieldValidationState::Valid)))
+            .unwrap();
+        assert_eq!(
+            (report.updated, report.status()),
+            (2, ValidationStatus::Passed)
+        );
         let _ = cb.on_edit();
         let _ = cb.move_active(north, true);
         let _ = cb.move_active(north, true);
@@ -2271,6 +2299,16 @@ fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
         geometry,
         composing: false,
     };
+    // 先固定來源，量測中只讀取作用域並重排，不把建立品牌的冷路徑計入每次開啟。
+    let mut scope = bricks_resolve::ResolvedScope::preset(bricks_tokens::BrandPreset::Frost);
+    scope.scope_id = modal(1).source_scope;
+    let base_env = bricks_adapters::overlay::OverlayEnvironment {
+        font: bricks_tokens::LayoutRevision::try_from(1).unwrap(),
+        appearance: bricks_tokens::AppearanceInput::default_light(
+            bricks_tokens::EnvironmentRevision::try_from(1).unwrap(),
+        ),
+        hovered: false,
+    };
     measure_zero_gc("dialog_handoff_and_forced_exit", 10_000, || {
         use bricks_behavior::overlay::dialog::{Background, Content, Origin, Subscription};
         let source = MountId::try_from(1).unwrap();
@@ -2284,8 +2322,29 @@ fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
             style: 18,
             gutter: 14,
         };
-        assert!(dialogs.positioned(a, geometry));
+        let mut recipes = bricks_adapters::overlay::OverlayRecipes::default();
+        let mut frame = recipes.frame(&dialogs, a, &scope, base_env).unwrap();
+        recipes
+            .apply(OverlayKind::Dialog, &[("padding", 43), ("shadow", 10)])
+            .unwrap();
+        let fresh = frame
+            .refresh(&mut dialogs, &recipes, &scope, base_env)
+            .unwrap();
+        assert!(fresh > geometry && dialogs.positioned(a, fresh));
         assert_eq!(dialogs.activate_locked(a, saved), Some(true));
+        assert_eq!(
+            dialogs
+                .request_checked(
+                    a,
+                    DialogDismiss {
+                        reason: DismissReason::OutsidePointer,
+                        ..quit
+                    },
+                    0
+                )
+                .unwrap(),
+            bricks_behavior::overlay::dialog::DismissReport::StaleGeometry
+        );
         assert!(dialogs.subscribe(a, Subscription::Observer));
         let b = dialogs
             .prepare_overlay(

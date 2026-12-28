@@ -43,7 +43,7 @@ fn fill(rt: &mut Runtime, id: WindowId) -> Result<ComponentIntent, BricksError> 
     Ok(event)
 }
 
-/// <summary>LC-27。四種清理的全部 24 種到達順序，最後一項之前不能回收或回報已關閉。</summary>
+/// <summary>INV-13、INV-14、LC-27。四種清理的全部 24 種到達順序，最後一項之前不能回收或回報已關閉。</summary>
 #[test]
 fn every_cleanup_order_blocks_shutdown_until_the_last_ack() -> Result<(), BricksError> {
     let mut cases = 0;
@@ -104,7 +104,7 @@ fn every_cleanup_order_blocks_shutdown_until_the_last_ack() -> Result<(), Bricks
     Ok(())
 }
 
-/// <summary>LC-28、LC-30。移交前可以已經在關閉中。滿載時不複製佇列，沒有接收器的回合仍保留未交付意圖。</summary>
+/// <summary>API-19、LC-28、LC-30。移交前可以已經在關閉中。滿載時不複製佇列，沒有接收器的回合仍保留未交付意圖。</summary>
 #[test]
 fn full_queue_moves_once_and_continues_the_original_shutdown() -> Result<(), BricksError> {
     for started in [false, true] {
@@ -921,5 +921,84 @@ fn late_animation_frames_cannot_reopen_a_closing_window() -> Result<(), BricksEr
             RuntimeState::Closed
         );
     }
+    Ok(())
+}
+
+/// <summary>API-09、LC-06、INV-08、INV-07。交付先取出意圖，回呼要求的兩次換膚、第二個動作和關閉只在下一輪執行。</summary>
+#[test]
+fn callbacks_queue_changes_for_the_next_turn() -> Result<(), BricksError> {
+    use bricks_behavior::runtime::{TurnBudget, WorkClass, WorkCounts};
+    use bricks_resolve::{ThemePublisher, ThemeSpec};
+    use bricks_tokens::BrandPreset;
+    let mut rt = Runtime::new(budget())?;
+    let win = rt.create_window()?;
+    let first = fill(&mut rt, win)?;
+    let second = ComponentIntent::ShortcutTriggered {
+        window: win,
+        action: ActionId::try_from(2)?,
+    };
+    let mut palette = ThemePublisher::new(&ThemeSpec::default())?;
+    let old = palette.current().publication_id;
+    let mut notices = Vec::new();
+    let mut delivered = Vec::new();
+    let mut newest = None;
+    let mut close = false;
+    let budget = TurnBudget::default();
+    for round in 0..2 {
+        let counts = WorkCounts {
+            control: usize::from(newest.is_some()),
+            dispatch: session(&mut rt, win)?.pending_intent_count(),
+            cleanup: usize::from(close),
+            ..Default::default()
+        };
+        budget.run(counts, |class| {
+            match class {
+                WorkClass::Control => {
+                    let brand = newest.take().unwrap();
+                    palette
+                        .publish_spec(&ThemeSpec {
+                            default_brand: brand,
+                            ..Default::default()
+                        })
+                        .unwrap();
+                }
+                WorkClass::Dispatch => {
+                    let intent = session(&mut rt, win).unwrap().take_intent().unwrap();
+                    delivered.push(intent);
+                    let published = palette.current().publication_id;
+                    notices.push((true, published));
+                    if round == 0 {
+                        // 重新借用會話，驗證交付時沒有保留內部可變借用。
+                        for brand in [BrandPreset::Clay, BrandPreset::Plum] {
+                            newest = Some(brand);
+                        }
+                        session(&mut rt, win)
+                            .unwrap()
+                            .enqueue_intent(second)
+                            .unwrap();
+                        close = true;
+                    }
+                    notices.push((false, palette.current().publication_id));
+                }
+                WorkClass::Cleanup => session(&mut rt, win).unwrap().begin_close(),
+                _ => unreachable!(),
+            }
+            true
+        });
+        if round == 0 {
+            assert_eq!(notices, [(true, old), (false, old)]);
+            assert_eq!(delivered, [first]);
+            assert_eq!(session(&mut rt, win)?.close_generation(), 0);
+        }
+    }
+    let new = palette.current().publication_id;
+    assert!(new > old);
+    assert_eq!(palette.current().snapshot.root.brand, BrandPreset::Plum);
+    assert_eq!(delivered, [first, second]);
+    assert_eq!(
+        notices,
+        [(true, old), (false, old), (true, new), (false, new)]
+    );
+    assert!(session(&mut rt, win)?.close_generation() > 0);
     Ok(())
 }

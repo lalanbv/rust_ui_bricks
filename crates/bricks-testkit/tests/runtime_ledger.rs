@@ -103,7 +103,7 @@ fn exhaust<T: BricksId>() -> Result<(), BricksError> {
     Ok(())
 }
 
-/// <summary>按宣告逐一測試二十七種識別。包含不同子系統的掛載、輸入、版本與資產鍵。</summary>
+/// <summary>LC-09。按宣告逐一測試二十七種識別。包含不同子系統的掛載、輸入、版本與資產鍵。</summary>
 #[test]
 fn every_id_rejects_sentinel_and_wraparound() -> Result<(), BricksError> {
     exhaust::<RuntimeId>()?;
@@ -135,7 +135,7 @@ fn every_id_rejects_sentinel_and_wraparound() -> Result<(), BricksError> {
     exhaust::<UploadFileId>()
 }
 
-/// <summary>最後一個視窗與掛載耗盡時，仍允許讀取、取消、清理及查詢原紀錄。重用失敗不能提前轉移帳目。</summary>
+/// <summary>API-10、最後一個視窗與掛載耗盡時，仍允許讀取、取消、清理及查詢原紀錄。重用失敗不能提前轉移帳目。</summary>
 #[test]
 fn failed_reuse_preserves_old_window_until_shutdown() -> Result<(), BricksError> {
     use bricks_behavior::{CompletionPool, Terminal};

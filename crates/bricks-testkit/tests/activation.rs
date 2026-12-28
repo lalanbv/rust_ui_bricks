@@ -3,11 +3,11 @@ use bricks_behavior::{ButtonBinding, ComponentIntent, Runtime, RuntimeBudget};
 use bricks_testkit::RecordingSink;
 use bricks_tokens::{ActionId, BricksError, InputId};
 
-/// <summary>ARCH-08 同名跨窗、不同執行期與卸載的來源均拒絕，且不能消耗別的有效票。</summary>
+/// <summary>API-12、ARCH-08 同名跨窗、不同執行期與卸載的來源均拒絕，且不能消耗別的有效票。</summary>
 #[test]
 fn tickets_belong_to_runtime_window_and_mount() -> Result<(), BricksError> {
-    let mut runtime = Runtime::new(RuntimeBudget::default())?;
-    let mut peer = Runtime::new(RuntimeBudget::default())?;
+    let (mut runtime, _inbox) = Runtime::with_host(RuntimeBudget::default(), 2)?;
+    let (mut peer, _peer_inbox) = Runtime::with_host(RuntimeBudget::default(), 2)?;
     let a = runtime.create_window()?;
     let b = runtime.create_window()?;
     let c = peer.create_window()?;
@@ -15,6 +15,32 @@ fn tickets_belong_to_runtime_window_and_mount() -> Result<(), BricksError> {
     let mut first = ButtonBinding::mount(&mut runtime, a, action)?;
     let mut second = ButtonBinding::mount(&mut runtime, b, action)?;
     let mut third = ButtonBinding::mount(&mut peer, c, action)?;
+    use bricks_resolve::{ThemePublisher, ThemeSpec};
+    use bricks_tokens::BrandPreset;
+    let mut left = ThemePublisher::new(&ThemeSpec::default())?;
+    let mut right = ThemePublisher::new(&ThemeSpec::default())?;
+    let proposal = left.prepare_spec(&ThemeSpec {
+        default_brand: BrandPreset::Clay,
+        ..Default::default()
+    })?;
+    let other_theme = right.prepare_spec(&ThemeSpec::default())?;
+    assert!(!right.cancel_prepared(&proposal));
+    assert!(left.commit_prepared(other_theme.clone()).is_err());
+    left.commit_prepared(proposal)?;
+    right.commit_prepared(other_theme)?;
+    assert_ne!(
+        left.current().snapshot.root.brand,
+        right.current().snapshot.root.brand
+    );
+    let a_button = bricks_components::ButtonSpec::new(first.mount_id(), action, "儲存");
+    let b_button = bricks_components::ButtonSpec::new(second.mount_id(), action, "儲存");
+    assert_eq!(a_button.label, b_button.label);
+    let resource = runtime
+        .window_mut(a)
+        .unwrap()
+        .track_cleanup(bricks_behavior::CleanupKind::Resource)?;
+    assert!(!peer.acknowledge_cleanup(resource));
+    assert!(runtime.acknowledge_cleanup(resource));
     let id = InputId::try_from(1)?;
     let old = first.capture(id, false)?;
     let valid = second.capture(id, false)?;

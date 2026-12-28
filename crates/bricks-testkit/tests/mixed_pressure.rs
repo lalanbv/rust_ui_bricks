@@ -116,7 +116,7 @@ fn resource(
         .track_cleanup(kind)
 }
 
-/// <summary>壓滿主視窗的文字、意圖、完成及控制佇列，同時讓另一視窗進入關閉。停止生產後排空並提交新文字。</summary>
+/// <summary>INV-02。壓滿主視窗的文字、意圖、完成及控制佇列，同時讓另一視窗進入關閉。停止生產後排空並提交新文字。</summary>
 #[test]
 fn mixed_overload_preserves_every_accepted_item_and_closes_peer() -> Result<(), BricksError> {
     let budget = TurnBudget::default();
