@@ -12,7 +12,7 @@
 
 新專案只要引用 [rust-ui-bricks（鏽磚元件庫）](hosts/原生元件入門.md)。想直接試用可執行 `hosts/run.zsh catalog --open bricks.carousel`，或以 `hosts/run.zsh catalog --new bento target/my-gallery` 產生完整應用。圖鑑提供 95 個單件與 23 組搭配，共 118 份可複製程式。
 
-按 ⌘K（其他平台用 Ctrl+K）搜尋目的地。上下鍵變更選取，Tab（定位鍵）在搜尋、目前結果與關閉之間循環。整合應用與外部專案共用[快速命令](hosts/rust-ui-bricks/README.md#快速命令)，可查看[焦點與組字的實測範圍](hosts/驗收記錄.md#快速命令的搜尋與焦點)。
+按 ⌘K（其他平台用 Ctrl+K）搜尋目的地。上下鍵變更選取，Tab（定位鍵）在搜尋、目前結果與關閉之間循環，Shift+Tab（反向定位鍵）可以往回移動。整合應用與外部專案共用[快速命令](hosts/rust-ui-bricks/README.md#快速命令)，可查看[焦點與組字的實測範圍](hosts/驗收記錄.md#命令面板的組字交接)。
 
 設定和工作台共用[儲存與重開規則](hosts/rust-ui-bricks/README.md#儲存途中退出)。若程序在寫入中途退出，重開只載入最後完成替換的版本。[16 種中斷測試](hosts/驗收記錄.md#儲存中斷與重開)逐一核對首次建立和更新的結果。
 
