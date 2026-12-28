@@ -180,7 +180,7 @@ function showPromiseToast(loadingTitle, loadingDetail, promiseOrDelayMs, onDone)
 function buildHeader(page) {
     byId("mast").innerHTML = `
         <div class="bar">
-            <strong class="brand" title="鑄磚 · Rust UI Bricks（鏽磚）"><img class="brand-mark" src="../../../assets/logo/mark.svg" alt="" width="34" height="34" aria-hidden="true">Rust UI Bricks</strong>
+            <strong class="brand" title="Rust UI Bricks（鏽磚）"><img class="brand-mark" src="../../../assets/logo/mark.svg" alt="" width="34" height="34" aria-hidden="true">Rust UI Bricks</strong>
             <nav aria-label="主要導覽">
                 <a href="bento.html" id="bento">${icon("bento")}Bento 展廳</a>
                 <a href="overview.html" id="overview">${icon("overview")}工作台</a>

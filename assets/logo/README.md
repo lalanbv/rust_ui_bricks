@@ -2,7 +2,7 @@
 
 - **正式國際開源名稱**：`Rust UI Bricks`
 - **中文簡稱**：`鏽磚`
-- **視覺標誌印記**：`鑄磚 · Rust UI Bricks`
+- **視覺標誌印記**：`鏽磚 · Rust UI Bricks`
 - **即時動態預覽**：在瀏覽器直接開啟 [`assets/logo/preview.html`](preview.html) 體驗 V6 Z 軸咬合＋30° 徑向微張耦合動效。
 
 ## V6 四學科統一規則與設計邏輯
@@ -28,8 +28,8 @@
 | [`preview.html`](preview.html) | **V6 動態互動展廳** | 瀏覽器直接檢視 3-DOF 耦合動效、明暗切換與 16px–188px 縮放 |
 | [`logo-light.svg`](logo-light.svg) | 主橫式標誌（淺色底） | V6 仿生機械動態標誌＋落地接觸影＋漸層 `UI` 字標 |
 | [`logo-dark.svg`](logo-dark.svg) | 主橫式標誌（深色底） | 雙色環境光暈動態版，自動適配 GitHub 深色模式 |
-| [`logo-cast-light.svg`](logo-cast-light.svg) | 雙語橫式標誌（淺色底） | `鑄磚 · Rust UI Bricks` 精簡動態鎖定版 |
-| [`logo-cast-dark.svg`](logo-cast-dark.svg) | 雙語橫式標誌（深色底） | `鑄磚 · Rust UI Bricks` 深色亮金動態版 |
+| [`logo-cast-light.svg`](logo-cast-light.svg) | 雙語橫式標誌（淺色底） | `鏽磚 · Rust UI Bricks` 精簡動態鎖定版 |
+| [`logo-cast-dark.svg`](logo-cast-dark.svg) | 雙語橫式標誌（深色底） | `鏽磚 · Rust UI Bricks` 深色亮金動態版 |
 | [`mark.svg`](mark.svg) | 獨立圖示（淺色底） | `128×128` V6 PBR 動態純向量標誌 |
 | [`mark-dark.svg`](mark-dark.svg) | 獨立圖示（深色底） | 雙色環境光暈動態版 |
 | [`mark-app.svg`](mark-app.svg) | 旗艦應用／倉庫頭像 | `128×128` 午夜黑藍金屬光環圓角方磚動態圖示 |

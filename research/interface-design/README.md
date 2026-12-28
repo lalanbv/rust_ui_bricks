@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../../assets/logo/logo-cast-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="../../assets/logo/logo-cast-light.svg" />
-    <img alt="鑄磚 · Rust UI Bricks" src="../../assets/logo/logo-cast-light.svg" height="64" />
+    <img alt="鏽磚 · Rust UI Bricks" src="../../assets/logo/logo-cast-light.svg" height="64" />
   </picture>
 </p>
 

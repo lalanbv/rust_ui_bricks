@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 476 92" width="476" height="92" role="img" aria-label="鑄磚 · Rust UI Bricks">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 476 92" width="476" height="92" role="img" aria-label="鏽磚 · Rust UI Bricks">
   <style>
     .cl-rotor { animation: cl-z-stroke 4.4s cubic-bezier(0.42, 0.0, 0.22, 1.0) infinite; will-change: transform; }
     .cl-wing-l { animation: cl-rad-l 4.4s cubic-bezier(0.42, 0.0, 0.22, 1.0) infinite; will-change: transform; }
@@ -274,6 +274,6 @@
     </g>
   </g>
   <text x="102" y="57" font-family="'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', 'Inter', system-ui, sans-serif" font-size="31" font-weight="800" fill="#0D1426">
-    鑄磚 <tspan fill="url(#cl-accent)">·</tspan> <tspan font-family="'Inter', 'SF Pro Display', system-ui, sans-serif" letter-spacing="-0.025em">Rust UI Bricks</tspan>
+    鏽磚 <tspan fill="url(#cl-accent)">·</tspan> <tspan font-family="'Inter', 'SF Pro Display', system-ui, sans-serif" letter-spacing="-0.025em">Rust UI Bricks</tspan>
   </text>
 </svg>
