@@ -12,6 +12,8 @@
 
 新專案只要引用 [rust-ui-bricks（鏽磚元件庫）](hosts/原生元件入門.md)。想直接試用可執行 `hosts/run.zsh catalog --open bricks.carousel`，或以 `hosts/run.zsh catalog --new bento target/my-gallery` 產生完整應用。圖鑑提供 95 個單件與 23 組搭配，共 118 份可複製程式。
 
+設定和工作台共用[儲存與重開規則](hosts/rust-ui-bricks/README.md#儲存途中退出)。若程序在寫入中途退出，重開只載入最後完成替換的版本。[16 種中斷測試](hosts/驗收記錄.md#儲存中斷與重開)逐一核對首次建立和更新的結果。
+
 [跨欄驗證範例](hosts/rust-ui-bricks/README.md#跨欄驗證與重排)示範用一份相依接收多欄結果。需要多視窗編輯與延後儲存時，可用[表單快照與回覆範例](hosts/rust-ui-bricks/README.md#表單凍結與跨視窗回覆)。執行 `hosts/run.zsh lifecycle` 可重播 35 項[文字、表單、持久化和關窗測試](hosts/驗收記錄.md#儲存重掛與容量)。
 
 需要跨頁全選、分頁查詢和延後確認時，可直接使用[跨頁選取與延後確認範例](hosts/rust-ui-bricks/README.md#跨頁選取與延後確認)。動作票會驗證原始列表與目前資料，拒絕跨視窗回填。刪除後同鍵重加須由應用明確核對。
