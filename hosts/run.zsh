@@ -114,6 +114,12 @@ case ${1:-} in
     portable)
         verify_bricks_portable "${@:2}"
         ;;
+    web-sync)
+        manifest=hosts/bricks-tauri/Cargo.toml
+        cargo test --manifest-path "$manifest" --locked --lib -- --test-threads=1
+        cargo build --manifest-path "$manifest" --locked --example tauri_settings --example tauri_records --example pair_tauri
+        python3 -B hosts/verify_web_sync.py "$CARGO_TARGET_DIR/debug/examples" "${@:2}"
+        ;;
     lifecycle)
         python3 -B hosts/verify_integrated.py --lifecycle
         ;;
@@ -193,7 +199,7 @@ case ${1:-} in
         cargo run --locked --manifest-path "$manifest" -p "bricks-$1" --example "${1}_${2}"
         ;;
     *)
-        print -u2 '用法  hosts/run.zsh {egui|gtk4|iced|gpui|tauri} {settings|records} 或 hosts/run.zsh {app|pairs|quick-start|bento-start|home|bento|settings|records|workspace|board|surfaces|preferences|dates|catalog|dashboard|vector|kit|relm4|core|lifecycle|portable|portable-kit|test|check|windows|latency|package|mac-kit|mac-preview|verify-svg}'
+        print -u2 '用法  hosts/run.zsh {egui|gtk4|iced|gpui|tauri} {settings|records} 或 hosts/run.zsh {app|pairs|quick-start|bento-start|home|bento|settings|records|workspace|board|surfaces|preferences|dates|catalog|dashboard|vector|kit|relm4|core|lifecycle|web-sync|portable|portable-kit|test|check|windows|latency|package|mac-kit|mac-preview|verify-svg}'
         exit 2
         ;;
 esac

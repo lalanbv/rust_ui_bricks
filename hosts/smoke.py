@@ -75,6 +75,7 @@ def check(name, expected, *args, binary_path=None):
         for marker in expected:
             if marker not in result.stdout:
                 raise SystemExit(f"{name} 缺少驗證結果 {marker}")
+        return result.stdout
 
 
 # 以原生劇本中的因果順序比對完整記錄，防止重複、挪到其他程序或前綴相同的錯誤摘要通過。
