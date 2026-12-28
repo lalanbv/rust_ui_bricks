@@ -14,6 +14,7 @@ APP = HOSTS / "consumers/dashboard"
 OUTPUT = HOSTS.parent / "target/rust-ui-bricks"
 NAME = "rust-ui-bricks-0.1.0-kit"
 STARTER = NAME.removesuffix("-kit") + "-starter"
+LOGOS = ("mark", "mark-dark", "mark-app", "mark-mono", "logo-light", "logo-dark", "logo-cast-light", "logo-cast-dark")
 
 
 def sources():
@@ -40,9 +41,10 @@ exclude = ["dashboard"]
     yield "README.md", guide.encode()
     yield "evidence/bricks-pairs.tsv", (HOSTS / "evidence/bricks-pairs.tsv").read_bytes()
     yield "examples/orbit.svg", (KIT / "examples/orbit.svg").read_bytes()
-    for mark in ("mark", "mark-dark", "mark-app"):
-        svg=f"assets/logo/{mark}.svg"
+    for name in LOGOS:
+        svg = f"assets/logo/{name}.svg"
         yield svg, (HOSTS.parent / svg).read_bytes()
+    for mark in ("mark", "mark-dark", "mark-app"):
         path = f"assets/logo/native/{mark}.png"
         yield path, (HOSTS.parent / path).read_bytes()
     for directory in ("src", "tests", "examples"):

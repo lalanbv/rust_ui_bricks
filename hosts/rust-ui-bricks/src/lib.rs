@@ -32,7 +32,7 @@ pub use desktop::{RecordBrowser, SettingsCenter, run_records, run_settings};
 #[cfg(feature = "settings")]
 pub use workspace::Workspace;
 mod brand;
-pub use brand::{brand_mark, branded_viewport};
+pub use brand::{BrandLogo, brand_mark, branded_viewport};
 mod canvas;
 pub use canvas::Canvas;
 mod input;
@@ -172,7 +172,7 @@ pub mod prelude {
     pub use crate::{
         BoardStore, RecordBrowser, SettingsCenter, Workspace, run_records, run_settings,
     };
-    pub use crate::{VectorPreview, brand_mark, include_svg, run_styled, svg};
+    pub use crate::{BrandLogo, VectorPreview, brand_mark, include_svg, run_styled, svg};
 }
 pub type AppResult = eframe::Result;
 struct Window<F> {

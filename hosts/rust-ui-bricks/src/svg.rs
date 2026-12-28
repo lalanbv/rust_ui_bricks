@@ -263,15 +263,66 @@ impl Asset {
 /// <summary>執行時解析完成的向量圖片，可在沒有視窗的情況下先驗證來源及資源上限。</summary>
 pub struct Document(bricks_svg_core::Prepared);
 
+/// <summary>沿用介面核准的本機字型，不掃描額外的系統字庫。讀取時也限制檔案成長。</summary>
+fn label_fonts() -> Vec<Vec<u8>> {
+    use std::io::Read;
+    let mut fonts = Vec::new();
+    let mut remaining = 128 * 1024 * 1024;
+    let latin = Path::new("/System/Library/Fonts/HelveticaNeue.ttc");
+    let chinese = crate::skin::chinese();
+    for path in [Some(latin), chinese.as_deref()].into_iter().flatten() {
+        // 避免誤設的字型路徑在開啟命名管線時阻塞。開檔後仍重新量測實際檔案。
+        if !path.is_file() {
+            continue;
+        }
+        let Ok(file) = std::fs::File::open(path) else {
+            continue;
+        };
+        let Ok(meta) = file.metadata() else {
+            continue;
+        };
+        if !meta.is_file() || meta.len() > remaining {
+            continue;
+        }
+        let mut bytes = Vec::with_capacity(meta.len() as usize);
+        if let Ok(len) = file.take(remaining + 1).read_to_end(&mut bytes)
+            && len as u64 <= remaining
+        {
+            remaining -= len as u64;
+            fonts.push(bytes);
+        }
+    }
+    fonts
+}
+
 impl Document {
+    const FONTS: bricks_svg_core::FontSource = bricks_svg_core::FontSource {
+        load: label_fonts,
+        wide_preview: false,
+    };
+    const PREVIEW: bricks_svg_core::FontSource = bricks_svg_core::FontSource {
+        wide_preview: true,
+        ..Self::FONTS
+    };
+
+    /// <summary>以圖鑑預覽尺寸讀取本地圖片，含文字的寬幅圖提高細節解析度，掃光圖集保留原預算。</summary>
+    pub fn open_preview(path: impl AsRef<Path>) -> Result<Self, String> {
+        bricks_svg_core::read_file(path.as_ref(), 256, Some(Self::PREVIEW)).map(Self)
+    }
+
+    /// <summary>使用與本地預覽相同的尺寸規則讀取記憶體中的向量圖。</summary>
+    pub fn preview_from_bytes(bytes: &[u8]) -> Result<Self, String> {
+        bricks_svg_core::decode_with_fonts(bytes, 256, Some(Self::PREVIEW)).map(Self)
+    }
+
     /// <summary>讀取最多 256 KiB 的 UTF-8 向量圖片。長邊是每層的實體像素數。</summary>
     pub fn from_bytes(bytes: &[u8], long_edge: u32) -> Result<Self, String> {
-        bricks_svg_core::decode(bytes, long_edge).map(Self)
+        bricks_svg_core::decode_with_fonts(bytes, long_edge, Some(Self::FONTS)).map(Self)
     }
 
     /// <summary>只讀本地一般檔案。不會載入連結圖片或執行程式碼。</summary>
     pub fn open(path: impl AsRef<Path>, long_edge: u32) -> Result<Self, String> {
-        bricks_svg_core::from_file(path.as_ref(), long_edge).map(Self)
+        bricks_svg_core::read_file(path.as_ref(), long_edge, Some(Self::FONTS)).map(Self)
     }
 
     /// <summary>檢查是否含有動畫，讓宿主在建立圖形資源前選擇播放或靜態預覽。</summary>
@@ -291,11 +342,25 @@ impl Document {
             return Err("裝置不支援此紋理尺寸".into());
         }
         let mut layers = Vec::with_capacity(self.0.layers.len());
+        let mut dark_paper = None;
         for layer in self.0.layers {
             let size = [
                 layer.pixels.width() as usize,
                 layer.pixels.height() as usize,
             ];
+            if layer.lettering && layer.side == 1 {
+                // 字標只在上傳時取樣。透明處無權重，半透明邊緣以預乘通道累計亮度。
+                let mut light = 0u64;
+                let mut alpha = 0u64;
+                for px in layer.pixels.pixels().iter().step_by(4) {
+                    light +=
+                        3 * u64::from(px.red()) + 6 * u64::from(px.green()) + u64::from(px.blue());
+                    alpha += u64::from(px.alpha());
+                }
+                if alpha != 0 {
+                    dark_paper = Some(light > alpha * 6);
+                }
+            }
             // 原生光柵化器已經預乘透明度。再次預乘會讓半透明邊緣發黑。
             let pixels = ColorImage::from_rgba_premultiplied(size, layer.pixels.data());
             let handle = ctx.load_texture("bricks.svg.import", pixels, TextureOptions::LINEAR);
@@ -307,6 +372,8 @@ impl Document {
             });
         }
         Ok(Image {
+            logo: None,
+            dark_paper,
             device: Arc::downgrade(&ctx.tex_manager()),
             layers,
             tracks: self.0.tracks,
@@ -326,6 +393,8 @@ struct ImageLayer {
 
 /// <summary>執行時載入的 SVG。擁有裝置紋理，不寫入永久快取，也不持有視窗本身。</summary>
 pub struct Image {
+    pub(crate) logo: Option<crate::BrandLogo>,
+    pub(crate) dark_paper: Option<bool>,
     device: Weak<RwLock<TextureManager>>,
     layers: Vec<ImageLayer>,
     tracks: Vec<bricks_svg_core::Track>,
