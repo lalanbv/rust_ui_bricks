@@ -315,7 +315,7 @@ fn detached_surfaces_follow_source_and_keep_independent_recipes() -> TestResult 
     Ok(())
 }
 
-/// <summary>OVL-A、OVL-06、OVL-C、OVL-10。父觸發與子內容是同一鏈。真正外點只關最內層，同一輸入不可再向下冒泡。</summary>
+/// <summary>API-31、LC-45、OVL-A、OVL-06、OVL-C、OVL-10。父觸發與子內容是同一鏈。真正外點只關最內層，同一輸入不可再向下冒泡。</summary>
 #[test]
 fn detached_menu_bubbling_and_manual_open() -> TestResult {
     let mut s = OverlayStack::<u64, 3>::new()?;
@@ -531,7 +531,7 @@ fn back_is_a_single_interceptable_input() -> TestResult {
     Ok(())
 }
 
-/// <summary>OVL-F、OVL-09。內容到遮罩以及遮罩到內容都沒有關閉資格，途中開啟純提示亦清掉舊手勢。</summary>
+/// <summary>API-31、LC-45、OVL-F、OVL-09。內容到遮罩以及遮罩到內容都沒有關閉資格，途中開啟純提示亦清掉舊手勢。</summary>
 #[test]
 fn dragging_in_either_direction_consumes_backdrop_capture() -> TestResult {
     let mut s = OverlayStack::<u64, 2>::new()?;
@@ -561,7 +561,7 @@ fn dragging_in_either_direction_consumes_backdrop_capture() -> TestResult {
     Ok(())
 }
 
-/// <summary>OVL-13、OVL-14、OVL-G、OVL-H。定位前不搶焦點，刪除觸發後逐一回退。等待時移焦與無候選有不同結果。</summary>
+/// <summary>API-35、LC-49、INV-42、OVL-13、OVL-14、OVL-G、OVL-H。定位前不搶焦點，刪除觸發後逐一回退。等待時移焦與無候選有不同結果。</summary>
 #[test]
 fn initial_focus_and_restore_are_conditional() -> TestResult {
     let mut s = OverlayStack::<u64, 1>::new()?;
@@ -712,7 +712,7 @@ fn internal_scroll_viewport_and_threshold_use_distinct_paths() -> TestResult {
     Ok(())
 }
 
-/// <summary>OVL-M、OVL-27、OVL-03、OVL-D。兩個獨立模態持有同一背景，先後退出、提前完成下層動畫或容器換代都只恢復一次。</summary>
+/// <summary>API-39、LC-52、OVL-M、OVL-27、OVL-03、OVL-D。兩個獨立模態持有同一背景，先後退出、提前完成下層動畫或容器換代都只恢復一次。</summary>
 #[test]
 fn scoped_lock_restores_original_only_at_last_handoff() -> TestResult {
     let mut s = OverlayStack::<u64, 3>::new()?;
@@ -754,6 +754,26 @@ fn scoped_lock_restores_original_only_at_last_handoff() -> TestResult {
                 ScrollEffect::Blocked
             );
             assert_eq!(s.locks(), 2);
+            let child = show(
+                &mut s,
+                spec(3, OverlayKind::Menu),
+                Origin {
+                    parent: Some(b),
+                    ..origin(3)
+                },
+            )?;
+            assert_eq!(
+                s.scroll_event(child, ScrollEvent::Inside, g, 0)?,
+                ScrollEffect::Ignored
+            );
+            let newer = GeometryRevision::try_from(2)?;
+            assert_eq!(
+                s.scroll_event(child, ScrollEvent::Viewport, newer, 0)?,
+                ScrollEffect::Reflow
+            );
+            assert_eq!(s.take_reflow(child), Some(newer));
+            assert!(s.force(child) && s.released(child, ReleaseRoute::Forced));
+            assert_eq!(s.locks(), 2);
             let (first, last) = if reverse { (b, a) } else { (a, b) };
             let close = event(DismissReason::Programmatic, 4);
             assert_eq!(s.request(first, close, 3)?, DismissOutcome::Accepted);
@@ -781,7 +801,7 @@ fn scoped_lock_restores_original_only_at_last_handoff() -> TestResult {
     Ok(())
 }
 
-/// <summary>OVL-12、OVL-34。容量已滿時卸載父作用域，包括定位中的孫層。保留子層已接受意圖，原生釋放與交付順序獨立。</summary>
+/// <summary>LC-05、OVL-12、OVL-34。容量已滿時卸載父作用域，包括定位中的孫層。保留子層已接受意圖，原生釋放與交付順序獨立。</summary>
 #[test]
 fn parent_detach_retires_the_entire_lineage() -> TestResult {
     let mut s = OverlayStack::<u64, 3>::new()?;
@@ -826,6 +846,9 @@ fn parent_detach_retires_the_entire_lineage() -> TestResult {
     assert!(s.take_intent(b).is_none());
     // 已交接的子層只等待自己的動畫。父作用域卸載不得把它改為強制退場。
     let parent = show(&mut s, spec(1, OverlayKind::Dialog), origin(1))?;
+    assert_ne!(parent, a);
+    assert!(s.route(a).is_none());
+    assert!(s.route(parent).is_some());
     let child = show(
         &mut s,
         spec(2, OverlayKind::Menu),
@@ -845,10 +868,10 @@ fn parent_detach_retires_the_entire_lineage() -> TestResult {
     Ok(())
 }
 
-/// <summary>OVL-01、OVL-E、OVL-O、OVL-29。千輪重開，交錯強制卸載、舊攔截和動畫，每次觀察器、返回訂閱和計時器逐一核銷。</summary>
+/// <summary>API-43、LC-56、INV-48、OVL-01、OVL-E、OVL-O、OVL-29。千輪重開，交錯強制卸載、舊攔截和動畫，每次觀察器、返回訂閱和計時器逐一核銷。</summary>
 #[test]
 fn thousand_reopens_balance_every_subscription() -> TestResult {
-    let mut s = OverlayStack::<u64, 2>::new()?;
+    let mut s = OverlayStack::<u64, 1>::new()?;
     let mut r = spec(1, OverlayKind::Popover);
     r.dismiss.interceptable = true;
     let resources = [
@@ -859,11 +882,22 @@ fn thousand_reopens_balance_every_subscription() -> TestResult {
     let mut old: Option<(DialogTicket, DismissCheck)> = None;
     for n in 0..1000 {
         let t = show(&mut s, r, origin(1))?;
+        assert!(
+            s.prepare_overlay(spec(2, OverlayKind::Menu), origin(2), Content::Present)
+                .is_err()
+        );
+        assert_eq!(s.geometry(t), Some(r.geometry_revision));
+        assert!(s.advance_geometry(t, GeometryRevision::try_from(2)?));
         for kind in resources {
             assert!(s.subscribe(t, kind) && !s.subscribe(t, kind));
         }
         if let Some((previous, check)) = old {
             assert!(previous.open().incarnation < t.open().incarnation);
+            assert!(!s.positioned(previous, r.geometry_revision) && s.geometry(previous).is_none());
+            assert_eq!(
+                s.restore_focus(previous, true, true, FocusChoices::default()),
+                Restore::Superseded
+            );
             assert!(!s.resolve(check, true) && !s.released(previous, ReleaseRoute::Exit));
             assert!(
                 !s.unsubscribed(previous, Subscription::Timer)
@@ -902,7 +936,7 @@ fn thousand_reopens_balance_every_subscription() -> TestResult {
     Ok(())
 }
 
-/// <summary>OVL-32、OVL-R。沒有共同焦點權威時雙向拒絕混用，包括尚未釋放的退場動畫。</summary>
+/// <summary>API-42、LC-54、INV-46、OVL-32、OVL-R。沒有共同焦點權威時雙向拒絕混用，包括尚未釋放的退場動畫。</summary>
 #[test]
 fn authority_cannot_be_swapped_mid_handoff() -> TestResult {
     let mut s = OverlayStack::<u64, 3>::new()?;
@@ -942,7 +976,7 @@ fn authority_cannot_be_swapped_mid_handoff() -> TestResult {
     Ok(())
 }
 
-/// <summary>OVL-33、OVL-Q。舊頁同時有量測、已確認命令與關閉攔截。重載後不能再經舊頁存取，新頁等待資源核銷且不重播。</summary>
+/// <summary>API-40、LC-53、INV-45、OVL-33、OVL-Q。舊頁同時有量測、已確認命令與關閉攔截。重載後不能再經舊頁存取，新頁等待資源核銷且不重播。</summary>
 #[test]
 fn tauri_reload_fences_position_interception_and_delivery() -> TestResult {
     use bricks_adapters::tauri::{HandshakeRequest, TauriBridge};
@@ -995,6 +1029,8 @@ fn tauri_reload_fences_position_interception_and_delivery() -> TestResult {
     bridge.on_page_load();
     assert!(bridge.page_overlays(h.page_id).is_err());
     let next = setup(&mut bridge, 3)?;
+    assert!(!bridge.accept_overlay_position(h.page_id, o.source, c, r.geometry_revision));
+    assert!(!bridge.accept_overlay_position(next.page_id, o.source, c, r.geometry_revision));
     assert!(bridge.page_overlays(h.page_id).is_err());
     assert!(bridge.page_overlays(next.page_id).is_err());
     let retired = bridge.retired_overlays().unwrap();
@@ -1011,7 +1047,17 @@ fn tauri_reload_fences_position_interception_and_delivery() -> TestResult {
     assert!(retired.take_intent(a).is_none() && retired.take_intent(b).is_none());
     let fresh = bridge.page_overlays(next.page_id)?;
     assert_eq!((fresh.depth(), fresh.occupied()), (0, 0));
-    let new = show(fresh, r, o)?;
+    let new = fresh.prepare_overlay(r, o, Content::Present)?;
+    let g = GeometryRevision::try_from(2)?;
+    assert!(fresh.advance_geometry(new, g));
+    assert!(!bridge.accept_overlay_position(h.page_id, o.source, new, g));
+    assert!(!bridge.accept_overlay_position(next.page_id, origin(2).source, new, g));
+    assert!(!bridge.accept_overlay_position(next.page_id, o.source, new, r.geometry_revision));
+    assert!(!bridge.accept_overlay_position(next.page_id, o.source, b, g));
+    assert!(bridge.accept_overlay_position(next.page_id, o.source, new, g));
+    assert!(!bridge.accept_overlay_position(next.page_id, o.source, new, g));
+    let fresh = bridge.page_overlays(next.page_id)?;
+    assert!(fresh.activate(new));
     assert_ne!(new, b);
     assert!(
         !fresh.resolve(old, true)
@@ -1019,5 +1065,422 @@ fn tauri_reload_fences_position_interception_and_delivery() -> TestResult {
             && !fresh.positioned(c, r.geometry_revision)
     );
     assert!(fresh.accepts(new));
+    Ok(())
+}
+
+/// <summary>API-34、LC-48、INV-40。舊遮罩放開不能奪走新版面已捕捉的另一指標。重播舊事件後，新放開應仍可關閉。</summary>
+#[test]
+fn stale_release_cannot_steal_a_new_pointer() -> TestResult {
+    let mut s = OverlayStack::<u64, 1>::new()?;
+    let t = show(&mut s, spec(1, OverlayKind::Dialog), origin(1))?;
+    let first = Some(PointerSerial::try_from(1)?);
+    let second = Some(PointerSerial::try_from(2)?);
+    let newer = GeometryRevision::try_from(2)?;
+    assert!(s.backdrop(t, first) && s.advance_geometry(t, newer) && s.backdrop(t, second));
+    let old = DialogDismiss {
+        pointer: first,
+        ..event(DismissReason::BackdropClick, 2)
+    };
+    assert_eq!(s.request(t, old, 3)?, DismissOutcome::Ignored);
+    let current = DialogDismiss {
+        geometry: newer,
+        pointer: second,
+        ..event(DismissReason::BackdropClick, 3)
+    };
+    assert_eq!(s.request(t, current, 4)?, DismissOutcome::Accepted);
+    assert_eq!(s.take_intent(t).unwrap().value, 4);
+    Ok(())
+}
+
+/// <summary>API-34、LC-48、INV-40。三種依靠命中的關閉報告過期，三種命令即使攜帶舊版仍各自按政策仲裁。</summary>
+#[test]
+fn stale_geometry_has_a_typed_reply_only_for_hit_dependent_input() -> TestResult {
+    use DismissReason::*;
+    for reason in [
+        BackdropClick,
+        OutsidePointer,
+        ScrollThreshold,
+        Escape,
+        Cancel,
+        Programmatic,
+    ] {
+        let mut s = OverlayStack::<u64, 1>::new()?;
+        let mut r = spec(1, OverlayKind::Popover);
+        r.scroll = ScrollPolicy::CloseOnScroll;
+        r.dismiss.interceptable = true;
+        let key = show(&mut s, r, origin(1))?;
+        let geometry = GeometryRevision::try_from(2)?;
+        assert!(s.advance_geometry(key, geometry));
+        let mut e = event(reason, 5);
+        e.pointer = Some(PointerSerial::try_from(7)?);
+        assert!(s.backdrop(key, e.pointer));
+        let report = s.request_checked(key, e, 9)?;
+        match reason {
+            BackdropClick | OutsidePointer | ScrollThreshold => {
+                assert_eq!(report, DismissReport::StaleGeometry);
+                assert_eq!(s.phase(key), Some(DialogPhase::Open));
+                assert_eq!(s.geometry(key), Some(geometry));
+                assert!(s.take_intent(key).is_none() && s.accepts(key));
+                if reason == BackdropClick {
+                    assert_eq!(
+                        s.request_checked(key, DialogDismiss { geometry, ..e }, 0)?,
+                        DismissReport::Current(DismissOutcome::Ignored)
+                    );
+                }
+                assert!(s.force(key) && s.released(key, ReleaseRoute::Forced));
+                continue;
+            }
+            Programmatic => assert_eq!(report, DismissReport::Current(DismissOutcome::Accepted)),
+            Escape | Cancel => {
+                let DismissReport::Current(DismissOutcome::Pending(p)) = report else {
+                    panic!("鍵盤命令丟失")
+                };
+                assert!(s.resolve(p, true) && !s.resolve(p, true));
+            }
+            _ => unreachable!(),
+        }
+        let intent = s.take_intent(key).unwrap();
+        assert_eq!((intent.reason, intent.value), (reason, 9));
+        assert!(s.handoff(key) && s.geometry(key).is_none() && s.released(key, ReleaseRoute::Exit));
+    }
+    Ok(())
+}
+
+/// <summary>TH-30、INV-41。字型或方向可能在首輪定位中或進場期間變更，舊回覆與上一輪的啟動均不能越過新量測。</summary>
+#[test]
+fn invalidation_before_first_frame_requires_new_position() -> TestResult {
+    for entered in [false, true] {
+        let mut s = OverlayStack::<u64, 1>::new()?;
+        let r = spec(1, OverlayKind::Dialog);
+        let t = s.prepare_overlay(r, origin(1), Content::Interactive)?;
+        if entered {
+            assert!(s.positioned(t, r.geometry_revision));
+        }
+        let g = GeometryRevision::try_from(2)?;
+        assert!(s.advance_geometry(t, g));
+        assert!(!s.positioned(t, r.geometry_revision) && !s.activate(t));
+        assert_eq!(
+            (s.phase(t), s.locks(), s.geometry(t)),
+            (Some(DialogPhase::Preparing), 0, Some(g))
+        );
+        assert!(!s.advance_geometry(t, g) && !s.advance_geometry(t, r.geometry_revision));
+        assert!(s.positioned(t, g) && s.activate(t));
+        assert_eq!(s.locks(), 1);
+        assert!(s.force(t) && s.released(t, ReleaseRoute::Forced));
+    }
+    Ok(())
+}
+
+use bricks_adapters::overlay::{OverlayEnvironment, OverlayRecipes, ResolvedScope};
+use bricks_tokens::{
+    AppearanceInput, BrandPreset, Direction, EnvironmentRevision, LayoutRevision, ThemeMode,
+};
+
+/// <summary>為一個邏輯來源固定一份品牌和字型。外部容器沒有它自己的配色權限。</summary>
+fn appearance(r: OpenOverlayRequest, brand: BrandPreset) -> (ResolvedScope, OverlayEnvironment) {
+    let mut scope = ResolvedScope::preset(brand);
+    scope.scope_id = r.source_scope;
+    let env = OverlayEnvironment {
+        appearance: AppearanceInput::default_light(EnvironmentRevision::try_from(1).unwrap()),
+        font: LayoutRevision::try_from(1).unwrap(),
+        hovered: false,
+    };
+    (scope, env)
+}
+
+/// <summary>API-44、TH-29、TH-31、INV-44。兩品牌的五個來源分別覆寫外觀，改變懸停或箭頭不會改寫其他四類的配方或關閉政策。</summary>
+#[test]
+fn five_surface_roles_keep_independent_hover_and_focus() -> TestResult {
+    use OverlayKind::*;
+    let kinds = [Dialog, Drawer, Menu, Popover, Tooltip];
+    for brand in [BrandPreset::Frost, BrandPreset::Plum] {
+        let mut s = OverlayStack::<u64, 1>::new()?;
+        for (i, kind) in kinds.into_iter().enumerate() {
+            let mut recipes = OverlayRecipes::default();
+            let pad = 21 + i as u16;
+            recipes
+                .apply(
+                    kind,
+                    &[
+                        ("padding", pad),
+                        ("surface", 1),
+                        ("arrow", 1),
+                        ("focus-ring", 1),
+                        ("hover", 1),
+                    ],
+                )
+                .unwrap();
+            for (j, test) in kinds.into_iter().enumerate() {
+                let r = spec(j as u64 + 1, test);
+                let o = Origin {
+                    explicit: Some(MountId::try_from(80)?),
+                    ..origin(j as u64 + 1)
+                };
+                let t = show(&mut s, r, o)?;
+                let route = s.route(t).unwrap();
+                let (scope, mut env) = appearance(r, brand);
+                let mut frame = recipes.frame(&s, t, &scope, env)?;
+                assert_eq!(route.kind, test);
+                assert_eq!(route.container, o.explicit.unwrap());
+                let pal = scope.palette(ThemeMode::Light);
+                if test == kind {
+                    assert_eq!(frame.panel().pad_px, pad);
+                    assert_eq!(frame.panel().panel_background, pal.surface);
+                    assert_eq!(frame.panel().arrow_fill, pal.accent);
+                    assert_eq!(frame.focus_ring(), pal.text);
+                }
+                env.hovered = true;
+                assert_eq!(
+                    frame.refresh(&mut s, &recipes, &scope, env)?,
+                    r.geometry_revision
+                );
+                if test == kind {
+                    assert_eq!(frame.panel().panel_background, pal.chosen_subtle);
+                    assert_eq!(frame.panel().arrow_fill, pal.accent);
+                } else {
+                    assert_eq!(frame, OverlayRecipes::default().frame(&s, t, &scope, env)?);
+                }
+                assert_eq!(s.route(t), Some(route));
+                assert_eq!(s.trap() == Some(t), r.modality == Modality::Modal);
+                assert_eq!(
+                    s.request(t, event(DismissReason::Escape, (i * 5 + j + 10) as u64), 0)?,
+                    DismissOutcome::Accepted
+                );
+                assert!(
+                    s.take_intent(t).is_some() && s.handoff(t) && s.released(t, ReleaseRoute::Exit)
+                );
+                assert!(frame.refresh(&mut s, &recipes, &scope, env).is_err());
+            }
+        }
+    }
+    Ok(())
+}
+
+/// <summary>TH-30、INV-24。只換色、陰影或動效保留版次。含字型在內的尺寸變更各使原定位失效，失敗時不部分換色。</summary>
+#[test]
+fn style_refresh_only_invalidates_measured_properties() -> TestResult {
+    let mut s = OverlayStack::<u64, 1>::new()?;
+    let mut recipes = OverlayRecipes::default();
+    let r = spec(1, OverlayKind::Popover);
+    let (scope, mut env) = appearance(r, BrandPreset::Plum);
+    let t = s.prepare_overlay(r, origin(1), Content::Interactive)?;
+    let mut frame = recipes.frame(&s, t, &scope, env)?;
+    recipes
+        .apply(
+            r.kind,
+            &[("surface", 1), ("shadow", 10), ("motion-percent", 50)],
+        )
+        .unwrap();
+    env.appearance.mode = ThemeMode::Dark;
+    env.appearance.revision = EnvironmentRevision::try_from(2)?;
+    assert_eq!(
+        frame.refresh(&mut s, &recipes, &scope, env)?,
+        r.geometry_revision
+    );
+    assert_eq!(frame.panel().shadow_offset_px, 10);
+    assert_eq!(frame.duration_ms(), 110);
+    for n in 2..=5 {
+        let prev = GeometryRevision::try_from(n - 1)?;
+        let fresh = GeometryRevision::try_from(n)?;
+        assert!(s.positioned(t, prev));
+        match n {
+            2 => env.font = LayoutRevision::try_from(2)?,
+            3 => recipes.apply(r.kind, &[("padding", 37)]).unwrap(),
+            4 => env.appearance.direction = Direction::Rtl,
+            _ => env.appearance.scale_percent = 200,
+        }
+        env.appearance.revision = EnvironmentRevision::try_from(n + 1)?;
+        assert_eq!(frame.refresh(&mut s, &recipes, &scope, env)?, fresh);
+        assert_eq!(frame.panel().environment_revision, env.appearance.revision);
+        assert_eq!(frame.refresh(&mut s, &recipes, &scope, env)?, fresh);
+        assert!(!s.activate(t) && !s.positioned(t, prev));
+        let mut late = env;
+        late.appearance.revision = EnvironmentRevision::try_from(1)?;
+        late.appearance.mode = ThemeMode::Light;
+        assert!(frame.refresh(&mut s, &recipes, &scope, late).is_err());
+        assert_eq!(frame.panel().panel_background, scope.dark.surface);
+    }
+    let g = GeometryRevision::try_from(5)?;
+    assert!(s.positioned(t, g) && s.activate(t));
+    env.appearance.revision = EnvironmentRevision::try_from(7)?;
+    env.appearance.reduced_motion = true;
+    env.appearance.forced_colors = true;
+    assert_eq!(frame.refresh(&mut s, &recipes, &scope, env)?, g);
+    assert_eq!(
+        (
+            frame.panel().shadow_offset_px,
+            frame.duration_ms(),
+            frame.focus_ring()
+        ),
+        (0, 0, scope.dark.text)
+    );
+    Ok(())
+}
+
+/// <summary>API-41、LC-55、TH-32、INV-18。所有資源類別與關閉攔截已滿，惡意欄位連同前面的合法欄位一起拒絕，清理和核銷不受影響。</summary>
+#[test]
+fn full_overlay_rejects_non_visual_fields_atomically() -> TestResult {
+    let mut r = spec(1, OverlayKind::Popover);
+    r.dismiss.interceptable = true;
+    let mut s = OverlayStack::<u64, 1>::new()?;
+    let t = show(&mut s, r, origin(1))?;
+    let resources = [
+        Subscription::Back,
+        Subscription::Timer,
+        Subscription::Observer,
+    ];
+    for res in resources {
+        assert!(s.subscribe(t, res) && !s.subscribe(t, res));
+    }
+    let secret = 73145090019;
+    let DismissOutcome::Pending(check) = s.request(t, event(DismissReason::Cancel, 2), secret)?
+    else {
+        panic!("缺少攔截")
+    };
+    assert!(
+        s.prepare_overlay(
+            spec(2, OverlayKind::Tooltip),
+            origin(2),
+            Content::Text("private-data")
+        )
+        .is_err()
+    );
+    assert_eq!(
+        s.request(t, event(DismissReason::Escape, 3), 0)?,
+        DismissOutcome::Ignored
+    );
+    let (scope, env) = appearance(r, BrandPreset::Frost);
+    let mut recipes = OverlayRecipes::default();
+    let first = recipes.frame(&s, t, &scope, env)?;
+    for blocked in [
+        "z-index",
+        "offset",
+        "pointer-events",
+        "aria-hidden",
+        "tabindex",
+        "focus-policy",
+        "content-log",
+        "padding",
+        "private-data",
+    ] {
+        let err = recipes
+            .apply(r.kind, &[("padding", 45), (blocked, 1)])
+            .unwrap_err();
+        assert_eq!(err.index, 1);
+        assert_eq!(recipes.frame(&s, t, &scope, env)?, first);
+        assert!(!format!("{err:?} {s:?}").contains("private-data"));
+        assert!(!format!("{s:?}").contains("73145090019"));
+    }
+    assert!(recipes.apply(r.kind, &[("hover", 0); 8]).is_err());
+    assert!(s.resolve(check, true) && !s.resolve(check, true));
+    assert_eq!(s.take_intent(t).unwrap().value, secret);
+    assert!(s.handoff(t));
+    for res in resources {
+        assert!(!s.released(t, ReleaseRoute::Exit) && s.unsubscribed(t, res));
+    }
+    assert!(s.released(t, ReleaseRoute::Exit) && s.occupied() == 0);
+    Ok(())
+}
+
+/// <summary>API-32、LC-46。模態內先退出提示，再以兩層選單重播中文組字與真實退出，最後點外部。每次只有一個擁有者。</summary>
+#[test]
+fn modal_menu_chain_has_one_keyboard_owner() -> TestResult {
+    let mut s = OverlayStack::<u64, 3>::new()?;
+    let modal = show(&mut s, spec(1, OverlayKind::Dialog), origin(1))?;
+    let child = |n, parent| Origin {
+        parent: Some(parent),
+        ..origin(n)
+    };
+    let tip = show(&mut s, spec(2, OverlayKind::Tooltip), child(2, modal))?;
+    let exit = event(DismissReason::Escape, 2);
+    assert_eq!(s.request(tip, exit, 1)?, DismissOutcome::Accepted);
+    assert!(s.take_intent(tip).is_some() && s.handoff(tip) && s.released(tip, ReleaseRoute::Exit));
+    let menu = spec(3, OverlayKind::Menu);
+    let g = menu.geometry_revision;
+    let parent = show(&mut s, menu, child(3, modal))?;
+    let leaf = show(&mut s, spec(4, OverlayKind::Menu), child(4, parent))?;
+    let escape = event(DismissReason::Escape, 4);
+    for t in [leaf, parent, modal] {
+        assert_eq!(
+            s.request(
+                t,
+                DialogDismiss {
+                    composing: true,
+                    ..escape
+                },
+                2
+            )?,
+            DismissOutcome::Ignored
+        );
+        assert!(s.take_intent(t).is_none());
+    }
+    for hit in [
+        Hit::Surface(leaf),
+        Hit::Trigger(menu.trigger_mount.unwrap()),
+    ] {
+        assert_eq!(
+            s.outside(leaf, hit, InputId::try_from(3)?, g, 3)?,
+            DismissOutcome::Ignored
+        );
+    }
+    assert_eq!((s.top(), s.trap(), s.locks()), (Some(leaf), Some(modal), 1));
+    assert_eq!(s.request(leaf, escape, 4)?, DismissOutcome::Accepted);
+    assert!(
+        s.take_intent(leaf).is_some() && s.handoff(leaf) && s.released(leaf, ReleaseRoute::Exit)
+    );
+    assert_eq!(s.request(parent, escape, 4)?, DismissOutcome::Ignored);
+    let click = InputId::try_from(5)?;
+    assert_eq!(
+        s.outside(parent, Hit::Outside, click, g, 5)?,
+        DismissOutcome::Accepted
+    );
+    assert!(
+        s.take_intent(parent).is_some()
+            && s.handoff(parent)
+            && s.released(parent, ReleaseRoute::Exit)
+    );
+    assert_eq!(
+        s.outside(modal, Hit::Outside, click, g, 6)?,
+        DismissOutcome::Ignored
+    );
+    assert!(s.accepts(modal) && s.force(modal) && s.released(modal, ReleaseRoute::Forced));
+    Ok(())
+}
+
+/// <summary>API-33、LC-47、INV-48。下層先交接，頂層拒絕一次後立即關閉重開。舊攔截、復焦、動畫各送兩次。</summary>
+#[test]
+fn reopening_before_animations_finish_keeps_the_latest_lock() -> TestResult {
+    let mut s = OverlayStack::<u64, 3>::new()?;
+    let lower = show(&mut s, spec(1, OverlayKind::Dialog), origin(1))?;
+    let mut req = spec(2, OverlayKind::Drawer);
+    req.dismiss.interceptable = true;
+    let upper = show(&mut s, req, origin(2))?;
+    let close = event(DismissReason::Programmatic, 4);
+    assert_eq!(s.request(lower, close, 0)?, DismissOutcome::Accepted);
+    assert!(s.take_intent(lower).is_some() && s.handoff(lower) && s.accepts(upper));
+    let DismissOutcome::Pending(p) = s.request(upper, event(DismissReason::Escape, 2), 1)? else {
+        panic!("缺少攔截")
+    };
+    assert!(s.resolve(p, false) && s.accepts(upper));
+    assert_eq!(s.request(upper, close, 2)?, DismissOutcome::Accepted);
+    assert!(s.take_intent(upper).is_some() && s.handoff(upper));
+    let fresh = show(&mut s, req, origin(2))?;
+    for previous in [lower, upper] {
+        for expected in [true, false] {
+            assert!(!s.resolve(p, true));
+            assert_eq!(
+                s.restore_focus(previous, true, true, FocusChoices::default()),
+                Restore::Superseded
+            );
+            assert_eq!(s.released(previous, ReleaseRoute::Exit), expected);
+            assert_eq!(
+                (s.top(), s.trap(), s.locks()),
+                (Some(fresh), Some(fresh), 1)
+            );
+            assert!(s.accepts(fresh) && s.take_intent(previous).is_none());
+        }
+    }
+    assert!(s.force(fresh) && s.released(fresh, ReleaseRoute::Forced));
+    assert_eq!((s.depth(), s.locks(), s.occupied()), (0, 0, 0));
     Ok(())
 }

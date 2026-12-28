@@ -302,7 +302,7 @@ fn only_one_contact_per_window_can_take_capture() {
     assert_eq!(b.current_id(), Some(foreign));
 }
 
-/// <summary>MAN-08、MAN-11、MAN-17、MAN-F。遺失放開時以最後有效命中交付，捕捉立即解除，延遲回覆只結案一次。</summary>
+/// <summary>API-47、MAN-08、MAN-11、MAN-17、MAN-F。遺失放開時以最後有效命中交付，捕捉立即解除，延遲回覆只結案一次。</summary>
 #[test]
 fn lost_release_finishes_at_last_valid_target() {
     let (input, serial, g) = input();
@@ -353,7 +353,7 @@ fn lost_release_finishes_at_last_valid_target() {
     }
 }
 
-/// <summary>MAN-07、MAN-12、MAN-13、MAN-B、MAN-H、MAN-I、MAN-M。樹四分位、相鄰與來源回落不發布無效位置。</summary>
+/// <summary>API-50、MAN-07、MAN-12、MAN-13、MAN-B、MAN-H、MAN-I、MAN-M。樹四分位、相鄰與來源回落不發布無效位置。</summary>
 #[test]
 fn stable_hit_testing_rejects_cycles_and_revokes_old_geometry() {
     let (input, serial, g) = input();
@@ -542,7 +542,7 @@ fn exhaustion_still_allows_detach_and_ignores_stale_callbacks() {
     );
 }
 
-/// <summary>MAN-03、MAN-18、MAN-K。延遲期間跨 30 幀維持已提交清單，同鍵重發、複製和異窗無權回覆。</summary>
+/// <summary>API-49、INV-50、MAN-03、MAN-18、MAN-K。延遲期間跨 30 幀維持已提交清單，同鍵重發、複製和異窗無權回覆。</summary>
 #[test]
 fn publication_is_bound_to_the_original_order() {
     let setup = || {
@@ -695,5 +695,152 @@ fn controlled_and_direct_orders_agree_with_remove_then_insert() {
                 assert_eq!(order.committed_slice(), immediate.committed_slice());
             }
         }
+    }
+}
+
+/// <summary>API-45、INV-50。相同來源先小移點擊，再跨過門檻拖回原處。只有後者顯示預覽、抑制跟隨的點擊。</summary>
+#[test]
+fn returning_to_source_cancels_only_an_active_drag() {
+    let mut engine = ManipulationEngine::new();
+    let g = input().2;
+    let room = ScrollRoom::default();
+    for distance in [2, 10] {
+        let input = InputId::try_from(distance as u64).unwrap();
+        let serial = PointerSerial::try_from(input.raw()).unwrap();
+        let down = NormalizedPointer { serial, ..finger() };
+        let id = engine
+            .begin_drag(12, input, down, DragPolicy::default(), g, 0)
+            .unwrap();
+        let active = distance == 10;
+        let step = engine.drag_sample(
+            id,
+            NormalizedPointer {
+                x: distance,
+                ..down
+            },
+            room,
+        );
+        assert_eq!(
+            step,
+            if active {
+                PointerStep::Started(DragAxis::Horizontal)
+            } else {
+                PointerStep::Pending
+            }
+        );
+        assert_eq!(engine.can_preview(id, g), active);
+        if active {
+            assert!(engine.retarget(id, g, Some(target())));
+            assert_eq!(
+                engine.drag_sample(id, down, room),
+                PointerStep::Moved(DragAxis::Horizontal)
+            );
+            assert!(engine.retarget(
+                id,
+                g,
+                Some(DropTarget {
+                    key: 12,
+                    ..target()
+                })
+            ));
+            assert_eq!(engine.drag_target(id, g), None);
+        }
+        let released = engine.drag_sample(
+            id,
+            NormalizedPointer {
+                primary_down: false,
+                ..down
+            },
+            room,
+        );
+        assert_eq!(
+            released,
+            if active {
+                PointerStep::Cancelled
+            } else {
+                PointerStep::Released(None)
+            }
+        );
+        if active {
+            assert_eq!(
+                engine.last_terminal(),
+                Some((id, ManipulationTerminal::Cancelled))
+            );
+        }
+        assert_eq!(engine.phase(), ManipulationPhase::Idle);
+        assert!(
+            !engine.can_preview(id, g)
+                && engine.capture().is_none()
+                && engine.pending_proposal().is_none()
+        );
+        assert_eq!(engine.should_suppress_click(input, serial), active);
+        assert!(!engine.should_suppress_click(input, serial));
+    }
+}
+
+/// <summary>API-46、API-48。綁定監聽的所有權只來自開始事件。同鍵重掛後，延遲移動、放開與卸載都不能碰新操作。</summary>
+#[test]
+fn remount_of_the_same_source_rejects_old_window_events() {
+    let mut engine = ManipulationEngine::new();
+    let (input, _, g) = input();
+    let room = ScrollRoom::default();
+    let mut last = None;
+    let mut registrations = 0;
+    for n in 1..=32 {
+        let down = NormalizedPointer {
+            serial: PointerSerial::try_from(n).unwrap(),
+            ..finger()
+        };
+        let id = engine
+            .begin_drag(12, input, down, DragPolicy::default(), g, 0)
+            .unwrap();
+        for _ in 0..2 {
+            assert_eq!(
+                engine.begin_drag(12, input, down, DragPolicy::default(), g, 0),
+                Ok(id)
+            );
+            if matches!(
+                engine.drag_sample(id, NormalizedPointer { y: 10, ..down }, room),
+                PointerStep::Started(_)
+            ) {
+                registrations += 1;
+            }
+        }
+        assert_eq!(registrations, n);
+        assert!(engine.retarget(id, g, Some(target())));
+        if let Some((previous, old)) = last {
+            assert_eq!(engine.cancel(Some(previous)), None);
+            for primary_down in [true, false] {
+                let event = NormalizedPointer {
+                    primary_down,
+                    ..old
+                };
+                assert_eq!(
+                    engine.drag_sample(previous, event, room),
+                    PointerStep::Ignored
+                );
+                assert_eq!(engine.drag_sample(id, event, room), PointerStep::Ignored);
+            }
+        }
+        assert!(
+            engine.capture().is_some()
+                && engine.can_preview(id, g)
+                && engine.drag_target(id, g).is_some()
+        );
+        assert_eq!(
+            engine.cancel(Some(id)),
+            Some(ManipulationTerminal::Cancelled)
+        );
+        assert_eq!(engine.drag_sample(id, down, room), PointerStep::Ignored);
+        assert_eq!(
+            (
+                engine.current_id(),
+                engine.capture(),
+                engine.drag_payload(id)
+            ),
+            (None, None, None)
+        );
+        assert!(!engine.can_preview(id, g) && engine.pending_proposal().is_none());
+        last = Some((id, down));
     }
 }

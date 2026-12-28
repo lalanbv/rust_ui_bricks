@@ -70,12 +70,72 @@ fn keyboard_focus(ui: &egui::Ui, key: egui::Id) -> bool {
     ui.data(|d| d.get_temp::<bool>(key)).unwrap_or(false)
 }
 
+/// <summary>已解析的裝飾值只交給畫筆與游標。命中、排序與鍵盤均使用原本的列矩形。</summary>
+struct RowPaint {
+    radius: u8,
+    shadow: u8,
+    line: f32,
+    cursor: egui::CursorIcon,
+}
+
 impl Sheet<'_> {
     /// <summary>拖動時只顯示預覽順序，放開才提交。鍵盤用空白鍵取放，退出鍵取消。</summary>
     pub fn sortable<const N: usize>(
         &self,
         area: Box2,
         order: &mut SortableEngine<N>,
+        draw: impl FnMut(u64, i32, bool) -> bool,
+    ) -> OrderEvent {
+        self.paint_order(
+            area,
+            order,
+            RowPaint {
+                radius: 15,
+                shadow: 0,
+                line: 2.,
+                cursor: egui::CursorIcon::Grab,
+            },
+            draw,
+        )
+    }
+
+    /// <summary>沿用相同的原生重排控制項，套用已驗證的預覽圓角、陰影、游標與線寬。強制色時不畫陰影。</summary>
+    #[cfg(feature = "settings")]
+    pub fn sortable_decorated<const N: usize>(
+        &self,
+        area: Box2,
+        order: &mut SortableEngine<N>,
+        style: crate::DragDecoration,
+        forced_colors: bool,
+        draw: impl FnMut(u64, i32, bool) -> bool,
+    ) -> OrderEvent {
+        use crate::DragCursor;
+        let cursor = match style.cursor() {
+            DragCursor::Grab => egui::CursorIcon::Grab,
+            DragCursor::Grabbing => egui::CursorIcon::Grabbing,
+            DragCursor::Move => egui::CursorIcon::Move,
+            DragCursor::Horizontal => egui::CursorIcon::ResizeHorizontal,
+            DragCursor::Vertical => egui::CursorIcon::ResizeVertical,
+        };
+        self.paint_order(
+            area,
+            order,
+            RowPaint {
+                radius: style.radius() as u8,
+                shadow: style.shadow(forced_colors) as u8,
+                line: f32::from(style.line_width()),
+                cursor,
+            },
+            draw,
+        )
+    }
+
+    /// <summary>一般與自訂外觀共用同一個輸入迴圈，預覽不建立新的節點。</summary>
+    fn paint_order<const N: usize>(
+        &self,
+        area: Box2,
+        order: &mut SortableEngine<N>,
+        paint: RowPaint,
         mut draw: impl FnMut(u64, i32, bool) -> bool,
     ) -> OrderEvent {
         let mut result = OrderEvent::default();
@@ -123,7 +183,7 @@ impl Sheet<'_> {
             let b = (grip - 26, cy - (h.min(52) / 2), 51, h.min(52));
             let r = ui
                 .interact(self.rect(b), key.with(id), Sense::click_and_drag())
-                .on_hover_cursor(egui::CursorIcon::Grab);
+                .on_hover_cursor(paint.cursor);
             r.widget_info(|| {
                 WidgetInfo::labeled(
                     WidgetType::Button,
@@ -228,9 +288,18 @@ impl Sheet<'_> {
             }
             let focused = keyboard && ui.memory(|m| m.has_focus(key.with(id)));
             let preview = active && order.phase() == SortablePhase::Dragging;
+            if preview && paint.shadow > 0 {
+                self.shadow(
+                    (x, cy - h / 2, w, h),
+                    paint.radius,
+                    (paint.shadow / 2) as i8,
+                    paint.shadow,
+                    30,
+                );
+            }
             self.tile(
                 (x, cy - h / 2, w, h),
-                15,
+                if preview { paint.radius } else { 15 },
                 if preview { self.t.chosen } else { self.t.faint },
                 if focused { self.t.blue } else { self.t.line },
             );
@@ -275,7 +344,7 @@ impl Sheet<'_> {
             {
                 ui.painter().line_segment(
                     [self.p(left.x, left.y), self.p(right.x, right.y)],
-                    egui::Stroke::new(2.0_f32 * self.zoom, self.t.blue),
+                    egui::Stroke::new(paint.line * self.zoom, self.t.blue),
                 );
             }
         }

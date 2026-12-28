@@ -106,6 +106,11 @@ pub use carousel::{Cover, Slide};
 pub use surface::CardStyle;
 mod view;
 mod widgets;
+/// <summary>完整桌面套件直接提供五種彈層的外觀與量測同步，無需再引入第二個套件。</summary>
+#[cfg(feature = "settings")]
+pub use bricks_adapters::overlay as overlay_style;
+#[cfg(feature = "settings")]
+pub use bricks_adapters::{DragCursor, DragDecoration, RecipeError};
 pub use bricks_behavior as behavior;
 /// <summary>五類浮層共用的身分、開關、捲動與交接。一般控制項仍可直接使用 View 的自動排版方法。</summary>
 pub use bricks_behavior::overlay::dialog as overlays;

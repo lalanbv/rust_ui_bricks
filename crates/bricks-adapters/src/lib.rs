@@ -86,3 +86,110 @@ impl<const N: usize> HostAdapter for tauri::TauriBridge<N> {
         self.capabilities()
     }
 }
+
+use bricks_tokens::BricksError;
+
+/// <summary>失敗時只回報批次內的位置與固定診斷，不保存輸入字串。</summary>
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RecipeError {
+    pub index: usize,
+    pub cause: BricksError,
+}
+
+/// <summary>白名單欄位依宣告順序逐一檢查，數量固定且沒有字串副本。任何一項拒絕時，舊配方完整保留。</summary>
+fn apply_recipe<T: Copy>(
+    current: &mut T,
+    fields: &[(&str, u16)],
+    limit: usize,
+    update: impl Fn(&mut T, &str, u16) -> Result<(), BricksError>,
+) -> Result<(), RecipeError> {
+    if fields.len() > limit {
+        return Err(RecipeError {
+            index: limit,
+            cause: BricksError::limit_exceeded("style.fields"),
+        });
+    }
+    let mut next = *current;
+    for (index, &(name, value)) in fields.iter().enumerate() {
+        if fields[..index].iter().any(|&(key, _)| key == name) {
+            return Err(RecipeError {
+                index,
+                cause: BricksError::invalid("style.duplicate"),
+            });
+        }
+        update(&mut next, name, value).map_err(|cause| RecipeError { index, cause })?;
+    }
+    *current = next;
+    Ok(())
+}
+
+/// <summary>只指定目前階段的游標形狀。開始拖曳、讓出捲動與恢復游標都由手勢擁有者負責。</summary>
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum DragCursor {
+    #[default]
+    Grab,
+    Grabbing,
+    Move,
+    Horizontal,
+    Vertical,
+}
+
+/// <summary>固定容量的拖曳與邊緣手勢外觀。只用於繪製階段，不形成新命中節點或輔助樹節點。</summary>
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DragDecoration {
+    radius: u16,
+    shadow: u16,
+    line: u16,
+    cursor: DragCursor,
+}
+impl Default for DragDecoration {
+    /// <summary>未設定時沿用原生圓角與二點指示線。</summary>
+    fn default() -> Self {
+        Self {
+            radius: 8,
+            shadow: 4,
+            line: 2,
+            cursor: DragCursor::default(),
+        }
+    }
+}
+impl DragDecoration {
+    /// <summary>按零起始索引回報錯誤，拒絕不可見線條和所有行為屬性。</summary>
+    pub fn apply(&mut self, fields: &[(&str, u16)]) -> Result<(), RecipeError> {
+        apply_recipe(self, fields, 4, |next, name, value| {
+            match name {
+                "radius" if value <= 48 => next.radius = value,
+                "shadow" if value <= 32 => next.shadow = value,
+                "line-width" if (1..=8).contains(&value) => next.line = value,
+                "cursor" => {
+                    next.cursor = match value {
+                        0 => DragCursor::Grab,
+                        1 => DragCursor::Grabbing,
+                        2 => DragCursor::Move,
+                        3 => DragCursor::Horizontal,
+                        4 => DragCursor::Vertical,
+                        _ => return Err(BricksError::invalid("drag.cursor")),
+                    }
+                }
+                _ => return Err(BricksError::invalid("drag.appearance")),
+            }
+            Ok(())
+        })
+    }
+    /// <summary>預覽圓角不參與來源碰撞區計算。</summary>
+    pub const fn radius(self) -> u16 {
+        self.radius
+    }
+    /// <summary>系統強制色一律移除陰影。</summary>
+    pub const fn shadow(self, forced_colors: bool) -> u16 {
+        if forced_colors { 0 } else { self.shadow }
+    }
+    /// <summary>指示線向兩側繪製，保留核心的中心線。</summary>
+    pub const fn line_width(self) -> u16 {
+        self.line
+    }
+    /// <summary>宿主只在已經取得手勢的階段套用此形狀。</summary>
+    pub const fn cursor(self) -> DragCursor {
+        self.cursor
+    }
+}

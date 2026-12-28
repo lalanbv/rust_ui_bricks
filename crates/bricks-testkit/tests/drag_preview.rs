@@ -379,3 +379,189 @@ fn recovery_retires_drag_and_pending_paint() {
     assert_eq!(bridge.drag_state().capture(), None);
     assert!(!bridge.deliver_drag_paint(stale, |_| unreachable!()));
 }
+
+/// <summary>API-51、TH-38。只改指示器後核對每一項預覽，再縮放並讓縮放前排隊的繪圖和命中晚到。</summary>
+#[test]
+fn palette_repaint_and_resize_have_separate_lifetimes() {
+    let mut bridge = Bridge::new(
+        WindowId::try_from(1).unwrap(),
+        CatalogCoveragePolicy::RequireFullCatalog,
+    );
+    let mut publisher = ThemePublisher::new(&ThemeSpec::default()).unwrap();
+    let page = connect(&mut bridge, 1);
+    publish(&mut bridge, page, &publisher);
+    let (id, down) = start(&mut bridge, page, 1);
+    let g = bounds().origin.revision;
+    let target = Some((20, bounds()));
+    let expected = Some((20, DropPosition::After));
+    let mut history = [None; 3];
+    for (i, slot) in history.iter_mut().enumerate() {
+        if i == 1 {
+            let mut env = publisher.current().appearance;
+            env.mode = ThemeMode::Dark;
+            publisher.publish_appearance(env).unwrap();
+            publish(&mut bridge, page, &publisher);
+        }
+        let patch = DragStylePatch {
+            indicator: (i == 2).then_some(Color::hex(0xff5522)),
+            handle: None,
+        };
+        let p = bridge
+            .prepare_drag_paint(id, g, target, publisher.current(), None, patch)
+            .unwrap();
+        assert!(bridge.deliver_drag_paint(p, |v| *slot = Some(v)));
+        assert_eq!(bridge.drag_state().drag_target(id, g), expected);
+        assert_eq!(bridge.drag_state().current_id(), Some(id));
+    }
+    let [light, dark, changed] = history.map(Option::unwrap);
+    assert_ne!(light.surface, dark.surface);
+    assert_ne!(changed.line, dark.line);
+    assert_eq!(
+        changed,
+        bricks_adapters::tauri::DragVisual {
+            line: changed.line,
+            ..dark
+        }
+    );
+    let late = bridge
+        .prepare_drag_paint(id, g, target, publisher.current(), None, Default::default())
+        .unwrap();
+    let next = GeometryRevision::try_from(g.raw() + 1).unwrap();
+    assert!(bridge.drag_input(page.page_id).unwrap().measured(id, next));
+    assert!(!bridge.deliver_drag_paint(late, |_| unreachable!()));
+    assert!(
+        bridge
+            .prepare_drag_paint(
+                id,
+                next,
+                target,
+                publisher.current(),
+                None,
+                Default::default()
+            )
+            .is_none()
+    );
+    let engine = bridge.drag_input(page.page_id).unwrap();
+    assert!(engine.can_preview(id, next) && !engine.can_preview(id, g));
+    assert_eq!(
+        (engine.drag_target(id, g), engine.drag_target(id, next)),
+        (None, None)
+    );
+    assert_eq!(
+        engine.drag_sample(
+            id,
+            NormalizedPointer {
+                primary_down: false,
+                ..down
+            },
+            ScrollRoom::default()
+        ),
+        PointerStep::Cancelled
+    );
+    assert!(engine.pending_proposal().is_none());
+}
+
+/// <summary>TH-35、TH-36、TH-40。相同資料與位置分別在兩種品牌下拖曳。邊緣停留期間改游標，行為欄位整批拒絕。</summary>
+#[test]
+fn decoration_never_changes_target_or_edge_scroll() {
+    use bricks_adapters::{DragCursor, DragDecoration};
+    use bricks_behavior::scroll_velocity;
+    use bricks_tokens::BrandPreset;
+    let points = [-1., 0., 1., 16., 31., 32., 50., 69., 99., 100., 101.];
+    let reference = points.map(|x| scroll_velocity(x, 100.));
+    let mut prior = None;
+    for (i, brand) in [BrandPreset::Frost, BrandPreset::Plum]
+        .into_iter()
+        .enumerate()
+    {
+        let mut bridge = Bridge::new(
+            WindowId::try_from(1).unwrap(),
+            CatalogCoveragePolicy::RequireFullCatalog,
+        );
+        let theme = ThemePublisher::new(&ThemeSpec {
+            default_brand: brand,
+            ..Default::default()
+        })
+        .unwrap();
+        let page = connect(&mut bridge, 1);
+        publish(&mut bridge, page, &theme);
+        let (id, down) = start(&mut bridge, page, 1);
+        let g = bounds().origin.revision;
+        let mut decoration = DragDecoration::default();
+        let n = (i + 1) as u16;
+        decoration
+            .apply(&[
+                ("radius", n * 6),
+                ("shadow", n * 3),
+                ("line-width", n * 2),
+                ("cursor", n),
+            ])
+            .unwrap();
+        assert_eq!(
+            (
+                decoration.radius(),
+                decoration.shadow(false),
+                decoration.line_width(),
+                decoration.shadow(true)
+            ),
+            (6 * n, 3 * n, 2 * n, 0)
+        );
+        assert_eq!(
+            decoration.cursor(),
+            [DragCursor::Grabbing, DragCursor::Move][i]
+        );
+        let saved = decoration;
+        for invalid in [
+            "threshold",
+            "edge",
+            "speed",
+            "step",
+            "pointer-events",
+            "aria-label",
+            "can-drop",
+            "commit",
+            "dragging",
+        ] {
+            let err = decoration
+                .apply(&[("radius", 0), (invalid, 1)])
+                .unwrap_err();
+            assert_eq!(err.index, 1);
+            assert_eq!(decoration, saved);
+        }
+        let paint = bridge
+            .prepare_drag_paint(
+                id,
+                g,
+                Some((20, bounds())),
+                theme.current(),
+                None,
+                Default::default(),
+            )
+            .unwrap();
+        assert!(bridge.deliver_drag_paint(paint, |visual| {
+            assert_eq!(visual.indicator, bounds().indicator(DropPosition::After));
+            if let Some(line) = prior {
+                assert_ne!(line, visual.line);
+            }
+            prior = Some(visual.line);
+        }));
+        for cursor in 0..=4 {
+            decoration.apply(&[("cursor", cursor)]).unwrap();
+            let engine = bridge.drag_input(page.page_id).unwrap();
+            assert!(matches!(
+                engine.drag_sample(
+                    id,
+                    NormalizedPointer { y: 99, ..down },
+                    ScrollRoom {
+                        horizontal: true,
+                        vertical: true
+                    }
+                ),
+                PointerStep::Moved(_)
+            ));
+            assert_eq!(engine.drag_target(id, g), Some((20, DropPosition::After)));
+            assert_eq!(points.map(|x| scroll_velocity(x, 100.)), reference);
+        }
+        assert!(bridge.cancel_drag(page.page_id, id));
+    }
+}

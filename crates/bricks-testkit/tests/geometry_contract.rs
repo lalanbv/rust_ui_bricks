@@ -456,3 +456,19 @@ fn external_drop_only_delivers_to_the_current_window() {
     );
     assert!(b.deliver(true, &files, |_, _| panic!()).is_none());
 }
+
+/// <summary>API-52。短末格取較大值，兩個把手從兩個方向越界後，焦點仍留在原把手。</summary>
+#[test]
+fn uneven_end_step_preserves_both_thumb_identities() {
+    let mut range = RangeSliderEngine::new(0, 100, 7, 0, 0, 100).unwrap();
+    range.swap = RangeSwap::Forbid;
+    for (value, snapped) in [(97, 98), (99, 100)] {
+        assert_eq!(range.set_thumb(RangeThumb::End, value), (0, snapped));
+        assert_eq!(range.active_thumb, RangeThumb::End);
+    }
+    assert_eq!(range.set_thumb(RangeThumb::Start, 97), (98, 100));
+    assert_eq!(range.set_thumb(RangeThumb::End, 7), (98, 98));
+    assert_eq!(range.active_thumb, RangeThumb::End);
+    assert_eq!(range.set_thumb(RangeThumb::Start, 99), (98, 98));
+    assert_eq!(range.active_thumb, RangeThumb::Start);
+}
