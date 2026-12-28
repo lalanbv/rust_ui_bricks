@@ -32,6 +32,8 @@ pub struct CommandPalette {
     composition: crate::controls::Composition,
     ranked: Vec<RankedCommand>,
     selected: Option<Selection>,
+    // 僅用於核對關閉當幀的組字位置歸屬。相鄰命令面板可能共用一個視口。
+    search_field: Option<egui::Id>,
     close_button: Option<egui::Id>,
     restore: Option<CommandOrigin>,
 }
@@ -84,6 +86,7 @@ impl CommandPalette {
         self.restore = None;
         self.focus = true;
         self.selected = None;
+        self.search_field = None;
         self.close_button = None;
         self.query.clear();
         self.composition = Default::default();
@@ -124,6 +127,15 @@ impl CommandPalette {
     /// <summary>取消命令後，僅在目前視口的同一模態仍掌握焦點時交還來源。選取跳頁或卸載應呼叫 close。</summary>
     pub fn dismiss(&mut self, ctx: &egui::Context, owner: egui::LayerId) {
         let restore = self.restore.take();
+        // 退出時文字欄位已畫完，宿主會先讀本幀輸出。其他圖層已接手時不得清掉它的候選窗。
+        if let Some(search) = self.search_field
+            && ctx.memory(|m| m.has_focus(search) && m.top_modal_layer() == Some(owner))
+            && ctx
+                .read_response(search)
+                .is_some_and(|r| r.layer_id == owner)
+        {
+            ctx.output_mut(|out| out.ime = None);
+        }
         self.close();
         if let Some(mut source) = restore
             && source.returning.is_none()
@@ -184,6 +196,7 @@ impl CommandPalette {
     pub fn close(&mut self) {
         self.engine.close();
         self.selected = None;
+        self.search_field = None;
         self.close_button = None;
         self.composition = Default::default();
         self.restore = None;
@@ -249,6 +262,44 @@ impl CommandPalette {
                 cycle = None;
             }
         }
+        // 繪製前預判、排名後確認，兩次必須使用同一個順序。無可執行結果就略過該站。
+        let next = |back: bool, close: egui::Id, current: Option<egui::Id>| {
+            if prior == Some(search) {
+                if back {
+                    close
+                } else {
+                    current.unwrap_or(close)
+                }
+            } else if prior == Some(close) {
+                if back {
+                    current.unwrap_or(search)
+                } else {
+                    search
+                }
+            } else if back {
+                search
+            } else {
+                close
+            }
+        };
+        // 焦點回到搜尋欄時，讓文字元件在這一輪就計算正確的候選窗位置。
+        // 來源按鈕同批送來的組字、輸入或其他操作不能轉交給剛取得焦點的搜尋欄。
+        if let Some(back) = cycle
+            && let Some(close) = self.close_button
+            && next(back, close, self.selected.as_ref().map(|s| s.button)) == search
+            && ui.input(|i| {
+                i.events.iter().all(|e| {
+                    matches!(
+                        e,
+                        egui::Event::Key { pressed: false, .. }
+                            | egui::Event::PointerMoved(_)
+                            | egui::Event::MouseMoved(_)
+                    )
+                })
+            })
+        {
+            ui.memory_mut(|m| m.request_focus(search));
+        }
         let action = self.content(ui, hint, commands);
         ui.separator();
         let close = ui.button(close_label);
@@ -258,23 +309,11 @@ impl CommandPalette {
             && !close.clicked()
         {
             let current = self.selected.as_ref().map(|s| s.button);
-            let target = if prior == Some(search) {
-                if back {
-                    close.id
-                } else {
-                    current.unwrap_or(close.id)
-                }
-            } else if prior == Some(close.id) {
-                if back {
-                    current.unwrap_or(search)
-                } else {
-                    search
-                }
-            } else if back {
-                search
-            } else {
-                close.id
-            };
+            let target = next(back, close.id, current);
+            // 搜尋欄先於結果列繪製。焦點離開時同步撤回已寫入的組字位置，不能等下一次重繪。
+            if target != search && ui.memory(|m| m.has_focus(search)) {
+                ui.ctx().output_mut(|out| out.ime = None);
+            }
             ui.memory_mut(|m| m.request_focus(target));
             ui.ctx().request_repaint();
         }
@@ -292,6 +331,7 @@ impl CommandPalette {
         }
         // 組字只畫在副本。選候選字用的確認鍵不能同時執行命令。
         let id = ui.make_persistent_id("command_search");
+        self.search_field = Some(id);
         let ctx = ui.ctx().clone();
         let composing = self.composition.begin(&ctx, &[(id, &self.query)]);
         let edit = self.composition.edit(&ctx, id, &mut self.query, |text| {
@@ -451,6 +491,10 @@ impl CommandPalette {
             edit.request_focus();
         }
         if action.is_some() {
+            // 外層可能直接切頁，不一定經過 dismiss。僅撤回自己的編輯器輸出。
+            if edit.has_focus() {
+                ctx.output_mut(|out| out.ime = None);
+            }
             self.engine.close();
         }
         action

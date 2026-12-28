@@ -86,6 +86,10 @@ impl Fixture {
     }
     /// <summary>送入含修飾鍵的實際方向與命令，鍵盤焦點由元件決定。</summary>
     fn chord(&mut self, key: Key, modifiers: Modifiers) {
+        let _ = self.chord_output(key, modifiers);
+    }
+    /// <summary>保留按下當幀的宿主輸出，避免放開或下一次重繪才修正的組字位置通過檢查。</summary>
+    fn chord_output(&mut self, key: Key, modifiers: Modifiers) -> egui::PlatformOutput {
         let event = |pressed| Event::Key {
             key,
             physical_key: None,
@@ -93,8 +97,9 @@ impl Fixture {
             repeat: false,
             modifiers,
         };
-        self.frame(vec![event(true)]);
+        let output = self.frame(vec![event(true)]).platform_output;
         self.frame(vec![event(false)]);
+        output
     }
     /// <summary>逐次核對整個應用的輔助焦點，不能只比對可見文字。</summary>
     fn focus_is(&mut self, expected: &str) {
@@ -198,26 +203,39 @@ fn command_palette_named_focus_cycle() -> Result<(), Box<dyn Error>> {
         f.frame(vec![]);
         f.chord(Key::K, Modifiers::COMMAND);
         f.press(Key::ArrowDown);
-        f.press(Key::Tab);
+        assert!(f.frame(vec![]).platform_output.ime.is_some());
+        let leave = f.chord_output(Key::Tab, Modifiers::NONE);
+        assert!(leave.ime.is_none(), "焦點交給結果時仍留有搜尋欄的輸入位置");
         f.focus_is("元件展廳");
+        let back = f.chord_output(Key::Tab, Modifiers::SHIFT);
+        assert!(back.ime.is_some(), "反向返回搜尋欄時未提供組字位置");
+        f.focus_is("搜尋目的地、元件或頁面");
+        f.press(Key::Tab);
         f.press(Key::ArrowDown);
         f.focus_is("範例工作台");
         f.press(Key::Tab);
         f.focus_is("關閉");
-        f.press(Key::Tab);
+        assert!(f.chord_output(Key::Tab, Modifiers::NONE).ime.is_some());
         f.focus_is("搜尋目的地、元件或頁面");
         for expected in ["關閉", "範例工作台", "搜尋目的地、元件或頁面"] {
-            f.chord(Key::Tab, Modifiers::SHIFT);
+            let out = f.chord_output(Key::Tab, Modifiers::SHIFT);
+            assert_eq!(out.ime.is_some(), expected == "搜尋目的地、元件或頁面");
             f.focus_is(expected);
         }
         f.frame(vec![Event::Text("找不到這個目的地".into())]);
-        f.press(Key::Tab);
+        assert!(f.chord_output(Key::Tab, Modifiers::NONE).ime.is_none());
         f.focus_is("關閉");
-        f.chord(Key::Tab, Modifiers::SHIFT);
+        assert!(f.chord_output(Key::Tab, Modifiers::SHIFT).ime.is_some());
         f.focus_is("搜尋目的地、元件或頁面");
-        f.press(Key::Escape);
+        assert!(f.chord_output(Key::Escape, Modifiers::NONE).ime.is_none());
         assert!(f.app.modal.is_none());
         assert_eq!(f.app.route, Route::Catalog);
+        f.chord(Key::K, Modifiers::COMMAND);
+        f.press(Key::ArrowDown);
+        assert!(f.frame(vec![]).platform_output.ime.is_some());
+        assert!(f.chord_output(Key::Enter, Modifiers::NONE).ime.is_none());
+        assert!(f.app.modal.is_none());
+        assert_eq!(f.app.route, Route::Home);
     }
     Ok(())
 }

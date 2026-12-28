@@ -202,6 +202,29 @@ fn command_focus_returns_once_to_an_eligible_source() {
         assert!(!palette.is_open());
         assert!(ctx.memory(|m| m.focused().is_none()));
     }
+    // 同層另一個欄位已接手輸入時，關閉舊命令面板不能撤銷新欄位的候選窗。
+    let ctx = context();
+    let mut palette = CommandPalette::default();
+    let mut text = String::new();
+    palette.open();
+    for step in 0..3 {
+        let output = ctx.run(input(vec![]), |ctx| {
+            let modal = egui::Modal::new(egui::Id::new("交接測試")).show(ctx, |ui| {
+                palette.content(ui, "搜尋", &["前往旅程"]);
+                let id = ui.make_persistent_id("補充說明");
+                if step == 2 {
+                    ctx.memory_mut(|m| m.request_focus(id));
+                }
+                ui.add(egui::TextEdit::singleline(&mut text).id(id));
+            });
+            if step == 2 {
+                palette.dismiss(ctx, modal.response.layer_id);
+            }
+        });
+        if step > 0 {
+            assert!(output.platform_output.ime.is_some());
+        }
+    }
 }
 /// <summary>OVL-08。搜尋時用實際節點識別指向唯一目前命令，停用與查無結果時撤銷指向。</summary>
 #[test]
@@ -403,14 +426,24 @@ fn commands_ime_and_stale_item() {
     palette.open();
     let mut frame = |events, last: &str| {
         let mut action = None;
-        let _ = ctx.run(input(events), |ctx| {
+        let output = ctx.run(input(events), |ctx| {
             show(ctx, &mut Theme::Plum, |ui| {
                 if let Some(i) = ui.commands("搜尋", &mut palette, &["雪山廳", last]) {
                     action = Some(i);
                 }
             })
         });
-        (action, palette.query().to_owned())
+        if action.is_some() || !palette.is_open() {
+            assert!(
+                output.platform_output.ime.is_none(),
+                "已關閉的面板仍在要求文字輸入"
+            );
+        }
+        (
+            action,
+            palette.query().to_owned(),
+            output.platform_output.ime.is_some(),
+        )
     };
     frame(vec![], "海岸廳");
     frame(vec![], "海岸廳");
@@ -418,12 +451,26 @@ fn commands_ime_and_stale_item() {
         Event::Ime(ImeEvent::Enabled),
         Event::Ime(ImeEvent::Preedit("hai".into())),
     ];
-    assert_eq!(frame(preedit, "海岸廳"), (None, String::new()));
+    assert_eq!(frame(preedit, "海岸廳"), (None, String::new(), true));
     // 候選清單也會使用定位鍵，不能丟失正在確認的字或將焦點移交命令。
-    assert_eq!(frame(press(Key::Tab), "海岸廳"), (None, String::new()));
+    assert_eq!(
+        frame(press(Key::Tab), "海岸廳"),
+        (None, String::new(), true)
+    );
     let mut commit = vec![Event::Ime(ImeEvent::Commit("海".into()))];
     commit.extend(press(Key::Enter));
-    assert_eq!(frame(commit, "海岸廳"), (None, "海".into()));
+    assert_eq!(frame(commit, "海岸廳"), (None, "海".into(), true));
+    assert_eq!(frame(press(Key::Tab), "海岸廳"), (None, "海".into(), false));
+    // 結果按鈕上的延遲提交和反向定位一起到達，不能將舊的候選文字送回搜尋欄。
+    let mut back = press(Key::Tab);
+    for event in &mut back {
+        if let Event::Key { modifiers, .. } = event {
+            *modifiers = Modifiers::SHIFT;
+        }
+    }
+    back.insert(0, Event::Ime(ImeEvent::Commit("舊".into())));
+    assert_eq!(frame(back, "海岸廳"), (None, "海".into(), false));
+    assert_eq!(frame(vec![], "海岸廳"), (None, "海".into(), true));
     assert_eq!(frame(press(Key::Enter), "海洋廳").0, None);
     assert_eq!(frame(press(Key::Enter), "海洋廳").0, Some(1));
 }
