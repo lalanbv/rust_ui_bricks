@@ -44,7 +44,7 @@ impl App {
             if frame.gl().is_none() {
                 return Err("需要原生 OpenGL 視窗".into());
             }
-            if !display.ready(ctx, &self.suite)? {
+            if !display.ready(ctx, &mut self.suite)? {
                 return Ok(());
             }
         }
@@ -63,7 +63,7 @@ impl App {
                 let image = egui::ColorImage::from_rgba_unmultiplied([WIDTH, HEIGHT], &bytes);
                 self.texture = Some(ctx.load_texture("bricks", image, Default::default()));
                 if let Some(display) = &mut self.display {
-                    display.request(ctx, &self.suite, bytes)?;
+                    display.request(ctx, &self.suite)?;
                 }
             }
             Step::Done => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
@@ -81,11 +81,13 @@ fn main() -> eframe::Result {
         "鏽磚 · egui",
         opts,
         Box::new(|_| {
+            let suite = Suite::new("Egui")?;
+            let display = suite.capturing().then(readback::Display::new);
             Ok(Box::new(App {
-                suite: Suite::new("Egui")?,
+                suite,
                 texture: None,
                 next: None,
-                display: std::env::var_os("BRICKS_EGUI_READBACK").map(readback::Display::new),
+                display,
             }))
         }),
     )

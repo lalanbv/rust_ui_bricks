@@ -49,7 +49,7 @@ exclude = ["dashboard"]
         yield path, (HOSTS.parent / path).read_bytes()
     for directory in ("src", "tests", "examples"):
         for name, source in rust_files(KIT, directory):
-            if name.startswith("examples/pair_") or name in {
+            if name.startswith(("examples/pair_", "src/acceptance/")) or name in {
                     "src/acceptance.rs", "src/zed.rs", "src/gtk.rs", "src/ice.rs",
                     "examples/inspect.rs", "examples/replay.rs"}:
                 continue

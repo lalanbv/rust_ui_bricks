@@ -53,6 +53,29 @@ impl Render for Desk {
     /// <summary>每次繪製都從事件轉換取得實際輸入，影像持有到下一次繪製。</summary>
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let slot = self.slot.clone();
+        // GPUI 在新一輪繪製前仍持有上一個完整場景，保留圖像直到繪製器已讀回。
+        #[cfg(feature = "gpui-readback")]
+        if self.suite.capturing() && self.suite.pending_frame().is_some() {
+            let result = window
+                .render_to_image()
+                .map_err(|e| e.to_string())
+                .and_then(|image| {
+                    let size = [image.width() as usize, image.height() as usize];
+                    self.suite
+                        .confirm_frame(size, window.scale_factor(), image.as_raw())
+                });
+            if let Err(e) = result {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
+        // 已完成的場景不再需要舊紋理。框架會延後回收仍由上一幀引用的圖集項目。
+        if let Some(previous) = self.picture.take()
+            && let Err(e) = window.drop_image(previous)
+        {
+            eprintln!("釋放舊圖失敗 {e}");
+            std::process::exit(1);
+        }
         match self.suite.paint_next(|e| {
             slot.take();
             window.dispatch_event(event(e), cx);
@@ -107,8 +130,14 @@ impl Render for Desk {
 /// <summary>只啟動一個 GPUI 視窗，結束時和其他宿主一樣由結果列判定完整性。</summary>
 fn main() -> Result<(), String> {
     let suite = Suite::new("Gpui")?;
+    #[cfg(not(feature = "gpui-readback"))]
+    if suite.capturing() {
+        return Err("需要 gpui-readback 功能才能讀回場景".into());
+    }
     zed::application().run(move |cx: &mut App| {
-        let bounds = Bounds::centered(None, size(px(WIDTH as f32), px(HEIGHT as f32)), cx);
+        let mut bounds = Bounds::centered(None, size(px(WIDTH as f32), px(HEIGHT as f32)), cx);
+        // 可用桌面為奇數點時，半點原點可能讓系統將內容兩端向外各取整。
+        bounds.origin = point(bounds.origin.x.floor(), bounds.origin.y.floor());
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),

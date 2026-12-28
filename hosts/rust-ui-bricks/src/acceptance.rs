@@ -1,4 +1,5 @@
 //! 逐項驅動圖鑑中的公開範例。只觀察繪製、可及性樹和輸出命令，驗收端不持有範例資料。
+pub mod readback;
 use crate::{
     Theme, View, catalog,
     components::COMPONENT_REGISTRY,
@@ -254,6 +255,8 @@ pub enum Step {
 }
 /// <summary>一次驗收只建立一個視窗，由框架的事件迴圈驅動。</summary>
 pub struct Suite {
+    directory: Option<std::path::PathBuf>,
+    readback: Option<readback::Request>,
     scene: Scene,
     cases: std::collections::VecDeque<Case>,
     tokens: std::collections::VecDeque<&'static str>,
@@ -283,6 +286,8 @@ impl Suite {
         }
         Ok(Self {
             scene,
+            directory: readback::output(host)?,
+            readback: None,
             cases: cases()?.into(),
             tokens: Default::default(),
             events: Default::default(),
@@ -312,12 +317,13 @@ impl Suite {
             return Err("畫布無內容".into());
         }
         let hash = fingerprint(&bytes);
+        let phase = if self.first.is_none() {
+            "before"
+        } else {
+            "after"
+        };
+        self.retain_source(phase, hash, &bytes);
         if let Some(root) = std::env::var_os("BRICKS_SNAPSHOTS") {
-            let phase = if self.first.is_none() {
-                "before"
-            } else {
-                "after"
-            };
             let name = format!("{}-{phase}.png", self.scene.id);
             crate::write_png(
                 std::path::Path::new(&root).join(name),
@@ -343,6 +349,9 @@ impl Suite {
     }
     /// <summary>等待宿主確認已經處理本幀。只有完整交付前後兩次畫面才會輸出通過記錄。</summary>
     pub fn advance(&mut self, received: Option<Input>) -> Result<Step, String> {
+        if self.readback.is_some() {
+            return Err("上一張畫面尚未完成核對".into());
+        }
         if received != self.pending.take() {
             return Err(format!("{} 宿主事件不符 {received:?}", self.scene.id));
         }

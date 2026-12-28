@@ -21,6 +21,8 @@ acceptance = ["catalog"]
 gtk = ["dep:gtk4"]
 iced = ["dep:iced"]
 gpui = ["dep:gpui", "dep:gpui_platform", "dep:image"]
+gpui-readback = ["gpui", "gpui_platform/test-support"]
+
 # 跨宿主診斷終點
 
 [dependencies]

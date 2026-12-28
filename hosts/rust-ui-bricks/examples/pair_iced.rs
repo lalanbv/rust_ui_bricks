@@ -12,14 +12,16 @@ use rust_ui_bricks::{
 
 #[derive(Debug, Clone)]
 enum Msg {
-    Frame,
+    Frame(iced::time::Instant),
     Deliver(Event),
+    Captured((&'static str, &'static str, u64), iced::window::Screenshot),
 }
 struct Desk {
     suite: Suite,
     picture: Handle,
     cursor: Point,
     waiting: bool,
+    posted: Option<iced::time::Instant>,
 }
 /// <summary>轉成宿主訊息後，按鈕必須配合前一次游標事件才能定位。</summary>
 fn event(input: Input) -> Event {
@@ -47,13 +49,44 @@ fn boot() -> Desk {
         picture: Handle::from_rgba(1, 1, vec![255; 4]),
         cursor: Point::ORIGIN,
         waiting: false,
+        posted: None,
     }
 }
 /// <summary>訊息送達前拒絕重複的繪圖通知，避免提前確認尚未處理的事件。</summary>
 fn update(app: &mut Desk, msg: Msg) -> Task<Msg> {
     let reply = match msg {
-        Msg::Frame if app.waiting => return Task::none(),
-        Msg::Frame => None,
+        // 佇列可能還有換圖前的重繪通知，以實際開始重繪的時間隔離前一幀。
+        Msg::Frame(at) if app.waiting || app.posted.is_some_and(|posted| at <= posted) => {
+            return Task::none();
+        }
+        Msg::Frame(_) if app.suite.capturing() && app.suite.pending_frame().is_some() => {
+            // 先讓新的影像參與一次繪製，再透過同一個視窗的軟體繪製器取回實體像素。
+            let Some(ticket) = app.suite.pending_frame() else {
+                fail("截圖缺少畫布".into());
+            };
+            app.waiting = true;
+            return iced::window::oldest().then(move |id| {
+                let Some(id) = id else {
+                    fail("視窗已關閉".into())
+                };
+                iced::window::screenshot(id).map(move |shot| Msg::Captured(ticket, shot))
+            });
+        }
+        Msg::Captured(ticket, image) => {
+            if !app.waiting || app.suite.pending_frame() != Some(ticket) {
+                fail("截圖與待驗畫布不符".into());
+            }
+            let size = [image.size.width as usize, image.size.height as usize];
+            if let Err(e) = app
+                .suite
+                .confirm_frame(size, image.scale_factor, &image.rgba)
+            {
+                fail(e);
+            }
+            app.waiting = false;
+            None
+        }
+        Msg::Frame(_) => None,
         Msg::Deliver(event) => {
             if let Event::Mouse(Mouse::CursorMoved { position }) = &event {
                 app.cursor = *position;
@@ -69,6 +102,7 @@ fn update(app: &mut Desk, msg: Msg) -> Task<Msg> {
         Ok(Step::Draw(pixels)) => {
             app.waiting = false;
             app.picture = Handle::from_rgba(WIDTH as u32, HEIGHT as u32, pixels);
+            app.posted = Some(iced::time::Instant::now());
             Task::none()
         }
         Ok(Step::Done) => iced::exit(),
@@ -84,6 +118,28 @@ fn main() -> iced::Result {
     iced::application(boot, update, view)
         .title("鏽磚 · iced")
         .window_size([WIDTH as f32, HEIGHT as f32])
-        .subscription(|_| iced::window::frames().map(|_| Msg::Frame))
+        .subscription(|_| iced::window::frames().map(Msg::Frame))
         .run()
+}
+
+/// <summary>在第一次交圖後刻意插入早到和同時刻的重繪訊息，只有較新的重繪能交付下一次操作。</summary>
+#[test]
+fn queued_frame_cannot_acknowledge_new_pixels() -> Result<(), String> {
+    let mut desk = boot();
+    desk.suite = Suite::new("驗收")?;
+    let first = iced::time::Instant::now();
+    let _ = update(&mut desk, Msg::Frame(first));
+    let posted = desk.posted.ok_or("未交圖")?;
+    for instant in [first, posted] {
+        let _ = update(&mut desk, Msg::Frame(instant));
+        assert!(desk.suite.pending_frame().is_some());
+        assert!(!desk.waiting);
+    }
+    let _ = update(
+        &mut desk,
+        Msg::Frame(posted + std::time::Duration::from_millis(1)),
+    );
+    assert!(desk.waiting);
+    assert!(desk.suite.pending_frame().is_none());
+    Ok(())
 }

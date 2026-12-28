@@ -27,7 +27,25 @@ function deliver(e) {
 
 /// <summary>繪製並逐點讀回 Rust 畫布，每次確認後才經由本機命令請求下一幀。</summary>
 async function run() {
-    await invoke("begin");
+    const capture = await invoke("begin", {width:innerWidth, height:innerHeight});
+    if (innerWidth < canvas.width || innerHeight < canvas.height) {
+        // 視窗尺寸回覆與頁面重排分開抵達，僅等待這一次調整。
+        await new Promise((resolve, reject) => {
+            const resized = () => {
+                if (innerWidth >= canvas.width && innerHeight >= canvas.height) {
+                    removeEventListener("resize", resized);
+                    clearTimeout(timeout);
+                    resolve();
+                }
+            };
+            const timeout = setTimeout(() => {
+                removeEventListener("resize", resized);
+                reject(new Error(`調整後視窗仍然過小 ${innerWidth}×${innerHeight}`));
+            }, 3000);
+            addEventListener("resize", resized);
+            resized();
+        });
+    }
     let event = null;
     for (;;) {
         const bytes = await invoke("send", {event, failure:null});
@@ -39,6 +57,15 @@ async function run() {
             const pixels = context.getImageData(0,0,canvas.width,canvas.height).data;
             for (let i=0; i<data.length; i++) {
                 if (pixels[i]!==data[i]) { throw new Error("畫布讀回不符 "+i); }
+            }
+            // 核對顯示區，並傳回瀏覽器實際讀到的像素，不回傳 Rust 給的輸入陣列。
+            const rect = canvas.getBoundingClientRect();
+            if (rect.x !== 0 || rect.y !== 0 || rect.width !== canvas.width ||
+                rect.height !== canvas.height || rect.right > innerWidth || rect.bottom > innerHeight) {
+                throw new Error(`畫布未完整顯示在視窗內 ${JSON.stringify(rect)}，視窗 ${innerWidth}×${innerHeight}`);
+            }
+            if (capture) {
+                await invoke("send", new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength));
             }
             event = null;
         } else {

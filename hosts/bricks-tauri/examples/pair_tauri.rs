@@ -5,7 +5,10 @@ use rust_ui_bricks::{
 };
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
-use tauri::{AppHandle, WebviewUrl, WebviewWindowBuilder, ipc::Response};
+use tauri::{
+    AppHandle, WebviewUrl, WebviewWindowBuilder,
+    ipc::{InvokeBody, Request, Response},
+};
 
 thread_local! {
     static SESSION:RefCell<Option<Suite>>=const{RefCell::new(None)};
@@ -44,21 +47,49 @@ impl From<Input> for Message {
         }
     }
 }
+/// <summary>系統裝飾可能佔去初始化高度。依網頁實際可用範圍補足內容，不假定固定標題列高度。</summary>
+fn content_size(width: u32, height: u32) -> Result<Option<tauri::LogicalSize<u32>>, String> {
+    let (w, h) = (WIDTH as u32, HEIGHT as u32);
+    let (dx, dy) = (w.saturating_sub(width), h.saturating_sub(height));
+    if dx > 128 || dy > 128 {
+        return Err("可用內容區過小，無法驗收".into());
+    }
+    Ok((dx != 0 || dy != 0).then(|| tauri::LogicalSize::new(w + dx, h + dy)))
+}
 /// <summary>本機頁面載入後，每次開啟一個全新的驗收回合。</summary>
 #[tauri::command]
-fn begin() -> Result<(), String> {
+fn begin(window: tauri::WebviewWindow, width: u32, height: u32) -> Result<bool, String> {
+    if let Some(size) = content_size(width, height)? {
+        window.set_size(size).map_err(|e| e.to_string())?;
+    }
     SESSION.with(|s| {
-        s.replace(Some(Suite::new("Tauri")?));
-        Ok(())
+        let suite = Suite::new("Tauri")?;
+        let capture = suite.capturing();
+        s.replace(Some(suite));
+        Ok(capture)
     })
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Delivery {
+    event: Option<Message>,
+    failure: Option<String>,
 }
 /// <summary>同一條主執行緒持有元件狀態。影像依長度辨認，短訊息是下一個語意事件。</summary>
 #[tauri::command]
-fn send(
-    app: AppHandle,
-    event: Option<Message>,
-    failure: Option<String>,
-) -> Result<Response, String> {
+fn send(app: AppHandle, request: Request<'_>) -> Result<Response, String> {
+    let Delivery { event, failure } = match request.body() {
+        InvokeBody::Json(value) => Delivery::deserialize(value).map_err(|e| e.to_string())?,
+        // 僅接收本次繪製後的固定尺寸畫布。檔名和輸出位置均由 Rust 驗收程式決定。
+        InvokeBody::Raw(pixels) => {
+            return SESSION.with(|s| {
+                let mut state = s.borrow_mut();
+                let suite = state.as_mut().ok_or("尚未開始驗收")?;
+                suite.confirm_frame([WIDTH, HEIGHT], 1., pixels)?;
+                Ok(Response::new(Vec::new()))
+            });
+        }
+    };
     if let Some(message) = failure {
         eprintln!("{message}");
         app.exit(1);
@@ -95,4 +126,22 @@ fn main() -> tauri::Result<()> {
             Ok(())
         })
         .run(tauri::generate_context!())
+}
+
+/// <summary>覆蓋實測的 32 點內容缺口、雙軸差異、無須調整及異常視窗，第二次回報完整時不再放大。</summary>
+#[test]
+fn fit_measured_content_once() -> Result<(), String> {
+    assert_eq!(
+        content_size(560, 588)?,
+        Some(tauri::LogicalSize::new(560, 652))
+    );
+    assert_eq!(
+        content_size(544, 610)?,
+        Some(tauri::LogicalSize::new(576, 630))
+    );
+    assert_eq!(content_size(560, 620)?, None);
+    assert_eq!(content_size(600, 640)?, None);
+    assert!(content_size(560, 0).is_err());
+    assert!(content_size(431, 620).is_err());
+    Ok(())
 }

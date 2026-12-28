@@ -94,7 +94,8 @@ def run(directory, dark, host, binary, shots):
     env = os.environ.copy()
     env.pop("BRICKS_DARK", None)
     env.pop("BRICKS_SNAPSHOTS", None)
-    env.pop("BRICKS_EGUI_READBACK", None)
+    for backend in HOSTS:
+        env.pop(f"BRICKS_{backend.upper()}_READBACK", None)
     if env.get("BRICKS_TEST_LIBS"):
         env["DYLD_LIBRARY_PATH"] = env["BRICKS_TEST_LIBS"]
     if dark:
