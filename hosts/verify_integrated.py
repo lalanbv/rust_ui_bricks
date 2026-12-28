@@ -11,6 +11,7 @@ import verify_latency
 import verify_pressure
 import verify_scenarios
 import verify_support
+import verify_web_sync
 import verify_windows
 
 ROOT = Path(__file__).resolve().parent
@@ -289,6 +290,7 @@ def verify():
     print(f"核心案例 {len(scenarios)} 項的來源、具名重播與四種呈現軌跡核對相符")
     lifecycle(read("lifecycle"))
     desktop(read("desktop"))
+    verify_web_sync.verify(read("web-sync"))
     allocations(read("allocations"))
     probes = (EVIDENCE / "core-macos-arm64.txt").read_text(encoding="utf-8").splitlines()
     check([row for row in probes if row.startswith("[0GC PROOF] ")] == read("allocations").splitlines()[:-1],

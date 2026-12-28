@@ -28,6 +28,21 @@ from verify_preview import BASE, EVIDENCE, verify_core, verify_gallery
 class IntegratedEvidenceTest(unittest.TestCase):
     """<summary>確定本輪驗收器會拒絕偽造的零配置或重複視窗結案。</summary>"""
 
+    def test_web_sync_rejects_incomplete_recovery(self):
+        """<summary>不能多查、換票、假裝讀回、偷換穩定版或漏記原生銷毀。</summary>"""
+        original = verify_integrated.read("web-sync")
+        verify = verify_integrated.verify_web_sync.verify
+        verify(original)
+        for before, after in (
+            ("安裝查詢狀態 頁 1 請求 1", "安裝查詢狀態 頁 1 請求 1\n安裝查詢狀態 頁 1 請求 1"),
+            ("安裝停止修改 頁 1 請求 6", "安裝停止修改 頁 1 請求 7"),
+            ("安裝讀回", "安裝完成"),
+            ("安裝起點 頁 2 基準 6", "安裝起點 頁 2 基準 7"),
+            ("未結案 0", "未結案 1"),
+        ):
+            with self.subTest(before=before), self.assertRaises(ValueError):
+                verify(original.replace(before, after, 1))
+
     def test_scenario_fingerprint_and_ownership(self):
         """<summary>單一測試可支援多個不同情境，但不能改掛目標、複製結果或沿用換版前紀錄。</summary>"""
         original = verify_scenarios.REPORT.read_text(encoding="utf-8")
