@@ -172,7 +172,7 @@ case ${1:-} in
         python3 -B hosts/kit.py
         ;;
     verify-svg)
-        python3 -B hosts/verify_vectors.py
+        python3 -B hosts/verify_vectors.py "${@:2}"
         ;;
     mac-kit|mac-preview)
         cargo build --manifest-path hosts/Cargo.toml --locked -p rust-ui-bricks --features catalog --example egui_bento -q

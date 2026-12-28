@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import time
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
@@ -15,12 +16,30 @@ import verify_integrated
 LOGOS = kit.HOSTS.parent / "assets/logo"
 
 
-def replay(program, *args, static=False):
+def wait_for_idle():
+    """<summary>只在要求時檢查 macOS 的閒置時長。逾時或取不到數值便停止，不喚醒螢幕或操作其他應用。</summary>"""
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        # 只取本機輸入裝置的閒置計數，不擷取事件或記錄裝置資料。
+        data = subprocess.check_output(["/usr/sbin/ioreg", "-r", "-c", "IOHIDSystem", "-d", "1"],
+                                       text=True, timeout=3)
+        values = re.findall(r'^\s*"HIDIdleTime"\s*=\s*(\d+)\s*$', data, re.M)
+        if not values:
+            raise ValueError("讀不到桌面閒置時間，取消開窗")
+        if min(map(int, values)) >= 8_000_000_000:
+            return
+        time.sleep(1)
+    raise TimeoutError("等待桌面閒置逾時，取消開窗")
+
+
+def replay(program, *args, static=False, wait_idle=False):
     """<summary>限定視窗存活時間。靜態檔案只接受明確的無動畫回覆，崩潰或逾時一律失敗。</summary>"""
     # 程序未留下擷取結果時也要能定位該輪的執行檔、操作與輸入，不輸出私人目錄。
     context = " ".join(Path(value).name for value in (program, *args))
     # 只重開明確回報失焦的播放視窗。保留每次失敗，禁止拼接兩個程序的影格。
     for attempt in range(1, 4):
+        if wait_idle:
+            wait_for_idle()
         result = subprocess.run([program, *args], text=True, capture_output=True, timeout=30)
         if (result.returncode != 1 or static or attempt == 3 or
                 args[:1] not in (("--check-animation",), ("--check-svg",)) or
@@ -39,7 +58,7 @@ def replay(program, *args, static=False):
     return result.stdout.strip()
 
 
-def compare(program, work):
+def compare(program, work, *, wait_idle=False):
     """<summary>兩份應用各自比對同一套已審查畫面，避免兩者同時改變仍誤判通過。</summary>"""
     for width, pages in ((1180, "home board catalog dashboard records settings studio"),
                          (450, "catalog records settings")):
@@ -48,13 +67,13 @@ def compare(program, work):
             target = work / name
             action = "--capture-narrow" if width == 450 else "--capture-page"
             args = ["--capture"] if page == "home" else [action, page]
-            replay(program, *args, target)
+            replay(program, *args, target, wait_idle=wait_idle)
             if target.read_bytes() != (kit.HOSTS / "evidence/egui" / name).read_bytes():
                 raise ValueError(f"交付畫面與基準不符 {name}")
             print(f"比對通過 {name}", file=sys.stderr)
 
 
-def verify(work, *, captures_only=False):
+def verify(work, *, captures_only=False, wait_idle=False):
     """<summary>先鎖版重建，再產生原始碼裡沒有的不同週期、半徑和配色，防止預設圖誤判成功。</summary>"""
     with redirect_stdout(sys.stderr):
         kit.verify_pair(kit.OUTPUT)
@@ -80,14 +99,14 @@ def verify(work, *, captures_only=False):
     for origin, program in (("mac", app / "Contents/MacOS" / mac_preview.BINARY), ("starter", binary)):
         lines.append(f"測試來源 {origin}")
         if not captures_only:
-            lines.append(replay(program, "--check-animation"))
+            lines.append(replay(program, "--check-animation", wait_idle=wait_idle))
             for path in (fresh, *(LOGOS / name for name in verify_integrated.ANIMATED_LOGOS)):
                 lines.append(f"測試檔案 {path.name}")
-                lines.append(replay(program, "--check-svg", path))
-        lines.append(replay(program, "--check-svg", LOGOS / "mark-mono.svg", static=True))
+                lines.append(replay(program, "--check-svg", path, wait_idle=wait_idle))
+        lines.append(replay(program, "--check-svg", LOGOS / "mark-mono.svg", static=True, wait_idle=wait_idle))
         folder = work / origin
         folder.mkdir()
-        compare(program, folder)
+        compare(program, folder, wait_idle=wait_idle)
     report = "\n".join(lines)
     if captures_only:
         report = "只核對取樣、靜態拒收與兩組畫面，未驗證前景播放\n" + report
@@ -99,7 +118,8 @@ def verify(work, *, captures_only=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--wait-idle", action="store_true", help="每次開窗前等待 macOS 閒置八秒，最多等一分鐘")
     parser.add_argument("--captures-only", action="store_true", help="產出獨立取樣紀錄，無法取代完整播放驗收")
     args = parser.parse_args()
     with TemporaryDirectory(prefix="bricks-verify-") as tmp:
-        verify(Path(tmp).resolve(), captures_only=args.captures_only)
+        verify(Path(tmp).resolve(), captures_only=args.captures_only, wait_idle=args.wait_idle)

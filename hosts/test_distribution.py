@@ -365,6 +365,26 @@ class IntegratedEvidenceTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "尺寸或格式"):
                 verify_display.verify(report, root)
 
+    def test_idle_precedes_each_window(self):
+        """<summary>首次播放及失焦重開前均須確認閒置。無法核對或逾時時不得啟動視窗。</summary>"""
+        busy = '    "HIDIdleTime" = 7999999999'
+        idle = '    "HIDIdleTime" = 8000000000'
+        lost = CompletedProcess(["preview"], 1, "", 'Error: "標誌未在前景完成播放，焦點 Some(false)，時間 1s，已讀取 1 幀"')
+        ok = CompletedProcess(["preview"], 0, "完整", "")
+        with patch.object(verify_vectors.subprocess, "check_output", side_effect=[idle+"\n"+busy, idle, idle]) as reads, \
+                patch.object(verify_vectors.time, "sleep") as sleep, \
+                patch.object(verify_vectors.subprocess, "run", side_effect=[lost, ok]) as starts:
+            self.assertEqual(verify_vectors.replay("preview", "--check-animation", wait_idle=True), "完整")
+            self.assertEqual((reads.call_count, sleep.call_count, starts.call_count), (3, 1, 2))
+        with patch.object(verify_vectors.subprocess, "run") as starts:
+            with patch.object(verify_vectors.subprocess, "check_output", return_value='    "HIDIdleTime" = -1'):
+                with self.assertRaisesRegex(ValueError, "閒置時間"):
+                    verify_vectors.replay("preview", "--capture", wait_idle=True)
+            with patch.object(verify_vectors.time, "monotonic", side_effect=[0, 60]):
+                with self.assertRaisesRegex(TimeoutError, "等待桌面"):
+                    verify_vectors.replay("preview", "--check-svg", "logo.svg", wait_idle=True)
+            starts.assert_not_called()
+
     def test_focus_restart_needs_a_whole_new_run(self):
         """<summary>只有明確失焦會重試，最多三次。任一次實際輸出錯誤都立即停止。</summary>"""
         lost = CompletedProcess(["preview"], 1, "部分畫面", 'Error: "標誌未在前景完成播放，焦點 Some(false)，時間 1.108714292s，已讀取 1 幀"')
