@@ -52,6 +52,8 @@ def check(name, expected, *args, binary_path=None):
             doc = json.loads((directory / "settings.json").read_text(encoding="utf-8"))
             if doc["version"] != 1 or doc["station"] != 8 or not doc["name"].strip():
                 raise SystemExit(f"{name} 儲存結果錯誤")
+            if "--probe-layout" in args and doc["name"] == "重排保留草稿":
+                raise SystemExit(f"{name} 重排時誤存草稿")
             if doc["radius"] != "sharp" or doc["density"] != "compact":
                 raise SystemExit(f"{name} 單選控制項回填不一致")
             print("已讀回港區設定、直角及緊湊間距", flush=True)

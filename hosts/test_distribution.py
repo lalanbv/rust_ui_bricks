@@ -43,6 +43,21 @@ class IntegratedEvidenceTest(unittest.TestCase):
             with self.subTest(before=before), self.assertRaises(ValueError):
                 verify(original.replace(before, after, 1))
 
+    def test_web_sync_rejects_stale_pane_and_unfinished_close(self):
+        """<summary>刪除舊票拒收、重複請求、換版、提前接手和遺漏撤銷都不得通過。</summary>"""
+        original = verify_integrated.read("web-sync")
+        verify = verify_integrated.verify_web_sync.verify
+        verify(original)
+        for before, after in (
+            ("操作區 3 拒絕已卸載節點的確認\n", ""),
+            ("操作區 4 新基準 請求 11", "操作區 4 新基準 請求 9"),
+            ("操作區 4 已安裝 窄窗 false 發布 8", "操作區 4 已安裝 窄窗 false 發布 9"),
+            ("操作區 4 保留下一輪 5", "操作區 5 已安裝 窄窗 true 發布 8"),
+            ("操作區 關閉已撤銷接手、掛載等待與輸入\n", ""),
+        ):
+            with self.subTest(before=before), self.assertRaises(ValueError):
+                verify(original.replace(before, after, 1))
+
     def test_scenario_fingerprint_and_ownership(self):
         """<summary>單一測試可支援多個不同情境，但不能改掛目標、複製結果或沿用換版前紀錄。</summary>"""
         original = verify_scenarios.REPORT.read_text(encoding="utf-8")

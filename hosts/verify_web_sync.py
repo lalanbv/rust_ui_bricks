@@ -20,6 +20,10 @@ def cases():
 
 def verify(text):
     """<summary>第一頁補確認一次，換色時沉默，下一頁恢復相同基準並取回原回覆，最後再換色。</summary>"""
+    text, marker, layout = text.partition("寬窄窗交接\n")
+    if not marker:
+        raise ValueError("缺少寬窄窗交接")
+    verify_layout(layout)
     sections = text.split("劇本 ")
     scenarios = cases()
     if len(sections) != 3 or sections[0] or len(scenarios) != 2:
@@ -46,9 +50,43 @@ def verify(text):
             "視窗結案 原生銷毀 世代 1 資源 3 訂閱 0 未結案 0",
         ]
         transitions = [line for line in log.splitlines()
-                       if line.startswith(("安裝", "視窗結案", "第一個目標", "兩個目標"))]
+                       if line.startswith(("安裝", "操作區", "視窗結案", "第一個目標", "兩個目標"))]
         if transitions != expected or not log.endswith(expected[-1] + "\n"):
             raise ValueError(f"{name} 網頁查詢、恢復或原生關窗順序錯誤 {transitions}")
+
+
+def verify_layout(text):
+    """<summary>新區不能接收舊區確認。兩次換位沿用最後發布，第三次只有預留和撤銷。</summary>"""
+    sections = text.split("劇本 ")
+    scenarios = cases()
+    if len(sections) != 3 or sections[0] or len(scenarios) != 2:
+        raise ValueError("缺少操作區重排情境")
+    for (name, required, _), section in zip(scenarios, sections[1:]):
+        title, _, log = section.partition("\n")
+        if title != name or any(marker not in log for marker in required):
+            raise ValueError(f"{name} 換位前的操作或重載結果不全")
+        smoke.validate_close(name, log)
+        request, revision = (9, 8) if name == "tauri_settings" else (5, 3)
+        expected = [
+            RELOAD,
+            "操作區 2 編輯器已確認，要求窄窗",
+            "操作區 2 保留下一輪 3",
+            f"操作區 3 新基準 請求 {request} 發布 {revision}",
+            "操作區 3 拒絕已卸載節點的確認",
+            f"操作區 3 已安裝 窄窗 true 發布 {revision}",
+            "操作區 3 保留下一輪 4",
+            f"操作區 4 新基準 請求 {request + 2} 發布 {revision}",
+            "操作區 4 拒絕已卸載節點的確認",
+            f"操作區 4 已安裝 窄窗 false 發布 {revision}",
+            COMPLETE,
+            "操作區 4 保留下一輪 5",
+            "操作區 關閉已撤銷接手、掛載等待與輸入",
+            "視窗結案 原生銷毀 世代 1 資源 3 訂閱 0 未結案 0",
+        ]
+        transitions = [line for line in log.splitlines()
+                       if line.startswith(("安裝", "操作區", "視窗結案", "第一個目標", "兩個目標"))]
+        if transitions != expected or not log.endswith(expected[-1] + "\n"):
+            raise ValueError(f"{name} 操作區替換或關窗順序錯誤 {transitions}")
 
 
 def compare_pairs(directory):
@@ -69,10 +107,14 @@ def run(directory, record):
     logs = []
     for name, required, args in cases():
         normal = smoke.check(name, required, *args)
-        if any(row.startswith("安裝") for row in normal.splitlines()):
+        if any(row.startswith(("安裝", "操作區")) for row in normal.splitlines()):
             raise ValueError(f"{name} 一般劇本進入故障測試")
         probe = smoke.check(name, required, *args, "--probe-sync")
         logs.append(f"劇本 {name}\n{probe}")
+    logs.append("寬窄窗交接\n")
+    for name, required, args in cases():
+        resize = smoke.check(name, required, *args, "--probe-layout")
+        logs.append(f"劇本 {name}\n{resize}")
     report = "".join(logs)
     verify(report)
     compare_pairs(directory)
@@ -83,7 +125,7 @@ def run(directory, record):
             temporary = Path(scratch) / REPORT.name
             temporary.write_text(report, encoding="utf-8")
             temporary.replace(REPORT)
-    print("網頁驗收通過，兩個一般視窗、兩個故障視窗、178 次共用畫布配對")
+    print("網頁驗收通過，兩個一般視窗、兩個故障視窗、兩個重排視窗、178 次共用畫布配對")
 
 
 if __name__ == "__main__":
