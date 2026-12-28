@@ -241,7 +241,14 @@ impl<T: Copy, const N: usize> DialogStack<T, N> {
             .input
             .is_some_and(|id| self.last_outside.is_some_and(|last| id.raw() <= last.raw()))
         {
-            self.backdrop(t, None);
+            if input.reason == DismissReason::BackdropClick
+                && self
+                    .arbiter
+                    .top()
+                    .is_some_and(|r| r.backdrop_down_serial == input.pointer)
+            {
+                self.backdrop(t, None);
+            }
             return false;
         }
         true

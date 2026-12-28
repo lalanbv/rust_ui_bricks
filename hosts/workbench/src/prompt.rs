@@ -5,8 +5,8 @@ use bricks_behavior::{
     DismissPolicy, DismissReason, FocusScope, LayerClass, Modality, OpenOverlayRequest,
     OverlayKind, ScrollPolicy,
     overlay::dialog::{
-        Content, DialogDismiss, DialogTicket, DismissOutcome, FocusChoices, Origin, OverlayStack,
-        ReleaseRoute, Restore,
+        Content, DialogDismiss, DialogTicket, DismissOutcome, DismissReport, FocusChoices, Origin,
+        OverlayStack, ReleaseRoute, Restore,
     },
 };
 use bricks_tokens::{GeometryRevision, MountId, OverlayId};
@@ -112,13 +112,18 @@ impl Prompts {
     pub(super) fn finish(&mut self, id: PromptId, answer: bool) -> Result<(), BricksError> {
         let key = id.0;
         let input = DialogDismiss {
-            reason: DismissReason::Programmatic,
+            reason: if answer {
+                DismissReason::Programmatic
+            } else {
+                DismissReason::Cancel
+            },
             input: None,
             pointer: None,
             geometry: GeometryRevision::try_from(1)?,
             composing: false,
         };
-        if self.stack.request(key, input, answer)? != DismissOutcome::Accepted
+        if self.stack.request_checked(key, input, answer)?
+            != DismissReport::Current(DismissOutcome::Accepted)
             || self
                 .stack
                 .take_intent(key)

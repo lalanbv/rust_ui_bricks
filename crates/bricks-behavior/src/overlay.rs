@@ -70,6 +70,7 @@ pub enum DismissReason {
     ForceUnmount,
     Back,
     ScrollThreshold,
+    Cancel,
 }
 
 impl DismissReason {
@@ -90,6 +91,7 @@ impl DismissReason {
             Self::ForceUnmount => 5,
             Self::Back => 6,
             Self::ScrollThreshold => 7,
+            Self::Cancel => 8,
         }
     }
 }
@@ -424,6 +426,8 @@ impl<const MAX_OVERLAYS: usize> OverlayArbiter<MAX_OVERLAYS> {
         let down_serial = if reason == DismissReason::BackdropClick {
             self.stack[idx]
                 .as_mut()
+                // 舊版面的另一個指標可能在新按下之後才放開，只消耗同一捕捉。
+                .filter(|record| record.backdrop_down_serial == pointer_serial)
                 .and_then(|record| record.backdrop_down_serial.take())
         } else {
             None
@@ -440,7 +444,10 @@ impl<const MAX_OVERLAYS: usize> OverlayArbiter<MAX_OVERLAYS> {
 
         // 中文組字期間的 Escape 交給輸入法，不視為關閉彈層
         // 先確認最上層資格。提示退出後仍須攔住同一次按鍵向父層冒泡。
-        let exit_key = matches!(reason, DismissReason::Escape | DismissReason::Back);
+        let exit_key = matches!(
+            reason,
+            DismissReason::Escape | DismissReason::Back | DismissReason::Cancel
+        );
         if exit_key
             && (composing
                 || idx + 1 != self.len

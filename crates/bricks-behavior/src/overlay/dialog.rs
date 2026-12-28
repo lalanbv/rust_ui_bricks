@@ -59,6 +59,13 @@ pub enum DismissOutcome {
     Accepted,
 }
 
+/// <summary>查詢幾何過期與一般政策忽略有不同含義。過期輸入不可套用於重排後的新位置。</summary>
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DismissReport {
+    StaleGeometry,
+    Current(DismissOutcome),
+}
+
 /// <summary>關閉時凍結的應用命令。消費後不會再被強制卸載或動畫回呼送出。</summary>
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct DialogIntent<T: Copy> {
@@ -314,6 +321,40 @@ impl<T: Copy, const N: usize> DialogStack<T, N> {
         true
     }
 
+    /// <summary>只有仍與來源相連的世代能接收量測。交接後的動畫只可歸還資源。</summary>
+    pub fn geometry(&self, key: DialogTicket) -> Option<GeometryRevision> {
+        let s = self.slots[self.index(key)?].as_ref()?;
+        if matches!(
+            s.phase,
+            DialogPhase::Preparing
+                | DialogPhase::Entering
+                | DialogPhase::Open
+                | DialogPhase::ClosePending
+        ) {
+            return Some(s.record.geometry_revision);
+        }
+        None
+    }
+
+    /// <summary>共享同一次仲裁，在任何政策變動前核對精確世代。只有依靠命中或捲動幾何的請求才可回報版次過期。</summary>
+    pub fn request_checked(
+        &mut self,
+        key: DialogTicket,
+        input: DialogDismiss,
+        value: T,
+    ) -> Result<DismissReport, BricksError> {
+        let stale = input.reason.is_geometry_dependent()
+            && self
+                .geometry(key)
+                .is_some_and(|current| current != input.geometry);
+        // 仍經既有入口消耗匹配的放開事件，避免下一次誤用已失效的按下。
+        let outcome = self.request(key, input, value)?;
+        if stale {
+            return Ok(DismissReport::StaleGeometry);
+        }
+        Ok(DismissReport::Current(outcome))
+    }
+
     /// <summary>原生按鍵、遮罩、內容按鈕及程式關閉共用仲裁。外部強制卸載走 force。</summary>
     pub fn request(
         &mut self,
@@ -378,21 +419,27 @@ impl<T: Copy, const N: usize> DialogStack<T, N> {
 
     /// <summary>重排必須推進幾何版次，舊遮罩按下的資格不能跨版次保留。</summary>
     pub fn advance_geometry(&mut self, key: DialogTicket, next: GeometryRevision) -> bool {
-        if !matches!(
-            self.phase(key),
-            Some(DialogPhase::Open | DialogPhase::ClosePending)
-        ) {
-            return false;
-        }
-        if !self.arbiter.advance_geometry(key.open, next) {
-            return false;
-        }
         let Some(i) = self.index(key) else {
             return false;
         };
         let Some(slot) = self.slots[i].as_mut() else {
             return false;
         };
+        if !next.is_valid() || next <= slot.record.geometry_revision {
+            return false;
+        }
+        // 首次顯示前尚無互動記錄。撤回先前的定位確認，使下一次啟動必須等待新版量測。
+        match slot.phase {
+            DialogPhase::Preparing | DialogPhase::Entering => {
+                slot.phase = DialogPhase::Preparing;
+            }
+            DialogPhase::Open | DialogPhase::ClosePending => {
+                if !self.arbiter.advance_geometry(key.open, next) {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
         slot.record.geometry_revision = next;
         slot.policy.reflow = None;
         if slot.phase == DialogPhase::ClosePending

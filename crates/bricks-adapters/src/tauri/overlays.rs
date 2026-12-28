@@ -1,6 +1,7 @@
 //! 頁面原生端擁有一個互動堆疊。每頁最多八個在途世代，業務值只保存原生端的動作識別。
 use super::{BricksError, PageId, TauriBridge, TauriBridgePhase};
-use bricks_behavior::overlay::dialog::OverlayStack;
+use bricks_behavior::overlay::dialog::{Authority, DialogTicket, OverlayStack};
+use bricks_tokens::{GeometryRevision, MountId};
 
 pub type PageOverlays = OverlayStack<u64, 8>;
 
@@ -23,6 +24,30 @@ impl<const N: usize> TauriBridge<N> {
         self.overlays
             .as_mut()
             .ok_or_else(|| BricksError::stale("tauri.overlay_missing"))
+    }
+
+    /// <summary>訊息標頭驗證後才接收首次定位。舊頁、其他掛載、同號重開、原生面板和過期尺寸都不能進入可見狀態。</summary>
+    pub fn accept_overlay_position(
+        &mut self,
+        page: PageId,
+        source: MountId,
+        ticket: DialogTicket,
+        revision: GeometryRevision,
+    ) -> bool {
+        // 回覆不建立堆疊，尤其不能替重載後的新頁重新開啟任何彈層。
+        if self.overlay_page != Some(page)
+            || self.active_page_id() != Some(page)
+            || self.phase != TauriBridgePhase::Stable
+            || self.stable_pub.is_none()
+        {
+            return false;
+        }
+        let Some(s) = self.overlays.as_mut() else {
+            return false;
+        };
+        s.route(ticket)
+            .is_some_and(|r| r.authority == Authority::Web && r.source == source)
+            && s.positioned(ticket, revision)
     }
 
     /// <summary>僅原生清理流程可借用封存中的舊堆疊。取回已核准的動作一次，不能重新開啟、聚焦或向新頁重送。</summary>

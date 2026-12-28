@@ -438,7 +438,7 @@ fn displaced_view_and_stale_callbacks_cannot_confirm() -> Result<(), BricksError
     Ok(())
 }
 
-/// <summary>OVL-K、OVL-26。交替的兩個尺寸未得到實際確認時回退，已有同形狀的合格計畫時只沿用矩形，重發當輪投影。</summary>
+/// <summary>API-38、LC-51、OVL-K、OVL-26。交替的兩個尺寸未得到實際確認時回退，已有同形狀的合格計畫時只沿用矩形，重發當輪投影。</summary>
 #[test]
 fn oscillation_reuses_only_matching_confirmed_geometry() -> Result<(), BricksError> {
     for acknowledge in [true, false] {
@@ -454,9 +454,34 @@ fn oscillation_reuses_only_matching_confirmed_geometry() -> Result<(), BricksErr
             ));
         }
         assert!(s.advance_geometry(space.open, GeometryRevision::try_from(2)?));
-        let _ = project(layout.measured(&s, frame(space, 2)?, policy(), [160, 180])?)?;
+        let alternate = AnchorFrame::new(
+            reading(space, 2, rect(100, 100, 110, 30))?,
+            reading(space, 2, rect(0, 0, 400, 300))?,
+            [8; 4],
+        )?;
+        let second = project(layout.measured(&s, alternate, policy(), [160, 180])?)?;
+        assert!(
+            layout
+                .measured(&s, frame(space, 1)?, policy(), [160, 80])
+                .is_err()
+        );
+        assert!(
+            layout
+                .acknowledge(&s, p, reading(space, 1, p.plan().rect)?)
+                .is_err()
+        );
         assert!(s.advance_geometry(space.open, GeometryRevision::try_from(3)?));
         let step = layout.measured(&s, frame(space, 3)?, policy(), [160, 80])?;
+        assert!(
+            layout
+                .measured(&s, alternate, policy(), [160, 180])
+                .is_err()
+        );
+        assert!(
+            layout
+                .acknowledge(&s, second, reading(space, 2, second.plan().rect)?)
+                .is_err()
+        );
         if acknowledge {
             let next = project(step)?;
             assert_eq!(
@@ -570,5 +595,110 @@ fn alternating_confirmed_sizes_remain_usable() -> Result<(), BricksError> {
             LayoutStep::Confirmed(_)
         ));
     }
+    Ok(())
+}
+
+/// <summary>API-36、INV-41。以固定種子重排偏好查詢，逐個比對完整計畫。先前查詢順序不可污染同分與鏡像解。</summary>
+#[test]
+fn shuffled_preferences_are_independent_of_prior_layouts() -> Result<(), BricksError> {
+    let mut seed = 20261228u32;
+    let mut indices = core::array::from_fn::<_, 12, _>(|n| n);
+    for direction in [Direction::Ltr, Direction::Rtl] {
+        for last in [
+            None,
+            Some(Placement::LeftCenter),
+            Some(Placement::BottomEnd),
+        ] {
+            let base = sample()?;
+            let query = |preferred| {
+                compute_oriented(
+                    FloatingMiddlewareInput { preferred, ..base },
+                    direction,
+                    last,
+                )
+            };
+            let expected = Placement::ALL_TWELVE.map(query);
+            for _ in 0..32 {
+                // 無外部亂數相依，三種核心執行目標重播同一組排列。
+                for n in (1..indices.len()).rev() {
+                    seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+                    indices.swap(n, (seed as usize) % (n + 1));
+                }
+                for i in indices {
+                    let plan = query(Placement::ALL_TWELVE[i]);
+                    assert_eq!(plan, expected[i]);
+                    assert!(plan.rect.width > 0 && plan.rect.height > 0);
+                    assert_eq!(plan.geometry_revision, base.geometry_revision);
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// <summary>API-37、LC-50。四角的長句依 100% 與 200% 字級換行。扣掉軟鍵盤後若低於最小可讀區，選單禁止自動轉成抽屜。</summary>
+#[test]
+fn translated_corner_menu_keeps_its_safe_area_or_declines() -> Result<(), BricksError> {
+    let (mut placed, mut declined) = (0, 0);
+    for direction in [Direction::Ltr, Direction::Rtl] {
+        for scale in [1, 2] {
+            for height in [300, 172, 100] {
+                for x in [8, 356] {
+                    for y in [8, height - 30] {
+                        let mut stack = Stack::new();
+                        let space = open(&mut stack, 1)?;
+                        let mut layout = AnchorLayout::attach(&mut stack, space)?;
+                        let view = AnchorFrame::new(
+                            reading(space, 1, rect(x, y, 36, 22))?,
+                            reading(space, 1, rect(0, 0, 400, 300))?,
+                            [8; 4],
+                        )?
+                        .clip(reading(
+                            space,
+                            1,
+                            rect(0, 0, 400, height - 8),
+                        )?)?;
+                        assert_eq!(view.viewport(), rect(8, 8, 384, height - 16));
+                        let policy = AnchorPolicy {
+                            direction,
+                            minimum: [100 * scale, 60 * scale],
+                            ..policy()
+                        };
+                        // 模擬量測器先回報單行理想尺寸，再在允許的捲動區內換行。
+                        let mut step =
+                            layout.measured(&stack, view, policy, [512 * scale, 120 * scale])?;
+                        if let LayoutStep::Remeasure(ticket) = step {
+                            step = layout.corrected(&stack, ticket, ticket.maximum())?;
+                            assert!(layout.corrected(&stack, ticket, ticket.maximum()).is_err());
+                        }
+                        if scale == 2 && height == 100 {
+                            assert_eq!(step, LayoutStep::Fallback(Fallback::NoSpace));
+                            assert_eq!(
+                                Fallback::NoSpace.alternative(OverlayKind::Menu, false),
+                                Alternative::Reject
+                            );
+                            declined += 1;
+                        } else {
+                            let p = project(step)?;
+                            let r = p.plan().rect;
+                            assert!(
+                                r.x >= 8
+                                    && r.y >= 8
+                                    && r.right() <= 392
+                                    && r.bottom() <= height - 8
+                            );
+                            assert!(r.width >= policy.minimum[0] && r.height >= policy.minimum[1]);
+                            assert!(matches!(
+                                layout.acknowledge(&stack, p, reading(space, 1, r)?)?,
+                                LayoutStep::Confirmed(_)
+                            ));
+                            placed += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!((placed, declined), (40, 8));
     Ok(())
 }
