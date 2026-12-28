@@ -55,11 +55,11 @@ impl BoardFile {
         if bytes.len() as u64 > MAX_BYTES {
             return Err(BricksError::invalid("board.too_large"));
         }
-        let _lock = lock_file(&self.dir, &format!("{}.lock", self.name))?;
+        let lock = lock_file(&self.dir, &format!("{}.lock", self.name))?;
         if read(&self.dir.join(&self.name))? != self.baseline {
             return Err(BricksError::stale("storage.conflict"));
         }
-        replace_file(&self.dir, &self.name, &bytes)?;
+        replace_file(&self.dir, &self.name, &bytes, &lock)?;
         self.baseline = Some(bytes);
         self.rows = Some(rows.to_vec());
         Ok(())

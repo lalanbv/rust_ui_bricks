@@ -11,6 +11,9 @@ use std::{
 };
 use tempfile::NamedTempFile;
 mod board;
+#[cfg(test)]
+mod interruption;
+mod staging;
 pub use board::BoardFile;
 
 /// <summary>將檔案錯誤收斂為穩定代碼，避免把輸入內容帶入診斷。</summary>
@@ -59,27 +62,36 @@ pub fn load(dir: &Path) -> Result<Option<WorkspaceSettings>, BricksError> {
 /// <summary>由呼叫端持有鎖至正式檔案替換完成。設定與各工作台使用不同的鎖。</summary>
 fn lock_file(dir: &Path, name: &str) -> Result<File, BricksError> {
     fs::create_dir_all(dir).map_err(io_error)?;
+    let path = dir.join(name);
+    staging::check_lock(&path, None).map_err(io_error)?;
     let lock = File::options()
         .create(true)
         .truncate(false)
         .read(true)
         .write(true)
-        .open(dir.join(name))
+        .open(&path)
         .map_err(io_error)?;
     lock.try_lock().map_err(|error| match error {
         fs::TryLockError::WouldBlock => BricksError::action_busy("storage.busy"),
         fs::TryLockError::Error(error) => io_error(error),
     })?;
+    staging::check_lock(&path, Some(&lock)).map_err(io_error)?;
     Ok(lock)
 }
 
 /// <summary>先同步同目錄的暫存檔，只有完整寫入後才替換正式資料。</summary>
-fn replace_file(dir: &Path, name: &str, bytes: &[u8]) -> Result<(), BricksError> {
-    let mut temp = NamedTempFile::new_in(dir).map_err(io_error)?;
+fn replace_file(dir: &Path, name: &str, bytes: &[u8], lock: &File) -> Result<(), BricksError> {
+    let mut temp = staging::begin(dir, name, lock).map_err(io_error)?;
+    #[cfg(test)]
+    interruption::before_write(&mut temp, bytes)?;
     temp.write_all(bytes).map_err(io_error)?;
     temp.as_file().sync_all().map_err(io_error)?;
+    #[cfg(test)]
+    interruption::at("synced");
     temp.persist(dir.join(name))
         .map_err(|e| io_error(e.error))?;
+    #[cfg(test)]
+    interruption::at("published");
     Ok(())
 }
 
@@ -89,7 +101,7 @@ pub fn save(
     baseline: Option<&WorkspaceSettings>,
     next: &WorkspaceSettings,
 ) -> Result<(), BricksError> {
-    let _lock = lock_file(dir, "settings.lock")?;
+    let lock = lock_file(dir, "settings.lock")?;
     // 未建立檔案的預設外觀可由應用提供。缺檔和明確存過預設值也必須視為不同版本。
     if load(dir)?.as_ref() != baseline {
         return Err(BricksError::stale("storage.conflict"));
@@ -97,7 +109,7 @@ pub fn save(
     let doc = json!({"version": 1, "name": next.name, "station": next.station_id,
         "mode": next.mode.as_str(), "brand": next.brand.as_str(), "surface": next.surface.as_str(),
         "radius": next.radius.as_str(), "density": next.density.as_str()});
-    replace_file(dir, "settings.json", format!("{doc}\n").as_bytes())
+    replace_file(dir, "settings.json", format!("{doc}\n").as_bytes(), &lock)
 }
 
 /// <summary>只匯出確認時凍結的可操作列，檔名由系統生成，不覆寫舊檔。</summary>
