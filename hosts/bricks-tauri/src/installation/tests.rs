@@ -150,6 +150,50 @@ fn close_cancels_a_queued_observation() -> Test {
     Ok(())
 }
 
+/// <summary>LC-21、T-08。沒有預先關窗通知時，直接銷毀必須截斷待交接的頁面與已入列的逾期喚醒。</summary>
+#[test]
+fn destroy_during_replacement_rejects_late_callbacks() -> Test {
+    for screen in [Screen::Settings, Screen::Records] {
+        for observe in [false, true] {
+            let (host, model) = DesktopWindow::at(screen, std::path::PathBuf::new())?;
+            let mut owner = ManagedWindow::new(host, model, false);
+            let page = owner.begin_page([1; 32], 1)?;
+            let ticket = serde_json::from_value(page["data"]["tickets"][1].clone())?;
+            let session = owner.active()?;
+            assert_eq!(session.receive(ack(&page, 0)?)?["stable"], false);
+            let permit = session.receive(message(
+                &page,
+                "1",
+                Command::Replace {
+                    ticket,
+                    compact: true,
+                },
+            ))?;
+            assert_eq!(permit["successor"], "3");
+            let key = session.installing().ok_or("pending")?;
+            let timeout = queue(
+                &mut owner,
+                if observe {
+                    Stage::Observe(key)
+                } else {
+                    Stage::Install(key)
+                },
+            );
+            owner.install.deadline = Some(tokio::time::Instant::now());
+            assert!(!owner.install.cancelled());
+            assert_eq!(owner.host.progress()?.resources, 2);
+            owner.destroyed()?;
+            assert!(owner.install.cancelled());
+            assert!(owner.session.is_none() && owner.page.is_none());
+            assert!(owner.elapsed(&timeout).is_none());
+            assert_eq!(owner.begin_page([2; 32], 1), Err("bridge.closed"));
+            owner.destroyed()?;
+            assert_eq!(owner.host.progress()?.resources, 0);
+        }
+    }
+    Ok(())
+}
+
 /// <summary>LC-21、T-10。撤銷前核對整張票及接手識別，新目標不能參與已凍結的發布。</summary>
 #[test]
 fn replace_only_after_authorized_detachment() -> Test {
