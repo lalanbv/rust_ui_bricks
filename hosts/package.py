@@ -91,11 +91,17 @@ def cargo(directory, subcommand, manifest, *args, capture=False, clean=False):
            "CARGO_TARGET_DIR": str(directory.parent / ("core-target" if clean else "host-target"))}
     if clean:
         env["CARGO_HOME"] = str(directory.parent / "empty-home")
-    return subprocess.run(
-        ["cargo", subcommand, "--offline", "--locked", "--manifest-path", str(manifest), *args],
-        cwd=directory, env=env, check=True, text=True,
-        stdout=subprocess.PIPE if capture else None,
-    ).stdout
+    try:
+        return subprocess.run(
+            ["cargo", subcommand, "--offline", "--locked", "--manifest-path", str(manifest), *args],
+            cwd=directory, env=env, check=True, text=True,
+            stdout=subprocess.PIPE if capture else None,
+        ).stdout
+    except subprocess.CalledProcessError as error:
+        # 失敗斷言和量測值在標準輸出。暫存目錄退出後就無法再從原測試程序取回。
+        if capture and error.stdout:
+            sys.stderr.write(error.stdout)
+        raise
 
 
 def dependencies(directory, manifest, name, expected, clean=False):

@@ -1,8 +1,10 @@
 """<summary>在暫存目錄模擬壓縮包改動。所有測試均不讀寫既有交付包。</summary>"""
+from contextlib import redirect_stderr
 from hashlib import sha256
+from io import StringIO
 from importlib.util import module_from_spec, spec_from_file_location
 from shutil import copyfile
-from subprocess import CompletedProcess
+from subprocess import CalledProcessError, CompletedProcess
 import csv
 import os
 import plistlib
@@ -29,6 +31,16 @@ from verify_preview import BASE, EVIDENCE, verify_core, verify_gallery
 
 class IntegratedEvidenceTest(unittest.TestCase):
     """<summary>確定本輪驗收器會拒絕偽造的零配置或重複視窗結案。</summary>"""
+
+    def test_failure_keeps_cargo_diagnostics(self):
+        """<summary>封裝失敗須保留標準輸出的斷言，並將原始錯誤交給呼叫端。</summary>"""
+        error = CalledProcessError(101, ["cargo", "test"], output="受測路徑超出延遲預算\n")
+        log = StringIO()
+        with patch.object(package.subprocess, "run", side_effect=error), redirect_stderr(log):
+            with self.assertRaises(CalledProcessError) as caught:
+                package.cargo(Path.cwd(), "test", "Cargo.toml", capture=True, clean=True)
+        self.assertIs(caught.exception, error)
+        self.assertEqual(log.getvalue(), error.stdout)
 
     def test_feature_keys_reject_missing_or_substituted_spec(self):
         """<summary>整項漏測、同數替換和完整功能漏列都必須在建立外部專案前拒絕。</summary>"""
