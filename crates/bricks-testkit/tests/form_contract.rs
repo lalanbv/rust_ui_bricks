@@ -285,7 +285,7 @@ fn selected_rule_change_preserves_unrelated_work() -> Result {
     Ok(())
 }
 
-/// <summary>FORM-10、FORM-02。重設與清空是受控提議。舊基準、舊提議、跨表單與重掛都不能改動新值。</summary>
+/// <summary>API-20、FORM-10、FORM-02。重設與清空是受控提議。舊基準、舊提議、跨表單與重掛都不能改動新值。</summary>
 #[test]
 fn controlled_changes_require_current_authority() -> Result {
     let mut ids = IdAllocator::new();
@@ -363,7 +363,7 @@ fn controlled_changes_require_current_authority() -> Result {
     Ok(())
 }
 
-/// <summary>FORM-11。讓指標、鍵盤與輔助技術輪流首先啟動，從框架適配器一路核對到快照交付與結案。</summary>
+/// <summary>API-23、INV-06、FORM-11。讓指標、鍵盤與輔助技術輪流首先啟動，從框架適配器一路核對到快照交付與結案。</summary>
 #[test]
 fn activation_sources_share_one_frozen_delivery() -> Result {
     use bricks_adapters::iced::{ActivationSource::*, IcedAdapter};
@@ -411,7 +411,7 @@ fn activation_sources_share_one_frozen_delivery() -> Result {
     Ok(())
 }
 
-/// <summary>FORM-21。兩個原生視窗可有相同數字。換色不改票，換頁時連同號請求、掛載和驗證版次也一併隔離。</summary>
+/// <summary>LC-35、INV-11、FORM-21。兩個原生視窗可有相同數字。換色不改票，換頁時連同號請求、掛載和驗證版次也一併隔離。</summary>
 #[test]
 fn reload_separates_form_validation_and_delivery() -> Result {
     use bricks_adapters::tauri::{HandshakeRequest, TauriBridge};
@@ -651,5 +651,218 @@ fn randomized_local_field_matches_a_history_model() -> Result {
     }
     assert!(accepted > 200 && refused > 2000 && duplicates > 200 && resets > 500);
     println!("轉移 16384 接受 {accepted} 拒絕 {refused} 重複 {duplicates} 重建 {resets}");
+    Ok(())
+}
+
+use bricks_behavior::form::{
+    ValidationRule,
+    ValidationSelection::{All, Explicit},
+    ValidationStatus,
+};
+
+/// <summary>API-21、FORM-05、FORM-06。明確空選取不改狀態，單欄擴展到兩個輸出，未覆蓋的既有錯誤保持原樣。</summary>
+#[test]
+fn partial_validation_freezes_the_declared_output_set() -> Result {
+    let mut ids = IdAllocator::new();
+    let mut f = FormEngine::<4>::new(ids.next_id()?);
+    let extra = FieldKey::try_from(3)?;
+    let borrowed = FieldKey::try_from(4)?;
+    assert_eq!(
+        f.validation_report().status(),
+        ValidationStatus::Indeterminate
+    );
+    assert_eq!(
+        f.begin_validation_batch(All, &[], ids.next_id()?)
+            .unwrap_err()
+            .code,
+        "form.no_active_fields"
+    );
+    for key in [NAME, STATION, extra] {
+        f.register_field(key, ids.next_id()?, FieldOwnership::Controlled, false)?;
+    }
+    f.register_field(
+        borrowed,
+        ids.next_id()?,
+        FieldOwnership::BorrowedSemantics,
+        false,
+    )?;
+    let error = State::Error {
+        code: "required",
+        external: false,
+    };
+    let first = f.begin_validation_batch(All, &[], ids.next_id()?)?;
+    assert!(first.selected().eq([NAME, STATION, extra]));
+    let report = f.apply_validation_batch(
+        &first,
+        &[(extra, error), (NAME, error), (STATION, State::Valid)],
+    )?;
+    assert_eq!(
+        (
+            report.selected,
+            report.updated,
+            report.errors,
+            report.excluded
+        ),
+        (3, 3, 2, 1)
+    );
+    assert_eq!(report.status(), ValidationStatus::Blocked);
+    let old = [NAME, STATION, extra, borrowed].map(|key| f.field(key).copied());
+    for keys in [
+        &[][..],
+        &[FieldKey::INVALID],
+        &[borrowed],
+        &[NAME, borrowed],
+    ] {
+        assert!(
+            f.begin_validation_batch(Explicit(keys), &[], ids.next_id()?)
+                .is_err()
+        );
+        assert_eq!(
+            old,
+            [NAME, STATION, extra, borrowed].map(|key| f.field(key).copied())
+        );
+    }
+    let rules = [ValidationRule {
+        inputs: &[NAME, extra],
+        outputs: &[NAME, STATION],
+    }];
+    let checked = f.begin_validation_batch(Explicit(&[NAME]), &rules, ids.next_id()?)?;
+    assert!(checked.selected().eq([NAME]) && checked.outputs().eq([NAME, STATION]));
+    assert_eq!(f.validation_report().validating, 2);
+    assert_eq!(f.validation_report().status(), ValidationStatus::Blocked);
+    for invalid in [
+        [(NAME, error), (NAME, error)],
+        [(STATION, State::Valid), (extra, State::Valid)],
+        [(NAME, error), (STATION, State::Unknown)],
+    ] {
+        assert!(f.apply_validation_batch(&checked, &invalid).is_err());
+        assert_eq!(f.validation_report().validating, 2);
+    }
+    let valid = [(STATION, State::Valid), (NAME, State::Valid)];
+    let some = f.apply_validation_batch(&checked, &valid)?;
+    assert_eq!(
+        (some.selected, some.updated, some.passed, some.errors),
+        (1, 2, 2, 1)
+    );
+    assert_eq!(some.status(), ValidationStatus::Blocked);
+    assert_eq!(f.field(extra).copied(), old[2]);
+    assert!(f.apply_validation_batch(&checked, &valid).is_err());
+    let all = f.begin_validation_batch(All, &rules, ids.next_id()?)?;
+    assert_eq!(f.validation_report().status(), ValidationStatus::Validating);
+    let complete = f.apply_validation_batch(
+        &all,
+        &[valid[0], valid[1], (extra, State::Warning { code: "name" })],
+    )?;
+    assert_eq!(complete.status(), ValidationStatus::PassedWithWarnings);
+    assert_eq!(complete.excluded, 1);
+    Ok(())
+}
+
+/// <summary>API-21、INV-11。其他欄位的編輯、同欄較新的驗證和伺服器錯誤都能撤銷跨欄舊票，且不允許半批成功。</summary>
+#[test]
+fn cross_field_dependencies_are_checked_before_any_write() -> Result {
+    let mut ids = IdAllocator::new();
+    let extra = FieldKey::try_from(3)?;
+    for change in 0..4 {
+        let mut f = FormEngine::<3>::new(ids.next_id()?);
+        for key in [NAME, STATION, extra] {
+            f.register_field(key, ids.next_id()?, FieldOwnership::Local, false)?;
+        }
+        let rules = [ValidationRule {
+            inputs: &[NAME, extra],
+            outputs: &[NAME, STATION],
+        }];
+        let batch = f.begin_validation_batch(Explicit(&[NAME]), &rules, ids.next_id()?)?;
+        let mut fresh = None;
+        match change {
+            0 => {
+                f.record_edit(extra)?;
+            }
+            1 => {
+                fresh = Some(f.begin_field_validation(STATION, ids.next_id()?)?);
+            }
+            2 => {
+                f.set_external_error(STATION, "conflict")?;
+            }
+            _ => {
+                f.remount_field(extra, ids.next_id()?)?;
+            }
+        }
+        let results = [(NAME, State::Valid), (STATION, State::Valid)];
+        assert!(f.apply_validation_batch(&batch, &results).is_err());
+        assert_eq!(f.cancel_validation_batch(&batch), 0);
+        assert_eq!(f.field(NAME).unwrap().validation, State::Unknown);
+        if let Some(ticket) = fresh {
+            assert!(f.apply_validation(ticket, State::Valid));
+        }
+        if change == 2 {
+            let before = f.field(NAME).copied();
+            assert!(
+                f.begin_validation_batch(All, &rules, ids.next_id()?)
+                    .is_err()
+            );
+            assert_eq!(f.field(NAME).copied(), before);
+            assert_eq!(
+                f.field(STATION).unwrap().validation,
+                State::Error {
+                    code: "conflict",
+                    external: true
+                }
+            );
+        }
+        assert!(!f.has_validating_fields());
+    }
+    Ok(())
+}
+
+/// <summary>API-24、FORM-15。新增與刪除依業務順序定址。視覺移動不會撤回票，業務排序、同鍵重掛則必須阻止舊結果。</summary>
+#[test]
+fn semantic_order_and_navigation_use_independent_revisions() -> Result {
+    let mut ids = IdAllocator::new();
+    let mut f = FormEngine::<3>::new(ids.next_id()?);
+    let extra = FieldKey::try_from(3)?;
+    let initial = f.registration_revision();
+    for key in [NAME, STATION, extra] {
+        f.register_field(key, ids.next_id()?, FieldOwnership::Local, false)?;
+    }
+    let registered = f.registration_revision();
+    assert_eq!(registered, initial + 3);
+    let nav = f.navigation_revision();
+    let first = f.begin_validation_batch(All, &[], ids.next_id()?)?;
+    for _ in 0..2 {
+        f.reorder(&[extra, STATION, NAME])?;
+    }
+    assert_eq!(
+        (f.navigation_revision(), f.registration_revision()),
+        (nav + 1, registered)
+    );
+    assert_eq!(f.data_order(), [NAME, STATION, extra]);
+    let err = State::Error {
+        code: "needs_review",
+        external: false,
+    };
+    let outcomes = [(NAME, err), (STATION, State::Valid), (extra, err)];
+    f.apply_validation_batch(&first, &outcomes)?;
+    assert_eq!(f.first_error_field(), Some(extra));
+    let old = f.begin_validation_batch(All, &[], ids.next_id()?)?;
+    assert!(f.reorder_data(&[NAME, NAME, extra]).is_err());
+    assert!(f.reorder_data(&[extra, STATION, NAME])?);
+    assert!(!f.reorder_data(&[extra, STATION, NAME])?);
+    assert_eq!(
+        (f.navigation_revision(), f.registration_revision()),
+        (nav + 1, registered + 1)
+    );
+    assert!(f.apply_validation_batch(&old, &outcomes).is_err());
+    f.reorder(&[NAME, extra, STATION])?;
+    let late = f.begin_field_validation(NAME, ids.next_id()?)?;
+    assert!(f.unregister_field(STATION));
+    assert_eq!(f.registration_revision(), registered + 2);
+    assert_eq!(f.data_order(), [extra, NAME]);
+    let current = f.begin_field_validation(NAME, ids.next_id()?)?;
+    f.remount_field(NAME, ids.next_id()?)?;
+    let fresh = f.begin_field_validation(NAME, ids.next_id()?)?;
+    assert!(!f.apply_validation(late, err) && !f.apply_validation(current, err));
+    assert!(f.apply_validation(fresh, State::Valid));
+    assert_eq!(f.first_error_field(), None);
     Ok(())
 }

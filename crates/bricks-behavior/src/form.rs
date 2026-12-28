@@ -5,7 +5,11 @@
 use bricks_tokens::{ActionId, BricksError, FieldKey, MountId, RequestId};
 use core::sync::atomic::{AtomicU64, Ordering};
 
+mod validation;
 mod values;
+pub use validation::{
+    ValidationBatch, ValidationReport, ValidationRule, ValidationSelection, ValidationStatus,
+};
 use values::ValueLink;
 pub use values::{
     ChangeReason, FieldDraft, FieldEffect, FieldOperation, ProposalKey, RuleReport, WarningStage,
@@ -110,6 +114,9 @@ pub struct FormEngine<const MAX_FIELDS: usize> {
     fields: [Option<FieldMeta>; MAX_FIELDS],
     // 票保留簽發時的規則版次。單欄換規則只撤銷自己的票，整表提交仍核對最新總版次。
     pending_requests: [Option<(RequestId, u64)>; MAX_FIELDS],
+    // 視覺導覽順序可與資料順序不同，兩者都以穩定鍵定址。
+    data_order: [FieldKey; MAX_FIELDS],
+    navigation_revision: u64,
     value_links: [ValueLink; MAX_FIELDS],
     next_link: u64,
     len: usize,
@@ -129,6 +136,8 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
             form_mount,
             fields: [None; MAX_FIELDS],
             pending_requests: [None; MAX_FIELDS],
+            data_order: [FieldKey::INVALID; MAX_FIELDS],
+            navigation_revision: 1,
             value_links: [ValueLink::EMPTY; MAX_FIELDS],
             next_link: 0,
             len: 0,
@@ -192,6 +201,8 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
             validation_revision: 1,
             validation: FieldValidationState::Unknown,
         });
+        self.data_order[self.len] = key;
+        self.navigation_revision = self.navigation_revision.saturating_add(1);
         self.len += 1;
         self.registration_changed();
         Ok(())
@@ -209,7 +220,12 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
             self.fields[i] = self.fields[i + 1];
             self.value_links[i] = self.value_links[i + 1];
         }
+        if let Some(pos) = self.data_order().iter().position(|&k| k == key) {
+            self.data_order.copy_within(pos + 1..self.len, pos);
+        }
         self.len -= 1;
+        self.data_order[self.len] = FieldKey::INVALID;
+        self.navigation_revision = self.navigation_revision.saturating_add(1);
         self.fields[self.len] = None;
         self.value_links[self.len] = ValueLink::EMPTY;
         self.registration_changed();
@@ -438,25 +454,36 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
         ticket: ValidationTicket,
         outcome: FieldValidationState,
     ) -> bool {
+        let Some(idx) = self.validation_index(ticket) else {
+            return false;
+        };
+        if matches!(outcome, FieldValidationState::Validating { .. }) {
+            return false;
+        }
+        let Some(f) = &mut self.fields[idx] else {
+            return false;
+        };
+        self.pending_requests[idx] = None;
+        f.validation = outcome;
+        true
+    }
+
+    /// <summary>單欄與跨欄共用完全相同的核對，只有整批通過後才能寫入回饋。</summary>
+    fn validation_index(&self, ticket: ValidationTicket) -> Option<usize> {
         if ticket.owner != self.submission.owner
             || ticket.form_mount != self.form_mount
             || ticket.registration_revision != self.registration_revision
         {
-            return false;
+            return None;
         }
-        let Some(idx) = self.find_index(ticket.field) else {
-            return false;
-        };
-        let Some(f) = &mut self.fields[idx] else {
-            return false;
-        };
+        let idx = self.find_index(ticket.field)?;
+        let f = self.fields[idx].as_ref()?;
         if f.mount != ticket.field_mount
             || self.pending_requests[idx] != Some((ticket.request, ticket.rule_revision))
-            || matches!(outcome, FieldValidationState::Validating { .. })
             || f.edit_revision != ticket.edit_revision
             || f.validation_revision != ticket.validation_revision
         {
-            return false;
+            return None;
         }
         // 僅接受與目前在途驗證票完全匹配之單次結案，杜絕重放覆寫或覆蓋外部錯誤
         if f.validation
@@ -464,11 +491,9 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
                 ticket_rev: ticket.validation_revision,
             })
         {
-            return false;
+            return None;
         }
-        self.pending_requests[idx] = None;
-        f.validation = outcome;
-        true
+        Some(idx)
     }
 
     /// 是否有欄位仍在非同步驗證中。
@@ -493,6 +518,14 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
         if keys.len() != self.len {
             return Err(BricksError::invalid("form.incomplete_order"));
         }
+        if self.fields[..self.len]
+            .iter()
+            .flatten()
+            .map(|f| f.key)
+            .eq(keys.iter().copied())
+        {
+            return Ok(());
+        }
         let mut fields = [None; MAX_FIELDS];
         let mut requests = [None; MAX_FIELDS];
         let mut links = [ValueLink::EMPTY; MAX_FIELDS];
@@ -507,10 +540,56 @@ impl<const MAX_FIELDS: usize> FormEngine<MAX_FIELDS> {
             requests[i] = self.pending_requests[from];
             links[i] = self.value_links[from];
         }
+        self.navigation_revision = self
+            .navigation_revision
+            .checked_add(1)
+            .ok_or_else(|| BricksError::quota("form.navigation_exhausted"))?;
         self.fields = fields;
         self.pending_requests = requests;
         self.value_links = links;
         Ok(())
+    }
+
+    /// <summary>視覺順序只供導覽與通知，不能取代資料順序。</summary>
+    pub const fn navigation_revision(&self) -> u64 {
+        self.navigation_revision
+    }
+
+    /// <summary>依業務順序取得目前的穩定欄位鍵。</summary>
+    pub fn data_order(&self) -> &[FieldKey] {
+        &self.data_order[..self.len]
+    }
+
+    /// <summary>資料順序具有業務意義時重新核對完整排列。變更路徑後取消舊驗證，保留原值與鍵盤導覽順序。</summary>
+    pub fn reorder_data(&mut self, keys: &[FieldKey]) -> Result<bool, BricksError> {
+        if keys == self.data_order() {
+            return Ok(false);
+        }
+        if keys.len() != self.len
+            || keys
+                .iter()
+                .enumerate()
+                .any(|(i, key)| keys[..i].contains(key) || self.find_index(*key).is_none())
+        {
+            return Err(BricksError::invalid("form.invalid_data_order"));
+        }
+        if self.registration_revision == u64::MAX {
+            return Err(BricksError::quota("form.registration_exhausted"));
+        }
+        self.data_order[..self.len].copy_from_slice(keys);
+        self.registration_changed();
+        // 已完成的本地跨列規則可能依賴順序，不能沿用。借用回饋與外部錯誤由原提供者持有。
+        for field in self.fields[..self.len].iter_mut().flatten() {
+            if field.ownership != FieldOwnership::BorrowedSemantics
+                && !matches!(
+                    field.validation,
+                    FieldValidationState::Error { external: true, .. }
+                )
+            {
+                field.validation = FieldValidationState::Unknown;
+            }
+        }
+        Ok(true)
     }
 
     /// <summary>按當前導覽順序提供警告，不改動凍結的欄位值或驗證結果。</summary>

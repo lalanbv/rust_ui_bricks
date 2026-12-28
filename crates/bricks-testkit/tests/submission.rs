@@ -48,7 +48,7 @@ fn warning_review_keeps_navigation_separate() -> Result<(), BricksError> {
     Ok(())
 }
 
-/// <summary>ARCH-18 每種過期原因阻止業務交付，釋放凍結值和在途動作槽。</summary>
+/// <summary>API-23、ARCH-18 每種過期原因阻止業務交付，釋放凍結值和在途動作槽。</summary>
 #[test]
 fn pre_dispatch_changes_invalidate_candidate() -> Result<(), BricksError> {
     let mut ids = IdAllocator::new();
@@ -124,7 +124,7 @@ fn post_dispatch_late_result_does_not_touch_new_form() -> Result<(), BricksError
     Ok(())
 }
 
-/// <summary>ARCH-20、22、28、LC-07。完成、取消與退出的次序分離。位置只在兩類責任都結案時歸還。</summary>
+/// <summary>INV-05、ARCH-20、22、28、LC-07。完成、取消與退出的次序分離。位置只在兩類責任都結案時歸還。</summary>
 #[test]
 fn completion_and_cleanup_have_separate_lifetimes() -> Result<(), BricksError> {
     use Terminal::*;
@@ -171,7 +171,7 @@ fn completion_and_cleanup_have_separate_lifetimes() -> Result<(), BricksError> {
     Ok(())
 }
 
-/// <summary>ARCH-19。兩個執行期會各自從第一個掛載和請求開始，遲到的成功與失敗都不能解鎖新頁。</summary>
+/// <summary>API-23、ARCH-19。兩個執行期會各自從第一個掛載和請求開始，遲到的成功與失敗都不能解鎖新頁。</summary>
 #[test]
 fn independent_windows_cannot_settle_each_others_save() -> Result<(), BricksError> {
     for succeeded in [true, false] {
