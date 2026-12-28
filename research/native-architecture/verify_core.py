@@ -99,7 +99,41 @@ def counters(log):
 
 # 逐項比對執行名稱，防止只用無關的新增測試補足總數。
 LIFECYCLE = {
+    "bricks_resolve": {
+        "snapshot::resource_closure_has_bounded_paths",
+    },
+    "theme_format_and_fuzz": {
+        "explicit_format_limits_and_overflow",
+        "structural_and_semantic_checks_are_independent_of_section_digests",
+        "theme_declarations_reject_non_catalog_input",
+    },
+    "recovery": {
+        "composite_text_requires_actual_contrast",
+        "latest_appearance_owns_measurements_and_forced_color_evidence",
+    },
+    "list_contract": {
+        "reusing_row_storage_cannot_reuse_measurements_or_queries",
+        "scoped_delivery_preserves_the_frozen_eligible_set",
+    },
+    "fixed_text": {
+        "editor_defers_rebuild_and_consumes_only_current_measurements",
+    },
+    "anchored_geometry": {
+        "shuffled_preferences_are_independent_of_prior_layouts",
+        "translated_corner_menu_keeps_its_safe_area_or_declines",
+    },
+    "adapters_and_widgets": {
+        "recovery_rejects_substituted_baselines",
+    },
     "overlay_session": {
+        "five_surface_roles_keep_independent_hover_and_focus",
+        "full_overlay_rejects_non_visual_fields_atomically",
+        "invalidation_before_first_frame_requires_new_position",
+        "modal_menu_chain_has_one_keyboard_owner",
+        "reopening_before_animations_finish_keeps_the_latest_lock",
+        "stale_geometry_has_a_typed_reply_only_for_hit_dependent_input",
+        "stale_release_cannot_steal_a_new_pointer",
+        "style_refresh_only_invalidates_measured_properties",
         "invalid_open_never_owns_a_lock",
         "unversioned_reply_never_settles_another_request",
         "scroll_never_bypasses_pending_interception",
@@ -142,6 +176,9 @@ LIFECYCLE = {
         "list_reload_rejects_pending_work_and_late_acks",
     },
     "form_contract": {
+        "cross_field_dependencies_are_checked_before_any_write",
+        "partial_validation_freezes_the_declared_output_set",
+        "semantic_order_and_navigation_use_independent_revisions",
         "discard_tracks_only_values_that_actually_changed",
         "accepting_the_same_station_keeps_the_error",
         "replacing_rules_retires_finished_local_checks",
@@ -154,6 +191,8 @@ LIFECYCLE = {
         "randomized_local_field_matches_a_history_model",
     },
     "drag_preview": {
+        "decoration_never_changes_target_or_edge_scroll",
+        "palette_repaint_and_resize_have_separate_lifetimes",
         "conversion_preserves_space_scroll_and_revision",
         "grip_focus_tracks_input_and_falls_back_after_unmount",
         "insertion_mark_mirrors_only_the_leading_indent",
@@ -161,6 +200,7 @@ LIFECYCLE = {
         "theme_publication_changes_paint_without_changing_the_drop",
     },
     "geometry_contract": {
+        "uneven_end_step_preserves_both_thumb_identities",
         "table_observation_does_not_expire_geometry",
         "final_short_step_uses_the_same_tie_rule",
         "navigation_retires_the_previous_drag",
@@ -176,6 +216,8 @@ LIFECYCLE = {
         "external_drop_only_delivers_to_the_current_window",
     },
     "manipulation_contract": {
+        "remount_of_the_same_source_rejects_old_window_events",
+        "returning_to_source_cancels_only_an_active_drag",
         "collision_uses_locked_axis_and_half_open_bounds",
         "continuous_operations_cannot_issue_reorder_tickets",
         "controlled_and_direct_orders_agree_with_remove_then_insert",
@@ -198,6 +240,7 @@ LIFECYCLE = {
     "runtime_ledger": {"rewound_allocator_cannot_resurrect_a_mount", "switching_mount_allocators_preserves_the_root_quota"},
     "activation": {"rejected_input_preserves_the_last_request", "pointer_keyboard_and_assistive_share_one_delivery"},
     "window_cleanup": {
+        "callbacks_queue_changes_for_the_next_turn",
         "delayed_initialization_cannot_leak_across_a_thousand_windows",
         "saturated_inputs_keep_their_original_text_and_close_lane",
         "late_animation_frames_cannot_reopen_a_closing_window",
@@ -305,7 +348,7 @@ def verify(target, binaries, runner):
         if name == "zero_gc_proof":
             counters(log)
     probes = len(DEATHS) if target == WASI else 0
-    if total + probes < 322:
+    if total + probes < 351:
         raise ValueError("核心測試缺漏")
     print(target, "測試檔", len(binaries), "一般通過", total, "獨立預期中止", probes)
 

@@ -1,15 +1,18 @@
 rustc 1.100.1 (20ddd0171 2026-11-25) Darwin 27.3.0 aarch64-apple-darwin 目標 aarch64-apple-darwin unwind
 生命週期 activation pointer_keyboard_and_assistive_share_one_delivery rejected_input_preserves_the_last_request
 activation 通過 5 另行隔離 0
-adapters_and_widgets 通過 6 另行隔離 0
+生命週期 adapters_and_widgets recovery_rejects_substituted_baselines
+adapters_and_widgets 通過 7 另行隔離 0
 adjust_delivery 通過 8 另行隔離 0
-anchored_geometry 通過 12 另行隔離 0
+生命週期 anchored_geometry shuffled_preferences_are_independent_of_prior_layouts translated_corner_menu_keeps_its_safe_area_or_declines
+anchored_geometry 通過 14 另行隔離 0
 bricks_adapters 通過 0 另行隔離 0
 生命週期 bricks_behavior motion::tests::exhausted_motion_preserves_the_last_timeline
 bricks_behavior 通過 1 另行隔離 0
 bricks_components 通過 1 另行隔離 0
 bricks_list_data 通過 1 另行隔離 0
-bricks_resolve 通過 0 另行隔離 0
+生命週期 bricks_resolve snapshot::resource_closure_has_bounded_paths
+bricks_resolve 通過 1 另行隔離 0
 bricks_testkit 通過 0 另行隔離 0
 bricks_tokens 通過 0 另行隔離 0
 calendar_delivery 通過 7 另行隔離 0
@@ -21,35 +24,38 @@ controlled 通過 4 另行隔離 0
 custom_themes_and_layout 通過 5 另行隔離 0
 生命週期 dialog conflicting_decisions_never_block_forced_destruction force_keeps_exactly_one_accepted_intent_until_consumed
 dialog 通過 10 另行隔離 0
-生命週期 drag_preview conversion_preserves_space_scroll_and_revision grip_focus_tracks_input_and_falls_back_after_unmount insertion_mark_mirrors_only_the_leading_indent recovery_retires_drag_and_pending_paint theme_publication_changes_paint_without_changing_the_drop
-drag_preview 通過 5 另行隔離 0
+生命週期 drag_preview conversion_preserves_space_scroll_and_revision decoration_never_changes_target_or_edge_scroll grip_focus_tracks_input_and_falls_back_after_unmount insertion_mark_mirrors_only_the_leading_indent palette_repaint_and_resize_have_separate_lifetimes recovery_retires_drag_and_pending_paint theme_publication_changes_paint_without_changing_the_drop
+drag_preview 通過 7 另行隔離 0
 editor_contracts 通過 2 另行隔離 0
 exchange 通過 3 另行隔離 0
-fixed_text 通過 7 另行隔離 0
-生命週期 form_contract accepting_the_same_station_keeps_the_error activation_sources_share_one_frozen_delivery controlled_changes_require_current_authority discard_tracks_only_values_that_actually_changed randomized_local_field_matches_a_history_model reload_separates_form_validation_and_delivery replacing_rules_retires_finished_local_checks required_and_clear_use_the_declared_empty_value selected_rule_change_preserves_unrelated_work warnings_are_lazy_and_confirmation_is_scoped
-form_contract 通過 10 另行隔離 0
-生命週期 geometry_contract all_small_column_pairs_match_feasible_widths carousel_reports_actual_changes_once column_proposals_keep_one_owner edge_direction_and_velocity_have_strict_thresholds external_drop_only_delivers_to_the_current_window final_short_step_uses_the_same_tie_rule fractional_pointer_does_not_jump_on_grab marked_steps_and_crossings_preserve_the_active_thumb navigation_retires_the_previous_drag pane_pairs_ignore_unrelated_keys_and_cancel_on_mode_change pinned_and_overflowing_columns_choose_the_correct_side restoring_after_collapse_never_overflows table_observation_does_not_expire_geometry
-geometry_contract 通過 13 另行隔離 0
+生命週期 fixed_text editor_defers_rebuild_and_consumes_only_current_measurements
+fixed_text 通過 8 另行隔離 0
+生命週期 form_contract accepting_the_same_station_keeps_the_error activation_sources_share_one_frozen_delivery controlled_changes_require_current_authority cross_field_dependencies_are_checked_before_any_write discard_tracks_only_values_that_actually_changed partial_validation_freezes_the_declared_output_set randomized_local_field_matches_a_history_model reload_separates_form_validation_and_delivery replacing_rules_retires_finished_local_checks required_and_clear_use_the_declared_empty_value selected_rule_change_preserves_unrelated_work semantic_order_and_navigation_use_independent_revisions warnings_are_lazy_and_confirmation_is_scoped
+form_contract 通過 13 另行隔離 0
+生命週期 geometry_contract all_small_column_pairs_match_feasible_widths carousel_reports_actual_changes_once column_proposals_keep_one_owner edge_direction_and_velocity_have_strict_thresholds external_drop_only_delivers_to_the_current_window final_short_step_uses_the_same_tie_rule fractional_pointer_does_not_jump_on_grab marked_steps_and_crossings_preserve_the_active_thumb navigation_retires_the_previous_drag pane_pairs_ignore_unrelated_keys_and_cancel_on_mode_change pinned_and_overflowing_columns_choose_the_correct_side restoring_after_collapse_never_overflows table_observation_does_not_expire_geometry uneven_end_step_preserves_both_thumb_identities
+geometry_contract 通過 14 另行隔離 0
 host_regressions 通過 11 另行隔離 0
 生命週期 invariants interrupted_split_stays_single_until_constraints_change
 invariants 通過 11 另行隔離 0
+生命週期 list_contract reusing_row_storage_cannot_reuse_measurements_or_queries scoped_delivery_preserves_the_frozen_eligible_set
 資料列表 background_publication_retires_an_older_query cursor_progress_is_bound_to_the_accepted_chain detached_items_do_not_pay_for_a_new_selection exact_ranges_use_the_actual_page_length failed_empty_cancelled_and_closed_are_distinct matching_identifiers_are_not_authority optional_and_controlled_rows_wait_for_the_owner ranges_use_one_publication_and_current_anchors removal_cannot_reanimate_navigation_or_selection replacement_and_reconciliation_never_revive_old_tickets republication_retires_input_without_reordering same_page_rules_drive_the_header_and_targets scope_replay_matches_an_independent_bitset scoped_actions_check_their_own_basis scrolling_preserves_logical_keys_and_saturates_extremes semantic_noops_leave_revisions_and_tickets_unchanged three_queries_finish_in_every_order
-list_contract 通過 17 另行隔離 0
+list_contract 通過 19 另行隔離 0
 生命週期 list_policies accessible_page_fallback_preserves_logical_positions adapters_project_the_same_selection_and_query controlled_rejection_preserves_draft_and_retires_old_authority extending_at_a_boundary_does_not_undo_selection focus_and_activation_are_not_checkboxes independent_insertion_sort_matches_multi_column_orders invalid_request_preserves_the_active_query lazy_children_never_inherit_a_past_command list_commands_require_negotiated_actions list_reload_rejects_pending_work_and_late_acks normalized_filters_own_exactly_one_request one_hundred_thousand_keys_outlive_the_window redacted_diagnostics_do_not_advance_revisions remote_keeps_provider_order_and_rejects_missing_schema reset_sort_is_a_new_order size_and_correction_do_not_share_a_policy tree_rejects_cycles_and_orders_siblings_atomically typed_sort_orders_nulls_numbers_and_localized_text
 list_policies 通過 18 另行隔離 0
-生命週期 manipulation_contract collision_uses_locked_axis_and_half_open_bounds continuous_operations_cannot_issue_reorder_tickets controlled_and_direct_orders_agree_with_remove_then_insert every_active_exit_absorbs_the_trailing_click exhaustion_still_allows_detach_and_ignores_stale_callbacks keyboard_navigation_saturates_before_indexing lost_release_finishes_at_last_valid_target missing_geometry_cannot_commit_the_last_hover only_fresh_geometry_retires_a_proposal only_one_contact_per_window_can_take_capture policy_is_captured_once_per_pointer publication_is_bound_to_the_original_order scroll_speed_is_bounded_and_symmetric scrolling_competes_only_before_capture stable_hit_testing_rejects_cycles_and_revokes_old_geometry terminal_history_never_reopens threshold_is_exclusive_in_both_directions
-manipulation_contract 通過 17 另行隔離 0
+生命週期 manipulation_contract collision_uses_locked_axis_and_half_open_bounds continuous_operations_cannot_issue_reorder_tickets controlled_and_direct_orders_agree_with_remove_then_insert every_active_exit_absorbs_the_trailing_click exhaustion_still_allows_detach_and_ignores_stale_callbacks keyboard_navigation_saturates_before_indexing lost_release_finishes_at_last_valid_target missing_geometry_cannot_commit_the_last_hover only_fresh_geometry_retires_a_proposal only_one_contact_per_window_can_take_capture policy_is_captured_once_per_pointer publication_is_bound_to_the_original_order remount_of_the_same_source_rejects_old_window_events returning_to_source_cancels_only_an_active_drag scroll_speed_is_bounded_and_symmetric scrolling_competes_only_before_capture stable_hit_testing_rejects_cycles_and_revokes_old_geometry terminal_history_never_reopens threshold_is_exclusive_in_both_directions
+manipulation_contract 通過 19 另行隔離 0
 mixed_pressure 通過 2 另行隔離 0
 number_stepper 通過 2 另行隔離 0
 otp_delivery 通過 5 另行隔離 0
-生命週期 overlay_session authority_cannot_be_swapped_mid_handoff back_is_a_single_interceptable_input debug_never_serializes_overlay_contents detached_menu_bubbling_and_manual_open detached_surfaces_follow_source_and_keep_independent_recipes dragging_in_either_direction_consumes_backdrop_capture empty_tip_keyboard_and_zero fallback_respects_kind_and_modal_permission initial_focus_and_restore_are_conditional internal_scroll_viewport_and_threshold_use_distinct_paths invalid_open_never_owns_a_lock logical_menu_navigation_has_explicit_leave parent_detach_retires_the_entire_lineage relayout_cancels_only_geometric_interception scoped_lock_restores_original_only_at_last_handoff scroll_never_bypasses_pending_interception tauri_reload_fences_position_interception_and_delivery thousand_reopens_balance_every_subscription top_tooltip_consumes_one_escape_only unversioned_reply_never_settles_another_request
-overlay_session 通過 20 另行隔離 0
+生命週期 overlay_session authority_cannot_be_swapped_mid_handoff back_is_a_single_interceptable_input debug_never_serializes_overlay_contents detached_menu_bubbling_and_manual_open detached_surfaces_follow_source_and_keep_independent_recipes dragging_in_either_direction_consumes_backdrop_capture empty_tip_keyboard_and_zero fallback_respects_kind_and_modal_permission five_surface_roles_keep_independent_hover_and_focus full_overlay_rejects_non_visual_fields_atomically initial_focus_and_restore_are_conditional internal_scroll_viewport_and_threshold_use_distinct_paths invalid_open_never_owns_a_lock invalidation_before_first_frame_requires_new_position logical_menu_navigation_has_explicit_leave modal_menu_chain_has_one_keyboard_owner parent_detach_retires_the_entire_lineage relayout_cancels_only_geometric_interception reopening_before_animations_finish_keeps_the_latest_lock scoped_lock_restores_original_only_at_last_handoff scroll_never_bypasses_pending_interception stale_geometry_has_a_typed_reply_only_for_hit_dependent_input stale_release_cannot_steal_a_new_pointer style_refresh_only_invalidates_measured_properties tauri_reload_fences_position_interception_and_delivery thousand_reopens_balance_every_subscription top_tooltip_consumes_one_escape_only unversioned_reply_never_settles_another_request
+overlay_session 通過 28 另行隔離 0
 portable 通過 3 另行隔離 0
 presentation 通過 5 另行隔離 0
 record_detail 通過 2 另行隔離 0
 record_filters 通過 2 另行隔離 0
 record_table 通過 4 另行隔離 0
-recovery 通過 3 另行隔離 0
+生命週期 recovery composite_text_requires_actual_contrast latest_appearance_owns_measurements_and_forced_color_evidence
+recovery 通過 5 另行隔離 0
 生命週期 replay reentrant_session_and_completion_history
 replay 通過 2 另行隔離 0
 生命週期 runtime_ledger rewound_allocator_cannot_resurrect_a_mount switching_mount_allocators_preserves_the_root_quota
@@ -61,105 +67,106 @@ snapshot_pool 通過 3 另行隔離 0
 容量 掛載=128 意圖=1024 完成=1024 文字=64 診斷=512 完成池大小=16416 文字佇列大小=19472
 生命週期 submission completion_and_cleanup_have_separate_lifetimes post_dispatch_late_result_does_not_touch_new_form
 submission 通過 10 另行隔離 0
-theme_format_and_fuzz 通過 6 另行隔離 0
+生命週期 theme_format_and_fuzz explicit_format_limits_and_overflow structural_and_semantic_checks_are_independent_of_section_digests theme_declarations_reject_non_catalog_input
+theme_format_and_fuzz 通過 9 另行隔離 0
 tooltip 通過 11 另行隔離 0
 v6_ten_libs_and_bento 通過 7 另行隔離 0
 v7_unified_library 通過 3 另行隔離 0
 v8_hardening_and_contracts 通過 5 另行隔離 0
-生命週期 window_cleanup delayed_initialization_cannot_leak_across_a_thousand_windows every_cleanup_order_blocks_shutdown_until_the_last_ack full_queue_moves_once_and_continues_the_original_shutdown late_animation_frames_cannot_reopen_a_closing_window saturated_inputs_keep_their_original_text_and_close_lane stopped_writer_never_forges_delivery_or_destruction
-window_cleanup 通過 16 另行隔離 0
+生命週期 window_cleanup callbacks_queue_changes_for_the_next_turn delayed_initialization_cannot_leak_across_a_thousand_windows every_cleanup_order_blocks_shutdown_until_the_last_ack full_queue_moves_once_and_continues_the_original_shutdown late_animation_frames_cannot_reopen_a_closing_window saturated_inputs_keep_their_original_text_and_close_lane stopped_writer_never_forges_delivery_or_destruction
+window_cleanup 通過 17 另行隔離 0
 zero_gc_proof 通過 1 另行隔離 0
 [CONTROL] nested_rejected=true host_total=[1, 0, 1, 48, 0, 0, 48]
 [CONTROL] alloc,realloc,dealloc,allocated_bytes,old_bytes,new_bytes,freed_bytes positive=[1, 1, 1, 64, 64, 128, 128] empty=[0, 0, 0, 0, 0, 0, 0]
-[LIST SCALE] filter_sort rows=32 samples=200 counts=0/0/0/0/0/0/0 p50=958ns p99=1167ns max=1209ns over_60hz=0
-[LIST SCALE] filter_sort rows=512 samples=200 counts=0/0/0/0/0/0/0 p50=35375ns p99=86959ns max=109458ns over_60hz=0
-[LIST SCALE] filter_sort rows=4096 samples=200 counts=0/0/0/0/0/0/0 p50=419000ns p99=650750ns max=839500ns over_60hz=0
-[LIST SCALE] focus_window rows=100000 samples=200 counts=0/0/0/0/0/0/0 p50=84ns p99=208ns max=250ns over_60hz=0
-[0GC PROOF] portable_preset                    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=83ns
-[0GC PROOF] portable_button                    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=875ns
+[LIST SCALE] filter_sort rows=32 samples=200 counts=0/0/0/0/0/0/0 p50=958ns p99=1041ns max=1042ns over_60hz=0
+[LIST SCALE] filter_sort rows=512 samples=200 counts=0/0/0/0/0/0/0 p50=35208ns p99=86375ns max=122042ns over_60hz=0
+[LIST SCALE] filter_sort rows=4096 samples=200 counts=0/0/0/0/0/0/0 p50=431500ns p99=883125ns max=2850625ns over_60hz=0
+[LIST SCALE] focus_window rows=100000 samples=200 counts=0/0/0/0/0/0/0 p50=125ns p99=209ns max=291ns over_60hz=0
+[0GC PROOF] portable_preset                    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=24583ns
+[0GC PROOF] portable_button                    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=417ns
 [0GC PROOF] portable_switch                    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=125ns
-[0GC PROOF] portable_badge                     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=4167ns
-[0GC PROOF] controlled_commit                  iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=83ns
-[0GC PROOF] checkbox_mixed                     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=10333ns
-[0GC PROOF] radio_select                       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=5833ns
-[0GC PROOF] select_bind                        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=2000ns
-[0GC PROOF] slider_last_tick                   iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=8416ns
-[0GC PROOF] text_commit_check                  iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=14208ns
-[0GC PROOF] textarea_commit_check              iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=167ns
-[0GC PROOF] password_blur                      iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=125ns
-[0GC PROOF] combobox_reply                     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=375ns p95=458ns p99=542ns max=31459ns
-[0GC PROOF] snapshot_32x256_handoff            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=1167ns p95=1291ns p99=1459ns max=43583ns
-[0GC PROOF] snapshot_32x256_stale              iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=833ns p95=917ns p99=1208ns max=25959ns
-[0GC PROOF] snapshot_reused_request            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=167ns p95=209ns p99=250ns max=2542ns
-[0GC PROOF] text_cross_window_rejection        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=84ns
-[0GC PROOF] mixed_turn_full                    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=8458ns p95=9500ns p99=24667ns max=132417ns
-[0GC PROOF] rejected_turn                      iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=41ns p95=42ns p99=42ns max=12250ns
-[0GC PROOF] currency_convert_and_swap          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=41ns p95=42ns p99=42ns max=125ns
-[0GC PROOF] number_stepper_change              iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=25833ns
-[0GC PROOF] style_query                        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=125ns
-[0GC PROOF] button_and_intent_cycle            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=17417ns
-[0GC PROOF] form_and_combobox                  iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=42ns p99=83ns max=167ns
-[0GC PROOF] anchored_measure_correct_ack       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=166ns p95=167ns p99=250ns max=9875ns
-[0GC PROOF] overlay_manipulation_motion        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=84ns max=8584ns
-[0GC PROOF] list_selection_and_virtual_range   iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=792ns p95=916ns p99=1083ns max=99084ns
-[0GC PROOF] tree_nav_and_cascade               iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=9042ns
-[0GC PROOF] calendar_grid_and_nav              iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=375ns p95=417ns p99=459ns max=16958ns
-[0GC PROOF] segment_delivery                   iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=84ns max=292ns
-[0GC PROOF] stepper_hold                       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=125ns max=13625ns
-[0GC PROOF] range_drag                         iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=84ns max=209ns
-[0GC PROOF] half_star                          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=42ns p99=83ns max=167ns
-[0GC PROOF] calendar_delivery                  iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=1000ns p95=1084ns p99=1792ns max=32958ns
-[0GC PROOF] tabs_menu_toast_cycle              iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=1375ns
-[0GC PROOF] mobile_gestures_cycle              iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=125ns
-[0GC PROOF] variable_virtual_fenwick_cols      iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=42ns p99=42ns max=5250ns
-[0GC PROOF] host_adapter_projections           iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=41ns p95=42ns p99=42ns max=208ns
-[0GC PROOF] custom_color_and_stylized_query    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=292ns p95=375ns p99=750ns max=40083ns
-[0GC PROOF] zone_and_block_layout_cycle        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=41ns p95=42ns p99=42ns max=2084ns
-[0GC PROOF] v6_sonner_stack_and_promise        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=8375ns
-[0GC PROOF] v6_cmdk_fuzzy_filter_rank          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=125ns p99=125ns max=6250ns
-[0GC PROOF] v6_dnd_kit_sortable_cycle          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=42ns p99=42ns max=6917ns
-[0GC PROOF] v6_tanstack_table_cycle            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=250ns p95=292ns p99=333ns max=25084ns
-[0GC PROOF] v6_input_otp_cycle                 iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=209ns
-[0GC PROOF] otp_delivery                       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=41ns p95=42ns p99=42ns max=209ns
-[0GC PROOF] v6_number_flow_roll_format         iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=41ns p95=42ns p99=42ns max=8458ns
-[0GC PROOF] v6_embla_carousel_cycle            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=41ns p95=42ns p99=42ns max=167ns
-[0GC PROOF] v6_react_dropzone_cycle            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=1833ns
-[0GC PROOF] v6_floating_ui_middleware          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=167ns
-[0GC PROOF] v6_bento_seatmap_cycle             iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=12958ns
-[0GC PROOF] v7_segmented_stepper_pagination    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=83ns
-[0GC PROOF] v7_rate_time_range_slider          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=209ns
-[0GC PROOF] v7_transfer_and_tag_input          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=7084ns
-[0GC PROOF] v7_multi_surface_style_queries     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=42ns
-[0GC PROOF] v7_registry_lookup_and_filter      iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=84ns max=250ns
-[0GC PROOF] v7_universal_host_projection       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=125ns p99=167ns max=10875ns
-[0GC PROOF] v7_component_host_plan_eval        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=125ns
-[0GC PROOF] v8_focus_manager_trap_and_tab      iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=125ns
-[0GC PROOF] v8_shortcut_router_dispatch        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=125ns
-[0GC PROOF] v8_responsive_layout_and_gutter    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=83ns
-[0GC PROOF] v8_undo_redo_ring_coalesce         iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=417ns
-[0GC PROOF] v8_a11y_node_projection            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=22166ns
-[0GC PROOF] v8_focused_queries_and_color_lut   iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=7333ns
-[0GC PROOF] v8_tauri_universal_projection      iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=42ns p99=42ns max=208ns
-[0GC PROOF] records_filter_sort_ticket         iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=458ns p95=584ns p99=708ns max=27791ns
-[0GC PROOF] action_activate_complete           iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=125ns
-[0GC PROOF] intent_enqueue_dispatch            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=459ns
-[0GC PROOF] text_local_255_256                 iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=417ns p95=500ns p99=542ns max=18125ns
-[0GC PROOF] text_backfill_256                  iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=208ns p99=250ns max=10375ns
-[0GC PROOF] text_257_reject_recover            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=125ns p99=166ns max=28541ns
-[0GC PROOF] text_stale_reply                   iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=375ns
-[0GC PROOF] text_unchanged                     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=125ns
-[0GC PROOF] choice_state                       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=9500ns
-[0GC PROOF] tooltip_position_and_dismiss       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=42ns p99=42ns max=25250ns
-[0GC PROOF] tooltip_host_receipt               iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=166ns p99=167ns max=30791ns
-[0GC PROOF] record_detail_and_range            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=792ns p95=875ns p99=1000ns max=70208ns
-[0GC PROOF] record_summary                     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=42ns p99=83ns max=17375ns
-[0GC PROOF] record_table_sort                  iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=292ns p95=334ns p99=375ns max=30292ns
-[0GC PROOF] record_table_layout                iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=41ns p95=42ns p99=42ns max=167ns
-[0GC PROOF] window_reuse_ledger                iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=5958ns
-[0GC PROOF] record_filters_scope               iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=584ns p95=667ns p99=750ns max=36042ns
-[0GC PROOF] dialog_handoff_and_forced_exit     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=84ns p95=125ns p99=125ns max=7583ns
+[0GC PROOF] portable_badge                     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=84ns
+[0GC PROOF] controlled_commit                  iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=2000ns
+[0GC PROOF] checkbox_mixed                     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=14708ns
+[0GC PROOF] radio_select                       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=5084ns
+[0GC PROOF] select_bind                        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=2959ns
+[0GC PROOF] slider_last_tick                   iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=83ns
+[0GC PROOF] text_commit_check                  iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=6459ns
+[0GC PROOF] textarea_commit_check              iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=83ns
+[0GC PROOF] password_blur                      iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=83ns
+[0GC PROOF] combobox_reply                     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=334ns p95=375ns p99=458ns max=21750ns
+[0GC PROOF] snapshot_32x256_handoff            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=1208ns p95=1292ns p99=1708ns max=47166ns
+[0GC PROOF] snapshot_32x256_stale              iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=875ns p95=958ns p99=1125ns max=48166ns
+[0GC PROOF] snapshot_reused_request            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=167ns p95=291ns p99=459ns max=34291ns
+[0GC PROOF] text_cross_window_rejection        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=18208ns
+[0GC PROOF] mixed_turn_full                    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=8458ns p95=13583ns p99=26750ns max=92834ns
+[0GC PROOF] rejected_turn                      iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=41ns p95=42ns p99=42ns max=875ns
+[0GC PROOF] currency_convert_and_swap          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=41ns p95=42ns p99=42ns max=375ns
+[0GC PROOF] number_stepper_change              iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=41ns p95=42ns p99=42ns max=8500ns
+[0GC PROOF] style_query                        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=15167ns
+[0GC PROOF] button_and_intent_cycle            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=1167ns
+[0GC PROOF] form_and_combobox                  iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=166ns p99=167ns max=32334ns
+[0GC PROOF] anchored_measure_correct_ack       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=167ns p95=291ns p99=292ns max=12333ns
+[0GC PROOF] overlay_manipulation_motion        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=125ns max=48167ns
+[0GC PROOF] list_selection_and_virtual_range   iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=792ns p95=958ns p99=1167ns max=29250ns
+[0GC PROOF] tree_nav_and_cascade               iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=5459ns
+[0GC PROOF] calendar_grid_and_nav              iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=375ns p95=416ns p99=541ns max=25250ns
+[0GC PROOF] segment_delivery                   iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=125ns max=9917ns
+[0GC PROOF] stepper_hold                       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=84ns max=1958ns
+[0GC PROOF] range_drag                         iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=84ns p99=84ns max=208ns
+[0GC PROOF] half_star                          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=42ns p99=42ns max=167ns
+[0GC PROOF] calendar_delivery                  iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=1000ns p95=1083ns p99=2791ns max=44334ns
+[0GC PROOF] tabs_menu_toast_cycle              iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=41ns p95=42ns p99=42ns max=79958ns
+[0GC PROOF] mobile_gestures_cycle              iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=16458ns
+[0GC PROOF] variable_virtual_fenwick_cols      iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=42ns p99=42ns max=4625ns
+[0GC PROOF] host_adapter_projections           iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=41ns p95=42ns p99=42ns max=125ns
+[0GC PROOF] custom_color_and_stylized_query    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=292ns p95=750ns p99=875ns max=41834ns
+[0GC PROOF] zone_and_block_layout_cycle        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=167ns
+[0GC PROOF] v6_sonner_stack_and_promise        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=2833ns
+[0GC PROOF] v6_cmdk_fuzzy_filter_rank          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=125ns p99=209ns max=20875ns
+[0GC PROOF] v6_dnd_kit_sortable_cycle          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=83ns p99=84ns max=9583ns
+[0GC PROOF] v6_tanstack_table_cycle            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=250ns p95=292ns p99=375ns max=139584ns
+[0GC PROOF] v6_input_otp_cycle                 iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=41ns p95=42ns p99=42ns max=16125ns
+[0GC PROOF] otp_delivery                       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=41ns p95=42ns p99=83ns max=7334ns
+[0GC PROOF] v6_number_flow_roll_format         iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=42ns p99=84ns max=8834ns
+[0GC PROOF] v6_embla_carousel_cycle            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=41ns p95=42ns p99=42ns max=84ns
+[0GC PROOF] v6_react_dropzone_cycle            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=7208ns
+[0GC PROOF] v6_floating_ui_middleware          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=41ns p95=42ns p99=42ns max=12583ns
+[0GC PROOF] v6_bento_seatmap_cycle             iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=19875ns
+[0GC PROOF] v7_segmented_stepper_pagination    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=11083ns
+[0GC PROOF] v7_rate_time_range_slider          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=125ns
+[0GC PROOF] v7_transfer_and_tag_input          iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=125ns
+[0GC PROOF] v7_multi_surface_style_queries     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=83ns
+[0GC PROOF] v7_registry_lookup_and_filter      iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=84ns max=209ns
+[0GC PROOF] v7_universal_host_projection       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=84ns p95=167ns p99=208ns max=18542ns
+[0GC PROOF] v7_component_host_plan_eval        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=21583ns
+[0GC PROOF] v8_focus_manager_trap_and_tab      iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=20084ns
+[0GC PROOF] v8_shortcut_router_dispatch        iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=5167ns
+[0GC PROOF] v8_responsive_layout_and_gutter    iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=14750ns
+[0GC PROOF] v8_undo_redo_ring_coalesce         iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=84ns
+[0GC PROOF] v8_a11y_node_projection            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=125ns
+[0GC PROOF] v8_focused_queries_and_color_lut   iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=6084ns
+[0GC PROOF] v8_tauri_universal_projection      iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=42ns p99=42ns max=4875ns
+[0GC PROOF] records_filter_sort_ticket         iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=417ns p95=542ns p99=625ns max=25709ns
+[0GC PROOF] action_activate_complete           iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=83ns
+[0GC PROOF] intent_enqueue_dispatch            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=5708ns
+[0GC PROOF] text_local_255_256                 iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=375ns p95=417ns p99=500ns max=15167ns
+[0GC PROOF] text_backfill_256                  iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=167ns p99=167ns max=1833ns
+[0GC PROOF] text_257_reject_recover            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=83ns p95=125ns p99=125ns max=11834ns
+[0GC PROOF] text_stale_reply                   iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=84ns
+[0GC PROOF] text_unchanged                     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=6167ns
+[0GC PROOF] choice_state                       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=125ns
+[0GC PROOF] tooltip_position_and_dismiss       iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=42ns p99=42ns max=500ns
+[0GC PROOF] tooltip_host_receipt               iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=125ns p95=167ns p99=333ns max=20833ns
+[0GC PROOF] record_detail_and_range            iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=750ns p95=875ns p99=1125ns max=43500ns
+[0GC PROOF] record_summary                     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=84ns p99=125ns max=1333ns
+[0GC PROOF] record_table_sort                  iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=292ns p95=417ns p99=500ns max=23625ns
+[0GC PROOF] record_table_layout                iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=41ns p95=42ns p99=42ns max=10584ns
+[0GC PROOF] window_reuse_ledger                iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=0ns p95=42ns p99=42ns max=1417ns
+[0GC PROOF] record_filters_scope               iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=584ns p95=709ns p99=1167ns max=26083ns
+[0GC PROOF] dialog_handoff_and_forced_exit     iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=167ns p95=292ns p99=333ns max=500ns
 [DROP] connected=true iters=10000 allocs=0 reallocs=0 deallocs=0
 [DROP] connected=false iters=10000 allocs=0 reallocs=0 deallocs=50000
-[0GC PROOF] host_cleanup_reuse                 iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=42ns p95=83ns p99=84ns max=5000ns
-量測 84 項，最大第 99 百分位 24667 奈秒
-aarch64-apple-darwin 測試檔 53 一般通過 322 獨立預期中止 0
+[0GC PROOF] host_cleanup_reuse                 iters=10000 allocs=0 reallocs=0 deallocs=0 bytes=0/0/0/0 p50=41ns p95=42ns p99=42ns max=167ns
+量測 84 項，最大第 99 百分位 26750 奈秒
+aarch64-apple-darwin 測試檔 53 一般通過 351 獨立預期中止 0
