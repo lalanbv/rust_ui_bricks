@@ -39,8 +39,9 @@ pub use publish::{PreparedPublication, PublishHealth, PublishedTheme, ThemePubli
 pub use sha256::Sha256;
 #[cfg(feature = "full")]
 pub use snapshot::{
-    CatalogCoveragePolicy, LoadedBinarySnapshot, SNAPSHOT_HEADER_SIZE, SNAPSHOT_MAGIC,
-    SnapshotBuildOptions, SnapshotIds, decode_binary_snapshot, encode_binary_snapshot,
+    CatalogCoveragePolicy, LoadedBinarySnapshot, PartCatalog, PartId, SNAPSHOT_HEADER_SIZE,
+    SNAPSHOT_MAGIC, SnapshotBuildOptions, SnapshotIds, decode_binary_snapshot,
+    encode_binary_snapshot,
 };
 #[cfg(feature = "full")]
 pub use theme::{MAX_SCOPES, OverrideOp, ResolvedSnapshot, ScopeNode, ScopeOverrides, ThemeSpec};

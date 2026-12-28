@@ -164,7 +164,7 @@ fn ten_golden_binary_snapshots_determinism_stripping_and_forward_compat() {
         assert!(loaded.uncovered_addresses.is_empty());
     }
 
-    // TH-11 & TH-21: 剝離診斷、帶 SourceSpans、不同編譯器版本、帶可忽略延伸 ->
+    // API-16、TH-11 & TH-21: 剝離診斷、帶 SourceSpans、不同編譯器版本、帶可忽略延伸 ->
     // 全部擁有完全相同的 ResolvedId，但各自的 SnapshotId 不同！
     let base_spec = ThemeSpec::default();
     let (raw_plain, ids_plain) = encode_binary_snapshot(
@@ -215,6 +215,40 @@ fn ten_golden_binary_snapshots_determinism_stripping_and_forward_compat() {
     let dec_add =
         decode_binary_snapshot(&raw_add, CatalogCoveragePolicy::AllowAdditiveCatalog).unwrap();
     assert_eq!(dec_add.ids, ids_add);
+    // API-17。本機重建目錄需要重新解析，拒絕把相同槽號當成跨啟動部位。
+    let runtime = bricks_tokens::RuntimeId::try_from(1).unwrap();
+    let known = ["components.button.label", "parts.menu.item"];
+    let local = bricks_resolve::PartCatalog::bind(runtime, &dec_add, &known).unwrap();
+    let button = local.resolve(dec_add.catalog_components, known[0]).unwrap();
+    assert_eq!(local.address(runtime, button), Ok(known[0]));
+    assert_eq!(
+        local
+            .resolve(dec_add.catalog_components, "components.timeline_v2.dot")
+            .unwrap_err()
+            .kind,
+        ErrorKind::CapabilityUnavailable
+    );
+    assert!(
+        local
+            .resolve(CatalogVersion::new(1, 1).unwrap(), known[0])
+            .is_err()
+    );
+    let again = bricks_resolve::PartCatalog::bind(runtime, &dec_add, &known).unwrap();
+    assert!(again.address(runtime, button).is_err());
+    assert!(
+        local
+            .address(bricks_tokens::RuntimeId::try_from(2).unwrap(), button)
+            .is_err()
+    );
+    assert_ne!(
+        again.resolve(dec_add.catalog_components, known[0]).unwrap(),
+        button
+    );
+    // INV-25。新目錄不可改寫已知元件的明暗主色。
+    assert_eq!(
+        (dec_add.light_accent, dec_add.dark_accent),
+        (dec_ext.light_accent, dec_ext.dark_accent)
+    );
     assert_eq!(
         dec_add.uncovered_addresses,
         vec!["components.timeline_v2.dot"]
@@ -240,6 +274,11 @@ fn ten_golden_binary_snapshots_determinism_stripping_and_forward_compat() {
         ErrorKind::VersionUnsupported
     );
 
+    // TH-19。相同主版較新的次版仍須通過完整結構驗證。
+    let mut newer = raw_plain.clone();
+    newer[12..16].copy_from_slice(&17u32.to_le_bytes());
+    let loaded = decode_binary_snapshot(&newer, CatalogCoveragePolicy::RequireFullCatalog).unwrap();
+    assert_eq!(loaded.ids.resolved_id, ids_plain.resolved_id);
     let mut bad_flags = raw_plain;
     bad_flags[20..24].copy_from_slice(&0b10u32.to_le_bytes());
     assert_eq!(
@@ -313,7 +352,7 @@ fn dtcg_2025_10_importer_accepts_valid_and_rejects_unsupported_th13() {
 
 #[test]
 fn adversarial_fuzz_binary_snapshot_and_strict_json_never_panic_th10_th20() {
-    // 確定性 xorshift64* 模糊測試：2,500 次隨機截斷、位元翻轉、極端計數與惡意 JSON，零 panic
+    // LC-16。確定性 xorshift64* 模糊測試：2,500 次隨機截斷、位元翻轉、極端計數與惡意 JSON，零 panic
     let (valid_bin, _) = encode_binary_snapshot(
         &ThemeSpec::default(),
         SnapshotBuildOptions::default_for("fuzz.base"),
@@ -398,5 +437,133 @@ fn adversarial_fuzz_binary_snapshot_and_strict_json_never_panic_th10_th20() {
         }
         let _ = parse_bricks_theme_json(&buf);
         let _ = import_dtcg_2025_10(&buf);
+    }
+}
+
+/// <summary>TH-09、TH-20、INV-12。大於來源、詮釋資料、快照及長度上限時，走有界錯誤出口。</summary>
+#[test]
+fn explicit_format_limits_and_overflow() {
+    let policy = CatalogCoveragePolicy::AllowAdditiveCatalog;
+    let oversized = vec![0; 64 * 1024 * 1024 + 1];
+    assert_eq!(
+        decode_binary_snapshot(&oversized, policy).unwrap_err().code,
+        "snapshot.size_out_of_bounds"
+    );
+    assert_eq!(
+        parse_bricks_theme_json(&oversized[..8 * 1024 * 1024 + 1])
+            .unwrap_err()
+            .code,
+        "json.too_large"
+    );
+    drop(oversized);
+    assert!(parse_bricks_theme_json("9".repeat(1024).as_bytes()).is_err());
+    assert_eq!(
+        parse_bricks_theme_json("[".repeat(1000).as_bytes())
+            .unwrap_err()
+            .code,
+        "json.depth_exceeded"
+    );
+    let (mut valid, _) = encode_binary_snapshot(
+        &ThemeSpec::default(),
+        SnapshotBuildOptions::default_for("bounds"),
+    )
+    .unwrap();
+    valid[48..56].copy_from_slice(&u64::MAX.to_le_bytes());
+    assert_eq!(
+        decode_binary_snapshot(&valid, policy).unwrap_err().code,
+        "snapshot.overflow"
+    );
+    valid[32..40].copy_from_slice(&(16 * 1024 * 1024 + 8u64).to_le_bytes());
+    assert_eq!(
+        decode_binary_snapshot(&valid, policy).unwrap_err().code,
+        "snapshot.bad_metadata_size"
+    );
+}
+
+/// <summary>TH-10、TH-16、TH-19、TH-22、TH-24。重算區段摘要後仍須拒絕錯誤的長度、選擇器、值型別與循環。</summary>
+#[test]
+fn structural_and_semantic_checks_are_independent_of_section_digests() {
+    let policy = CatalogCoveragePolicy::AllowAdditiveCatalog;
+    let mut opts = SnapshotBuildOptions::default_for("ranges");
+    opts.include_source_spans = true;
+    let (valid, _) = encode_binary_snapshot(&ThemeSpec::default(), opts).unwrap();
+    let read = |off: usize| u64::from_le_bytes(valid[off..off + 8].try_into().unwrap()) as usize;
+    let table = SNAPSHOT_HEADER_SIZE + read(32);
+    let blob = table + read(40);
+    let section = |i: usize| blob + read(table + i * 24 + 8);
+    let check = |mut bytes: Vec<u8>| {
+        let t = Sha256::digest(&bytes[table..blob]);
+        let b = Sha256::digest(&bytes[blob..]);
+        bytes[88..120].copy_from_slice(&t);
+        bytes[120..152].copy_from_slice(&b);
+        decode_binary_snapshot(&bytes, policy).unwrap_err().code
+    };
+    for i in 0..7 {
+        for (delta, n) in [(4, 4), (8, 8), (16, 8)] {
+            let mut changed = valid.clone();
+            let at = table + 24 * i + delta;
+            changed[at..at + n].fill(0xff);
+            check(changed);
+        }
+    }
+    for i in [56, 88, 120] {
+        let mut corrupt = valid.clone();
+        corrupt[i] ^= 1;
+        assert!(
+            decode_binary_snapshot(&corrupt, policy)
+                .unwrap_err()
+                .code
+                .ends_with("_sha_mismatch")
+        );
+    }
+    let mut unknown = valid.clone();
+    unknown[table + 6 * 24..table + 6 * 24 + 4].copy_from_slice(&77u32.to_le_bytes());
+    assert_eq!(check(unknown), "snapshot.unknown_general_kind");
+    let mut pad = valid.clone();
+    pad[section(0) + 4 + 6] = 1;
+    assert_eq!(check(pad), "snapshot.nonzero_string_pad");
+    let (d, v) = (section(3), section(4));
+    let mut duplicate = valid.clone();
+    duplicate.copy_within(d..d + 4, d + 64);
+    assert_eq!(check(duplicate), "snapshot.duplicate_selector");
+    for (offset, byte) in [(51, 0x80), (49, 2), (50, 99), (52, 99)] {
+        let mut variant = valid.clone();
+        variant[d + offset] = byte;
+        check(variant);
+    }
+    let mut unknown_state = valid.clone();
+    unknown_state[d + 47] = 128;
+    unknown_state[d + 51] = 8;
+    assert_eq!(check(unknown_state), "snapshot.invalid_semantic_type");
+    let mut unknown_value = valid.clone();
+    unknown_value[v] = 0x80;
+    assert_eq!(check(unknown_value), "snapshot.invalid_value");
+    for child in [8, 9] {
+        let mut forward = valid.clone();
+        forward[v + 7 * 80 + 40] = child;
+        assert_eq!(check(forward), "snapshot.value_cycle_or_forward_ref");
+    }
+}
+
+/// <summary>TH-14。主題宣告與新增位址只允許資料，拒絕可執行字串和遠端資源。</summary>
+#[test]
+fn theme_declarations_reject_non_catalog_input() {
+    for payload in [
+        "https://example.invalid/a",
+        "body{display:none}",
+        "<svg/>",
+        "<script/>",
+    ] {
+        let source = format!(
+            r#"{{"format":"bricks-theme","formatVersion":1,"id":"a","rawCss":"{payload}"}}"#
+        );
+        assert_eq!(
+            parse_bricks_theme_json(source.as_bytes()).unwrap_err().code,
+            "theme.unknown_field"
+        );
+        let mut opts = SnapshotBuildOptions::default_for("known");
+        let addr = format!("components.foo.{payload}");
+        opts.additive_unknown_component_address = Some(&addr);
+        assert!(encode_binary_snapshot(&ThemeSpec::default(), opts).is_err());
     }
 }

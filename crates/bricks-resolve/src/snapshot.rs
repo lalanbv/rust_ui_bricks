@@ -120,6 +120,90 @@ pub struct LoadedBinarySnapshot {
     pub dark_accent: Color,
 }
 
+/// <summary>只在當次載入的目錄有效。沒有公開的整數建構器，檔案與橋接只交換完整位址和目錄版本。</summary>
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PartId {
+    owner: u64,
+    slot: u32,
+}
+
+/// <summary>每個執行期掛接一份按完整位址排序的部位表。熱查詢只索引已驗證的借用資料。</summary>
+#[derive(Debug)]
+pub struct PartCatalog<'a> {
+    runtime: bricks_tokens::RuntimeId,
+    snapshot: &'a LoadedBinarySnapshot,
+    known: &'a [&'a str],
+    owner: u64,
+}
+
+impl<'a> PartCatalog<'a> {
+    /// <summary>重新啟動或重新載入時，即使執行期號和目錄版本相同也重新分配世代。</summary>
+    pub fn bind(
+        runtime: bricks_tokens::RuntimeId,
+        snapshot: &'a LoadedBinarySnapshot,
+        known: &'a [&'a str],
+    ) -> Result<Self, BricksError> {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        if !runtime.is_valid()
+            || known.len() > MAX_RECORDS_PER_SECTION as usize
+            || known.windows(2).any(|w| w[0] >= w[1])
+            || known
+                .iter()
+                .any(|key| !additive_address(key, 2) && !additive_address(key, 3))
+        {
+            return Err(BricksError::invalid("catalog.invalid_parts"));
+        }
+        let owner = NEXT
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+            .map_err(|_| BricksError::quota("catalog.exhausted"))?;
+        Ok(Self {
+            runtime,
+            snapshot,
+            known,
+            owner,
+        })
+    }
+
+    /// <summary>由完整位址和快照目錄版本解析。未涵蓋者不套用任何預設部位。</summary>
+    pub fn resolve(&self, version: CatalogVersion, address: &str) -> Result<PartId, BricksError> {
+        if version != self.snapshot.catalog_components {
+            return Err(BricksError::version("catalog.mismatch"));
+        }
+        let slot = self
+            .known
+            .binary_search(&address)
+            .map_err(|_| BricksError::capability("catalog.unknown_part"))?;
+        if self
+            .snapshot
+            .uncovered_addresses
+            .iter()
+            .any(|a| a == address)
+        {
+            return Err(BricksError::capability("catalog.uncovered_part"));
+        }
+        Ok(PartId {
+            owner: self.owner,
+            slot: slot as u32,
+        })
+    }
+
+    /// <summary>掛載和繪製前驗證本機票。另一個視窗可共用目錄，其他執行期和重建的目錄不可沿用。</summary>
+    pub fn address(
+        &self,
+        runtime: bricks_tokens::RuntimeId,
+        id: PartId,
+    ) -> Result<&'a str, BricksError> {
+        if self.runtime != runtime || self.owner != id.owner {
+            return Err(BricksError::stale("catalog.part_expired"));
+        }
+        self.known
+            .get(id.slot as usize)
+            .copied()
+            .ok_or_else(|| BricksError::stale("catalog.part_expired"))
+    }
+}
+
 struct BuiltSection {
     kind: u32,
     record_bytes: u32,
@@ -229,6 +313,9 @@ pub fn encode_binary_snapshot(
         "semantic.border.default".to_owned(),
     ];
     if let Some(addr) = opts.additive_unknown_component_address {
+        if !additive_address(addr, 2) {
+            return Err(BricksError::format("snapshot.invalid_additive_address"));
+        }
         extra_strings.push(addr.to_owned());
     }
     extra_strings.sort_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
@@ -530,6 +617,11 @@ pub fn encode_binary_snapshot(
             return Err(BricksError::format("snapshot.invalid_ignorable_ext"));
         }
         let aligned = align_up(blob.len(), 8);
+        let fixed =
+            SNAPSHOT_HEADER_SIZE + meta_total + (table.len() + 1) * STRIDE_TABLE_ENTRY + aligned;
+        if payload.len() > MAX_SNAPSHOT_BYTES.saturating_sub(fixed) {
+            return Err(BricksError::format("snapshot.size_out_of_bounds"));
+        }
         blob.resize(aligned, 0);
         let offset = blob.len() as u64;
         blob.extend_from_slice(payload);
@@ -995,45 +1087,8 @@ pub fn decode_binary_snapshot(
     }
 
     // 2. 資源替代鏈完整 DFS 無環檢查（涵蓋所有 fallback 分支，零堆積配置、鏈長最多 8 邊，TH-16）
-    for (idx, r) in resources.iter().enumerate() {
-        if r.fallback_count > 8 || !(1..=2).contains(&r.kind) {
-            return Err(BricksError::format("snapshot.bad_fallback_count"));
-        }
-        for &unused in &r.fallback[r.fallback_count as usize..] {
-            if unused != 0 {
-                return Err(BricksError::format("snapshot.nonzero_unused_fallback"));
-            }
-        }
-        let start_id = (idx + 1) as u32;
-        let mut path = [0u32; 9];
-        let mut edge_idx = [0usize; 9];
-        path[0] = start_id;
-        let mut depth = 0usize;
-        loop {
-            let cur_id = path[depth];
-            let cur_res = &resources[(cur_id - 1) as usize];
-            if edge_idx[depth] < cur_res.fallback_count as usize {
-                let next = cur_res.fallback[edge_idx[depth]];
-                edge_idx[depth] += 1;
-                if next == 0 || (next as usize) > resources.len() || next == start_id {
-                    return Err(BricksError::format("snapshot.invalid_fallback_ref"));
-                }
-                if depth >= 8 || path[..=depth].contains(&next) {
-                    return Err(BricksError::format("snapshot.resource_fallback_cycle"));
-                }
-                let target = &resources[(next - 1) as usize];
-                if target.kind != r.kind {
-                    return Err(BricksError::format("snapshot.resource_kind_mismatch"));
-                }
-                depth += 1;
-                path[depth] = next;
-                edge_idx[depth] = 0;
-            } else if depth == 0 {
-                break;
-            } else {
-                depth -= 1;
-            }
-        }
+    if !resources.is_empty() || values.iter().any(|v| v.kind == VALUE_KIND_RESOURCE_REF) {
+        validate_resource_graph(&resources, &decls, &values)?;
     }
 
     // 3. SourceSpans 與宣告一一對應驗證
@@ -1057,6 +1112,8 @@ pub fn decode_binary_snapshot(
     let mut light_accent: Option<Color> = None;
     let mut dark_accent: Option<Color> = None;
 
+    let mut declarations = std::collections::BTreeSet::new();
+    let mut uncovered = std::collections::BTreeSet::new();
     for d in &decls {
         if d.address_str == 0 {
             return Err(BricksError::format("snapshot.bad_address_index"));
@@ -1076,9 +1133,42 @@ pub fn decode_binary_snapshot(
         if diagnostics_stripped && d.source_span != 0 {
             return Err(BricksError::format("snapshot.stripped_decl_has_span"));
         }
+        let states = u64::from(d.state_mask_lo) | (u64::from(d.state_mask_hi) << 32);
+        let flags = u8::from(d.variant != 0)
+            | (u8::from(d.size != 0) << 1)
+            | (u8::from(d.density != 0) << 2)
+            | (u8::from(states != 0) << 3);
+        if d.selector_flags != flags
+            || states.count_ones() > 8
+            || d.operation > 2
+            || d.origin > 4
+            || (d.operation == 0 && d.scope == 1)
+        {
+            return Err(BricksError::format("snapshot.invalid_selector"));
+        }
+        if !declarations.insert((
+            d.mode,
+            d.scope,
+            addr.as_str(),
+            d.variant,
+            d.size,
+            d.density,
+            states,
+        )) {
+            return Err(BricksError::format("snapshot.duplicate_selector"));
+        }
         if is_known_catalog_address(addr) {
             let val = &values[(d.value - 1) as usize];
-            if addr == "semantic.accent.background" && val.kind == VALUE_KIND_COLOR {
+            let expected = match addr.as_str() {
+                "semantic.radius.md" => VALUE_KIND_LENGTH,
+                "semantic.border.default" => VALUE_KIND_BORDER,
+                _ => VALUE_KIND_COLOR,
+            };
+            if d.layer != 1 || flags != 0 || val.kind != expected {
+                return Err(BricksError::format("snapshot.invalid_semantic_type"));
+            }
+            if d.scope == 1 && addr == "semantic.accent.background" && val.kind == VALUE_KIND_COLOR
+            {
                 let c = Color::rgba(
                     ((val.aux0 >> 24) & 0xFF) as u8,
                     ((val.aux0 >> 16) & 0xFF) as u8,
@@ -1093,7 +1183,7 @@ pub fn decode_binary_snapshot(
             }
         } else {
             // 未知 base/semantic 位址不可被允許（TH-24）；未知元件／獨立部位依政策決定
-            if d.layer <= 1 {
+            if !additive_address(addr, d.layer) {
                 return Err(BricksError::format("snapshot.unknown_semantic_address"));
             }
             if policy == CatalogCoveragePolicy::RequireFullCatalog {
@@ -1101,7 +1191,9 @@ pub fn decode_binary_snapshot(
                     "snapshot.uncovered_catalog_address",
                 ));
             }
-            uncovered_addresses.push(addr.clone());
+            if uncovered.insert(addr.as_str()) {
+                uncovered_addresses.push(addr.clone());
+            }
         }
     }
 
@@ -1141,6 +1233,102 @@ pub fn decode_binary_snapshot(
         dark_accent: dark_accent
             .ok_or_else(|| BricksError::format("snapshot.missing_dark_accent"))?,
     })
+}
+
+/// <summary>只有獨立元件或部位可隔離。層號不能把語義位址轉成未知元件。</summary>
+fn additive_address(addr: &str, layer: u8) -> bool {
+    let prefix = match layer {
+        2 => "components.",
+        3 => "parts.",
+        _ => return false,
+    };
+    addr.strip_prefix(prefix).is_some_and(|rest| {
+        rest.contains('.')
+            && rest.split('.').all(|s| {
+                !s.is_empty()
+                    && s.bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+            })
+    })
+}
+
+/// <summary>從宣告反向標記值，再追蹤使用中的資源。記憶每個節點下方的最大邊數，重複替代路徑只計算一次。</summary>
+fn validate_resource_graph(
+    resources: &[ResourceRec],
+    decls: &[DeclRec],
+    values: &[ValueRec],
+) -> Result<(), BricksError> {
+    /// <summary>呼叫前已核對整張表的槽數。最多走八條邊，已知子樹仍須加上目前深度。</summary>
+    fn visit(
+        id: u32,
+        depth: u8,
+        resources: &[ResourceRec],
+        memo: &mut [u8],
+    ) -> Result<u8, BricksError> {
+        let idx = id
+            .checked_sub(1)
+            .filter(|i| (*i as usize) < resources.len())
+            .ok_or_else(|| BricksError::format("snapshot.invalid_fallback_ref"))?
+            as usize;
+        if depth > 8 || memo[idx] == u8::MAX {
+            return Err(BricksError::format("snapshot.resource_fallback_cycle"));
+        }
+        if memo[idx] != 0 {
+            let tail = memo[idx] - 1;
+            if depth + tail > 8 {
+                return Err(BricksError::format("snapshot.resource_fallback_depth"));
+            }
+            return Ok(tail);
+        }
+        memo[idx] = u8::MAX;
+        let r = &resources[idx];
+        let mut longest = 0;
+        for &next in &r.fallback[..r.fallback_count as usize] {
+            let tail = visit(next, depth + 1, resources, memo)?;
+            if resources[(next - 1) as usize].kind != r.kind {
+                return Err(BricksError::format("snapshot.resource_kind_mismatch"));
+            }
+            longest = longest.max(tail + 1);
+        }
+        memo[idx] = longest + 1;
+        Ok(longest)
+    }
+    // 先驗完每筆鄰接表，再走訪任何邊。後面的節點也必須遵守同一個槽數上限。
+    for r in resources {
+        if r.fallback_count > 8 || !(1..=2).contains(&r.kind) {
+            return Err(BricksError::format("snapshot.bad_fallback_count"));
+        }
+        for &unused in &r.fallback[r.fallback_count as usize..] {
+            if unused != 0 {
+                return Err(BricksError::format("snapshot.nonzero_unused_fallback"));
+            }
+        }
+    }
+    let mut live = vec![false; values.len()];
+    for d in decls {
+        if d.value == 0 || d.value as usize > values.len() {
+            return Err(BricksError::format("snapshot.bad_value_index"));
+        }
+        live[(d.value - 1) as usize] = true;
+    }
+    let mut memo = [0; MAX_RESOURCES as usize];
+    for (i, v) in values.iter().enumerate().rev() {
+        if !live[i] {
+            continue;
+        }
+        if v.kind == VALUE_KIND_RESOURCE_REF {
+            visit(v.aux0, 0, resources, &mut memo)?;
+        }
+        for &child in &v.children {
+            if child != 0 {
+                live[(child - 1) as usize] = true;
+            }
+        }
+    }
+    if memo[..resources.len()].contains(&0) {
+        return Err(BricksError::format("snapshot.unreachable_resource"));
+    }
+    Ok(())
 }
 
 fn is_known_catalog_address(addr: &str) -> bool {
@@ -1696,4 +1884,86 @@ fn write_json_str(out: &mut String, s: &str) {
         }
     }
     out.push('"');
+}
+
+/// <summary>TH-16。八條替代邊合法，循環、未使用資源、過長鏈與超額子槽在建立索引前拒絕。</summary>
+#[test]
+fn resource_closure_has_bounded_paths() {
+    let reference = ValueRec {
+        kind: VALUE_KIND_RESOURCE_REF,
+        flags: 0,
+        scalar0: 0,
+        scalar1: 0,
+        aux0: 1,
+        aux1: 0,
+        aux2: 0,
+        child_count: 0,
+        children: [0; 8],
+    };
+    let decl = DeclRec {
+        address_str: 1,
+        scope: 1,
+        source_scope: 1,
+        value: 1,
+        reference_path: 0,
+        derivation: 0,
+        source_span: 0,
+        variant: 0,
+        size: 0,
+        density: 0,
+        state_mask_lo: 0,
+        state_mask_hi: 0,
+        mode: 0,
+        layer: 2,
+        operation: 1,
+        selector_flags: 0,
+        origin: 0,
+    };
+    let node = ResourceRec {
+        key_str: 1,
+        kind: 1,
+        sha256: [1; 32],
+        format_ver_str: 1,
+        license_str: 1,
+        source_str: 1,
+        metadata_val: 0,
+        fallback: [0; 8],
+        fallback_count: 0,
+        direction: 0,
+        flags: 0,
+    };
+    let mut nodes = [node; 10];
+    for (i, r) in nodes.iter_mut().take(8).enumerate() {
+        r.fallback[0] = i as u32 + 2;
+        r.fallback_count = 1;
+    }
+    let check = |rs: &[ResourceRec]| validate_resource_graph(rs, &[decl], &[reference]);
+    assert!(check(&nodes[..9]).is_ok());
+    assert_eq!(
+        check(&nodes).err().map_or("", |e| e.code),
+        "snapshot.unreachable_resource"
+    );
+    nodes[8].fallback_count = 1;
+    nodes[8].fallback[0] = 10;
+    assert!(check(&nodes).is_err());
+    nodes[8] = node;
+    nodes[5].fallback[0] = 1;
+    assert!(check(&nodes[..9]).is_err());
+    nodes[5].fallback_count = 9;
+    assert_eq!(
+        check(&nodes).err().map_or("", |e| e.code),
+        "snapshot.bad_fallback_count"
+    );
+    // 先走短路，之後較長的路共享尾段，不可跳過累加後的深度檢查。
+    nodes[0].fallback_count = 2;
+    nodes[0].fallback[0] = 3;
+    nodes[0].fallback[1] = 2;
+    nodes[5].fallback[0] = 7;
+    nodes[5].fallback_count = 1;
+    nodes[8].fallback[0] = 10;
+    nodes[8].fallback_count = 1;
+    assert_eq!(
+        check(&nodes).err().map_or("", |e| e.code),
+        "snapshot.resource_fallback_depth"
+    );
 }
