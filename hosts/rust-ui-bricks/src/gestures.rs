@@ -37,6 +37,8 @@ impl View<'_> {
         mut draw: impl FnMut(usize, &mut View<'_>),
     ) -> bool {
         let id = self.ui.make_persistent_id(("split", key));
+        let env = self.control_appearance();
+        let sign = if env.rtl { -1 } else { 1 };
         let min = i32::from(minimum.max(80));
         let gap = self.ui.spacing().item_spacing.x.ceil().max(12.);
         let available = (self.ui.available_width().floor() - gap) as i32;
@@ -52,7 +54,7 @@ impl View<'_> {
         let capture = id.with("split-drag");
         let mut active = self
             .ui
-            .data_mut(|d| d.remove_temp::<(f32, i32, i32, i32, i32)>(capture));
+            .data_mut(|d| d.remove_temp::<(f32, i32, i32, i32, i32, bool)>(capture));
         let mut bounds = [Rect::NOTHING; 2];
         self.ui.scope(|ui| {
             ui.spacing_mut().item_spacing.x = gap;
@@ -63,10 +65,14 @@ impl View<'_> {
             };
             view.weighted_grid(id, &[a as u16, b as u16], minimum, |i, pane| {
                 bounds[i] = pane.ui.available_rect_before_wrap();
+                pane.ui.set_min_height(28.);
                 draw(i, pane);
                 bounds[i].max.y = pane.ui.min_rect().bottom();
             });
         });
+        if env.rtl {
+            bounds.swap(0, 1);
+        }
         if bounds[1].left() <= bounds[0].left() {
             return false;
         }
@@ -78,21 +84,58 @@ impl View<'_> {
                 bounds[0].bottom().max(bounds[1].bottom()).max(top + 1.),
             ),
         );
+        let handle = handle.intersect(self.ui.clip_rect());
+        if handle.width() < 6. || handle.height() < 8. {
+            return false;
+        }
         let r = self
             .ui
             .interact(handle, id.with("grip"), Sense::click_and_drag())
             .on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
         let center = handle.center();
         let h = (handle.height() * 0.5).min(48.);
+        let strong = if env.contrast {
+            self.t.text
+        } else {
+            self.t.blue
+        };
+        let dragging = r.dragged_by(egui::PointerButton::Primary);
+        let thickness: f32 = if dragging {
+            6.
+        } else if r.hovered() {
+            5.
+        } else {
+            4.
+        };
         self.ui.painter().rect_filled(
-            Rect::from_center_size(center, vec2(4., h)),
+            Rect::from_center_size(center, vec2(thickness.min(handle.width() - 2.), h)),
             2,
-            if r.has_focus() || r.hovered() || r.dragged() {
-                self.t.blue
+            if !r.enabled() {
+                self.t.dim
+            } else if r.has_focus() || r.hovered() || dragging {
+                strong
+            } else if env.contrast {
+                self.t.edge
             } else {
                 self.t.border
             },
         );
+        if r.has_focus() {
+            // 僅把焦點線收進欄距，保留完整抓取寬度並讓左右文字各有空隙。
+            let inset = ((handle.width() - 10.) * 0.5).clamp(1., 3.);
+            self.ui.painter().rect_stroke(
+                handle.shrink2(vec2(inset, 2.)),
+                4,
+                Stroke::new(if env.contrast { 2_f32 } else { 1.5_f32 }, strong),
+                egui::StrokeKind::Inside,
+            );
+        }
+        if !r.enabled() {
+            self.ui.painter().line_segment(
+                [center + vec2(-3., 3.), center + vec2(3., -3.)],
+                Stroke::new(2_f32, self.t.text),
+            );
+        }
         r.widget_info(|| egui::WidgetInfo::slider(r.enabled(), f64::from(a), "調整分欄"));
         if !r.enabled()
             || !self.ui.input(|i| i.focused)
@@ -104,29 +147,31 @@ impl View<'_> {
         if r.clicked_by(primary) {
             r.request_focus();
         }
-        let step = direction(&r);
+        let step = direction(&r) * sign;
         if r.drag_started_by(primary)
             && let Some(start) = self.ui.input(|i| i.pointer.press_origin())
         {
-            active = Some((start.x, a, *first, available, min));
+            active = Some((start.x, a, *first, available, min, env.rtl));
             r.request_focus();
         }
-        let desired = if let Some((start, initial, before, space, floor)) = active
+        let desired = if let Some((start, initial, before, space, floor, rtl)) = active
+            && rtl == env.rtl
             && before == *first
             && available == space
             && min == floor
             && (r.dragged_by(primary) || r.drag_stopped_by(primary))
             && let Some(pos) = r.interact_pointer_pos()
         {
-            let desired = initial.saturating_add((pos.x - start).round() as i32);
+            let desired = initial.saturating_add(((pos.x - start) * sign as f32).round() as i32);
             if !r.drag_stopped_by(primary) {
                 let (next, _) = solve_split_pane(constraints, desired);
-                let x = center.x + (next - a) as f32;
+                let x = center.x + ((next - a) * sign) as f32;
                 self.ui
                     .painter()
-                    .vline(x, handle.y_range(), Stroke::new(2_f32, self.t.blue));
-                self.ui
-                    .data_mut(|d| d.insert_temp(capture, (start, initial, before, space, floor)));
+                    .vline(x, handle.y_range(), Stroke::new(2_f32, strong));
+                self.ui.data_mut(|d| {
+                    d.insert_temp(capture, (start, initial, before, space, floor, rtl))
+                });
                 return false;
             }
             desired

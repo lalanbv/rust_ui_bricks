@@ -160,6 +160,7 @@ impl View<'_> {
         let mut clipped = false;
         let mut scratch = [0.; u8::MAX as usize];
         let section = self.ui.id().with(id);
+        let rtl = self.control_appearance().rtl;
         for (row, parts) in weights.chunks(count).enumerate() {
             let rect = self.ui.available_rect_before_wrap();
             let available = width - (parts.len() - 1) as f32 * gap as f32;
@@ -173,6 +174,13 @@ impl View<'_> {
                 let left = rect.left() + f32::round(offset);
                 offset += span;
                 let right = rect.left() + offset.round();
+                // 只鏡射幾何，鍵、資料索引、焦點及呼叫順序不受閱讀方向影響。
+                let (left, right) = if rtl {
+                    let sum = rect.left() * 2. + width;
+                    (sum - right, sum - left)
+                } else {
+                    (left, right)
+                };
                 let area = Rect::from_min_max(
                     egui::pos2(left, rect.top()),
                     egui::pos2(right, rect.bottom().max(rect.top())),

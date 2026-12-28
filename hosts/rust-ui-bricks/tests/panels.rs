@@ -628,3 +628,333 @@ fn menu_ime_and_tab_preserve_single_delivery() -> Result<()> {
     assert_eq!(w.state, [7]);
     Ok(())
 }
+
+/// <summary>同一個發布同時提供對比、文字倍率及閱讀方向，保留表面與控制項一致的來源。</summary>
+#[cfg(feature = "settings")]
+fn accessible_palette(rtl: bool) -> Result<Palette> {
+    use rust_ui_bricks::{
+        theme::{ThemePublisher, ThemeSpec},
+        tokens::Direction,
+    };
+    let spec = ThemeSpec::default();
+    let mut publisher = ThemePublisher::new(&spec)?;
+    let mut env = publisher.current().appearance;
+    env.high_contrast = true;
+    env.reduced_motion = true;
+    env.scale_percent = 200;
+    env.direction = if rtl { Direction::Rtl } else { Direction::Ltr };
+    let candidate = publisher.prepare_with_appearance(&spec, env)?;
+    publisher.commit_prepared(candidate)?;
+    Ok(Palette::published(publisher.current(), None)?)
+}
+
+/// <summary>TH-33。雙倍字級與高對比下，勾選、危險、停用和鍵盤焦點不競爭同一塊文字空間。</summary>
+#[cfg(feature = "settings")]
+#[test]
+fn decorated_menu_separates_state_icons_and_commands() -> Result<()> {
+    use rust_ui_bricks::egui::{Rect, Shape};
+    for rtl in [false, true] {
+        let t = accessible_palette(rtl)?;
+        let mut win = Window::new((t, Vec::new()), |(t, log), ui| {
+            ui.styled(*t, |page| {
+                let items =
+                    [(1, "移除項目"), (2, "禁止清除"), (3, "重新命名")].map(|(id, label)| {
+                        MenuItemSpec {
+                            id,
+                            label,
+                            disabled: id == 2,
+                            has_submenu: id < 3,
+                            separator: false,
+                        }
+                    });
+                if let Some(id) =
+                    page.menu_decorated("ops", "操作", &items, |id| MenuDecoration {
+                        selected: id < 3,
+                        danger: id < 3,
+                    })
+                {
+                    log.push(id);
+                }
+            });
+        });
+        win.click("操作")?;
+        let top = win.rect("移除項目")?;
+        let off = win.rect("禁止清除")?;
+        let output = win.frame(vec![]);
+        assert!(!top.intersects(off));
+        let tree = output
+            .platform_output
+            .accesskit_update
+            .ok_or("缺少命令節點")?;
+        let node = tree
+            .nodes
+            .iter()
+            .find(|(_, n)| n.label() == Some("禁止清除"))
+            .ok_or("缺少停用命令")?;
+        assert!(node.1.is_disabled());
+        assert_eq!(node.1.is_selected(), Some(true));
+        assert_eq!(node.1.description(), Some("危險操作"));
+        for rect in [top, off] {
+            let text = output
+                .shapes
+                .iter()
+                .find_map(|s| match &s.shape {
+                    Shape::Text(line) if rect.contains(line.pos) => {
+                        Some(Rect::from_min_size(line.pos, line.galley.size()))
+                    }
+                    _ => None,
+                })
+                .ok_or("未繪製命令文字")?;
+            assert!(
+                rect.shrink2(rust_ui_bricks::egui::vec2(32., 4.))
+                    .contains_rect(text),
+                "{text:?} 超出 {rect:?}"
+            );
+            assert!(text.height() > 22.);
+            let mut markers = 0;
+            for item in &output.shapes {
+                if let Shape::LineSegment { points, .. } = &item.shape
+                    && rect.contains(points[0])
+                {
+                    assert!(rect.contains(points[1]));
+                    assert!(!text.intersects(Rect::from_two_pos(points[0], points[1])));
+                    markers += 1;
+                }
+            }
+            assert!(markers >= 4);
+        }
+        assert!(output.shapes.iter().any(|s|matches!(&s.shape,Shape::Rect(r) if r.stroke.color==t.text&&r.stroke.width==2.&&top.contains_rect(r.rect)&&s.clip_rect.contains_rect(r.rect))));
+        win.click("禁止清除")?;
+        assert!(win.state.1.is_empty());
+        win.press(if rtl { Key::ArrowRight } else { Key::ArrowLeft });
+        assert!(win.state.1.is_empty());
+        win.press(if rtl { Key::ArrowLeft } else { Key::ArrowRight });
+        assert_eq!(win.state.1, [1]);
+        win.click("操作")?;
+        win.rect("移除項目")?;
+        win.press(Key::ArrowDown);
+        win.press(Key::Enter);
+        assert_eq!(win.state.1, [1, 3]);
+    }
+    Ok(())
+}
+
+/// <summary>TH-37。把手在兩種方向保留實際焦點線與八點步階。拖曳中途停用或改方向不得提交之前的寬度。</summary>
+#[cfg(feature = "settings")]
+#[test]
+fn split_focus_drag_and_disable_follow_published_direction() -> Result<()> {
+    use rust_ui_bricks::egui::{Modifiers, PointerButton, Shape, vec2};
+    for rtl in [false, true] {
+        let t = accessible_palette(rtl)?;
+        let mut win = Window::new((t, 154, false), |(t, width, off), ui| {
+            ui.styled(*t, |page| {
+                if *off {
+                    page.native().disable();
+                }
+                page.split_pane("layout", width, 90, |index, col| {
+                    col.title(["第一", "第二"][index]);
+                });
+            });
+        });
+        let grip = win.rect("調整分欄")?;
+        assert!(grip.width() >= 12. && grip.height() >= 32.);
+        assert_eq!(grip.center().x > win.width / 2., rtl);
+        win.click("調整分欄")?;
+        let painted = win.frame(vec![Event::PointerMoved(grip.center())]);
+        assert!(painted.shapes.iter().any(|s|matches!(&s.shape,Shape::Rect(r) if r.stroke.color==t.text&&r.stroke.width==2.&&grip.contains_rect(r.rect)&&s.clip_rect.contains_rect(r.rect))));
+        let grow = if rtl { Key::ArrowLeft } else { Key::ArrowRight };
+        win.press(grow);
+        assert_eq!(win.state.1, 162);
+        let origin = win.rect("調整分欄")?.center();
+        let delta = vec2(if rtl { -28. } else { 28. }, 0.);
+        win.drag(origin, origin + delta);
+        assert_eq!(win.state.1, 190);
+        let start = win.rect("調整分欄")?.center();
+        let button = |pos, pressed| Event::PointerButton {
+            pos,
+            pressed,
+            button: PointerButton::Primary,
+            modifiers: Modifiers::NONE,
+        };
+        win.frame(vec![Event::PointerMoved(start)]);
+        win.frame(vec![button(start, true)]);
+        let dragged = win.frame(vec![Event::PointerMoved(start + delta)]);
+        assert!(dragged.shapes.iter().any(|s|matches!(&s.shape,Shape::LineSegment{points,stroke} if stroke.color==t.text&&(points[0].x-start.x-delta.x).abs()<1.)));
+        win.state.2 = true;
+        win.frame(vec![]);
+        win.frame(vec![button(start + delta, false)]);
+        win.press(grow);
+        assert_eq!(win.state.1, 190);
+        win.state.2 = false;
+        let origin = win.rect("調整分欄")?.center();
+        win.frame(vec![Event::PointerMoved(origin)]);
+        win.frame(vec![button(origin, true)]);
+        win.frame(vec![Event::PointerMoved(origin + delta)]);
+        win.state.0 = accessible_palette(!rtl)?;
+        win.frame(vec![button(origin + delta, false)]);
+        assert_eq!(win.state.1, 190);
+        win.state.0 = t;
+        win.width = 194.;
+        assert!(win.rect("調整分欄").is_err());
+        win.width = 420.;
+        assert!(win.rect("調整分欄").is_ok());
+        assert_eq!(win.state.1, 190);
+    }
+    Ok(())
+}
+
+/// <summary>TH-34。四角使用實際字型換行與半透明模態遮罩。縮小安全區模擬鍵盤後，文字、箭頭及觸發命中必須仍在同一方向。</summary>
+#[cfg(feature = "settings")]
+#[test]
+fn translated_tooltips_obey_modal_mask_and_keyboard_insets() -> Result<()> {
+    use rust_ui_bricks::{
+        behavior::FloatingSide,
+        egui::{self, Rect, Shape, vec2},
+        skin,
+    };
+    const TIP: &str = "確認後仍可在工作區變更設定，請保留這份備份以便日後還原所有項目。";
+    for right in [false, true] {
+        let t = accessible_palette(right)?;
+        for bottom in [false, true] {
+            let ctx = egui::Context::default();
+            ctx.enable_accesskit();
+            skin::fonts(&ctx);
+            let screen = Rect::from_min_size(egui::Pos2::ZERO, vec2(540., 600.));
+            let mask = egui::Color32::from_black_alpha(82);
+            let mut theme = Theme::Frost;
+            let mut draw = |keyboard: f32, escape: bool| {
+                let safe = Rect::from_min_max(pos2(14., 14.), pos2(526., 586. - keyboard));
+                let corner = pos2(
+                    if right {
+                        safe.right() - 168.
+                    } else {
+                        safe.left()
+                    },
+                    if bottom {
+                        safe.bottom() - 32.
+                    } else {
+                        safe.top()
+                    },
+                );
+                let trigger = Rect::from_min_size(corner, vec2(168., 32.));
+                let mut plan = None;
+                let mut events = vec![Event::PointerMoved(trigger.center())];
+                if escape {
+                    events.push(Window::<()>::key(Key::Escape, true));
+                }
+                let input = egui::RawInput {
+                    screen_rect: Some(screen),
+                    events,
+                    ..Default::default()
+                };
+                let output = ctx.run(input, |ctx| {
+                    let id = egui::Id::new("corner-mask");
+                    egui::Modal::new(id)
+                        .area(
+                            t.modal_area(id)
+                                .fixed_pos(screen.min)
+                                .pivot(egui::Align2::LEFT_TOP),
+                        )
+                        .frame(egui::Frame::NONE)
+                        .backdrop_color(mask)
+                        .show(ctx, |ui| {
+                            ui.set_min_size(screen.size());
+                            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(trigger));
+                            View::new(&mut child, &mut theme).styled(t, |page| {
+                                plan = page.help_in(
+                                    "還原說明",
+                                    TIP,
+                                    if bottom {
+                                        Placement::BottomCenter
+                                    } else {
+                                        Placement::TopCenter
+                                    },
+                                    safe,
+                                );
+                            });
+                        });
+                });
+                (output, plan, trigger, safe)
+            };
+            for keyboard in [0., 180.] {
+                draw(keyboard, false);
+                draw(keyboard, false);
+                let (output, plan, trigger, safe) = draw(keyboard, false);
+                let p = plan.ok_or("四角提示未出現")?;
+                let panel = Rect::from_min_size(
+                    pos2(p.rect.x as f32, p.rect.y as f32),
+                    vec2(p.rect.width as f32, p.rect.height as f32),
+                );
+                assert!(safe.contains_rect(panel) && !panel.intersects(trigger));
+                assert_eq!(
+                    p.arrow.attached_side,
+                    if bottom {
+                        FloatingSide::Bottom
+                    } else {
+                        FloatingSide::Top
+                    }
+                );
+                let [x, y] = p.origin(12);
+                assert_eq!(y, if bottom { p.rect.height } else { 0 });
+                assert!((trigger.center().x - panel.left() - x as f32).abs() <= 1.);
+                let mut backdrop = false;
+                let mut multiline = false;
+                let mut arrow = false;
+                for item in &output.shapes {
+                    match &item.shape {
+                        Shape::Rect(r) if r.fill == mask => backdrop = true,
+                        Shape::Text(s) if s.galley.text() == TIP => {
+                            assert!(
+                                backdrop && s.galley.rows.len() > 1,
+                                "backdrop={backdrop} rows={}",
+                                s.galley.rows.len()
+                            );
+                            assert!(
+                                panel.contains_rect(Rect::from_min_size(s.pos, s.galley.size()))
+                            );
+                            multiline = true;
+                        }
+                        Shape::Path(path) if path.fill == t.text && path.points.len() == 3 => {
+                            let tip = path.points[2];
+                            assert!((tip.x - trigger.center().x).abs() <= 1.);
+                            assert!(
+                                (tip.y
+                                    - if bottom {
+                                        trigger.top()
+                                    } else {
+                                        trigger.bottom()
+                                    })
+                                .abs()
+                                    <= 1.
+                            );
+                            arrow = true;
+                        }
+                        _ => {}
+                    }
+                }
+                assert!(backdrop && multiline && arrow);
+                let tree = output
+                    .platform_output
+                    .accesskit_update
+                    .ok_or("缺少觸發節點")?;
+                let node = tree
+                    .nodes
+                    .iter()
+                    .find(|(_, n)| n.label() == Some("還原說明"))
+                    .ok_or("未回報完整說明")?;
+                assert_eq!(node.1.description(), Some(TIP));
+                let bounds = node.1.bounds().ok_or("缺少觸發區")?;
+                assert_eq!(
+                    trigger.center(),
+                    pos2(
+                        (bounds.x0 + bounds.x1) as f32 * 0.5,
+                        (bounds.y0 + bounds.y1) as f32 * 0.5
+                    )
+                );
+            }
+            assert!(draw(180., true).1.is_none());
+            assert!(draw(180., false).1.is_none());
+        }
+    }
+    Ok(())
+}
