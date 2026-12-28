@@ -10,6 +10,14 @@
 pub mod style;
 pub use style::*;
 #[cfg(feature = "full")]
+mod assets;
+#[cfg(feature = "full")]
+pub use assets::{AssetCatalog, AssetInput, AssetKind};
+#[cfg(feature = "full")]
+mod declarations;
+#[cfg(feature = "full")]
+pub use declarations::{ButtonPaints, ThemeDeclarations};
+#[cfg(feature = "full")]
 pub mod decimal;
 #[cfg(feature = "full")]
 pub mod dtcg;
@@ -31,7 +39,7 @@ pub use dtcg::{DtcgValue, ImportedDtcgTokens, import_dtcg_2025_10};
 #[cfg(feature = "full")]
 pub use json::{
     ParsedThemeHeader, parse_and_compile_bricks_theme_json, parse_bricks_theme_json,
-    serialize_bricks_theme_json,
+    parse_bricks_theme_with_assets, serialize_bricks_theme_json,
 };
 #[cfg(feature = "full")]
 pub use publish::{PreparedPublication, PublishHealth, PublishedTheme, ThemePublisher};

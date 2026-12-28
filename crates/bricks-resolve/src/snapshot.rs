@@ -291,6 +291,10 @@ pub fn encode_binary_snapshot(
     spec: &ThemeSpec,
     opts: SnapshotBuildOptions<'_>,
 ) -> Result<(Vec<u8>, SnapshotIds), BricksError> {
+    // 舊二進位目錄無法表示分層選擇器。不得靜默產生不同外觀的快照。
+    if spec.declarations.is_some() {
+        return Err(BricksError::capability("snapshot.declarations_unsupported"));
+    }
     if opts.theme_id.is_empty() || opts.theme_id.len() > 128 {
         return Err(BricksError::format("snapshot.invalid_theme_id"));
     }
@@ -1824,7 +1828,7 @@ fn validate_metadata_object(
     Ok((c, v, s, source_labels_len, diagnostics_len))
 }
 
-fn canonicalize_json(val: &JsonVal) -> String {
+pub(crate) fn canonicalize_json(val: &JsonVal) -> String {
     let mut out = String::new();
     write_canonical_val(&mut out, val);
     out.push('\n');

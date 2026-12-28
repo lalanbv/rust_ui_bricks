@@ -20,6 +20,9 @@ pub struct ResolvedScope {
     pub glow_intensity_pct: u8,
     pub light: SemanticPalette,
     pub dark: SemanticPalette,
+    /// 完整主題讀取器在發布前展平的明暗與懸停色。輕量套件不攜帶此表。
+    #[cfg(feature = "full")]
+    pub button_parts: crate::ButtonPaints,
 }
 
 impl ResolvedScope {
@@ -38,6 +41,8 @@ impl ResolvedScope {
             glow_intensity_pct: 0,
             light: SemanticPalette::preset(brand, ThemeMode::Light),
             dark: SemanticPalette::preset(brand, ThemeMode::Dark),
+            #[cfg(feature = "full")]
+            button_parts: Default::default(),
         }
     }
 
@@ -68,6 +73,14 @@ pub struct Styles<'a> {
 impl Styles<'_> {
     /// <summary>輕量 0GC 單一按鈕樣式查詢（支援 forced_colors 強制邊框、high_contrast、selected/busy/pressed/hovered）。</summary>
     pub fn button(self, q: StyleQuery) -> AssembledButtonStyle {
+        let result = self.button_recipe(q);
+        #[cfg(feature = "full")]
+        let result = self.scope.button_parts.paint(self.appearance, q, result);
+        result
+    }
+
+    /// <summary>先組裝內建配方，再由已驗證的部位表套用主題指定值。</summary>
+    fn button_recipe(self, q: StyleQuery) -> AssembledButtonStyle {
         let Self { scope, appearance } = self;
         let pal = scope.palette(appearance.mode);
         let focus_ring = if q.focus_visible {

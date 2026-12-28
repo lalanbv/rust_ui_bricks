@@ -728,9 +728,18 @@ fn hot_paths_are_strictly_zero_gc_and_within_p99_budget() {
     let query = StyleQuery::button(ComponentVariant::Primary);
 
     // 1. 樣式熱查詢 0GC
+    // 主題檔只編譯一次。懸停部位與子作用域都在原先的樣式路徑逐輪量測。
+    let (_,layered)=bricks_resolve::parse_and_compile_bricks_theme_json(
+        br##"{"format":"bricks-theme","formatVersion":1,"id":"tested","modes":{"light":{"parts":{"button.root.background":{"when":{"states":["hover"]},"set":{"ref":"semantic.primary.hover"}}}},"dark":{}},"scopes":[{"id":"box","parent":"root","modes":{"light":{"semantic":{"primary.hover":{"set":{"color":"#263457"}}}},"dark":{}}}]}"##
+    ).unwrap();
+    let mut hover = query;
+    hover.scope = bricks_tokens::ScopeId::from_raw(1);
+    hover.hovered = true;
     measure_zero_gc("style_query", 5_000, || {
         let style = snapshot.query(query, appearance);
         core::hint::black_box(style);
+        let painted = layered.query_button(core::hint::black_box(hover), appearance);
+        assert_eq!(painted.background, bricks_tokens::Color::hex(0x263457));
     });
 
     // 2. 執行期掛載、意圖排隊與鎖外排空 + 按鈕動作槽 0GC

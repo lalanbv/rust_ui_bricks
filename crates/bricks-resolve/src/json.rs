@@ -15,7 +15,7 @@ use bricks_tokens::{
 use crate::theme::{OverrideOp, ThemeSpec};
 
 const MAX_JSON_DEPTH: usize = 64;
-const MAX_SOURCE_BYTES: usize = 256 * 1024;
+const MAX_SOURCE_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ParsedThemeHeader {
@@ -39,6 +39,21 @@ pub(crate) fn parse_strict_json_value(
     max_bytes: usize,
     max_depth: usize,
 ) -> Result<JsonVal, BricksError> {
+    read_document(raw, max_bytes, max_depth, false)
+}
+
+/// <summary>只有資源索引的兩個頂層記錄陣列可使用較大的索引容量。</summary>
+pub(crate) fn parse_asset_index(raw: &[u8]) -> Result<JsonVal, BricksError> {
+    read_document(raw, 16 * 1024 * 1024, MAX_JSON_DEPTH, true)
+}
+
+/// <summary>共用長度、編碼與深度檢查，避免讀取器間的接受範圍不同。</summary>
+fn read_document(
+    raw: &[u8],
+    max_bytes: usize,
+    max_depth: usize,
+    index: bool,
+) -> Result<JsonVal, BricksError> {
     if raw.len() > max_bytes {
         return Err(BricksError::format("json.too_large"));
     }
@@ -46,32 +61,32 @@ pub(crate) fn parse_strict_json_value(
         return Err(BricksError::format("json.bom_forbidden"));
     }
     let text = core::str::from_utf8(raw).map_err(|_| BricksError::format("json.invalid_utf8"))?;
-    parse_strict_json_with_depth(text, max_depth)
+    parse_strict_json_with_depth(text, max_depth, index)
 }
 
 enum Frame {
     Obj {
         entries: Vec<(String, JsonVal)>,
+        seen: std::collections::BTreeSet<String>,
         pending_key: Option<String>,
         expect_colon: bool,
         expect_comma_or_end: bool,
     },
     Arr {
         items: Vec<JsonVal>,
+        limit: usize,
         expect_comma_or_end: bool,
     },
 }
 
 /// <summary>嚴格解析 `.bricks.json` 並驗證主題結構與 WCAG 對比。</summary>
 pub fn parse_bricks_theme_json(raw: &[u8]) -> Result<ParsedThemeHeader, BricksError> {
-    if raw.len() > MAX_SOURCE_BYTES {
-        return Err(BricksError::format("json.too_large"));
-    }
-    if raw.starts_with(&[0xEF, 0xBB, 0xBF]) {
-        return Err(BricksError::format("json.bom_forbidden"));
-    }
-    let text = core::str::from_utf8(raw).map_err(|_| BricksError::format("json.invalid_utf8"))?;
-    let root = parse_strict_json(text)?;
+    parse_and_compile_bricks_theme_json(raw).map(|(doc, _)| doc)
+}
+
+/// <summary>解析結構後交給唯一的編譯入口完整驗證。</summary>
+fn read_theme(raw: &[u8], catalog: &crate::AssetCatalog) -> Result<ParsedThemeHeader, BricksError> {
+    let root = parse_strict_json_value(raw, MAX_SOURCE_BYTES, MAX_JSON_DEPTH)?;
     let JsonVal::Object(entries) = root else {
         return Err(BricksError::format("json.root_must_be_object"));
     };
@@ -80,6 +95,7 @@ pub fn parse_bricks_theme_json(raw: &[u8]) -> Result<ParsedThemeHeader, BricksEr
     let mut format_version: Option<u32> = None;
     let mut theme_id: Option<String> = None;
     let mut spec = ThemeSpec::default();
+    let mut declarations = Vec::new();
 
     for (key, val) in entries {
         match key.as_str() {
@@ -231,6 +247,7 @@ pub fn parse_bricks_theme_json(raw: &[u8]) -> Result<ParsedThemeHeader, BricksEr
                 }
                 _ => return Err(BricksError::format("theme.invalid_glow_intensity")),
             },
+            "modes" | "scopes" | "resources" => declarations.push((key, val)),
             "options" => {
                 // 唯一允許的前向相容非語義提示區，不得影響解析結果
                 if !matches!(val, JsonVal::Object(_)) {
@@ -246,8 +263,13 @@ pub fn parse_bricks_theme_json(raw: &[u8]) -> Result<ParsedThemeHeader, BricksEr
     }
     let version = format_version.ok_or_else(|| BricksError::format("theme.missing_version"))?;
     let id = theme_id.ok_or_else(|| BricksError::format("theme.missing_id"))?;
-    // 預先驗證是否能編譯通過全部 WCAG 對比檢查
-    let _ = crate::theme::ResolvedSnapshot::compile(&spec)?;
+    if !declarations.is_empty() {
+        spec.declarations = Some(std::sync::Arc::new(crate::ThemeDeclarations::parse(
+            JsonVal::Object(declarations),
+            &mut spec.scopes,
+            catalog,
+        )?));
+    }
 
     Ok(ParsedThemeHeader {
         id,
@@ -260,7 +282,16 @@ pub fn parse_bricks_theme_json(raw: &[u8]) -> Result<ParsedThemeHeader, BricksEr
 pub fn parse_and_compile_bricks_theme_json(
     raw: &[u8],
 ) -> Result<(ParsedThemeHeader, crate::theme::ResolvedSnapshot), BricksError> {
-    let parsed = parse_bricks_theme_json(raw)?;
+    parse_bricks_theme_with_assets(raw, &crate::AssetCatalog::default())
+}
+
+/// <summary>只允許引用已核准的宿主資源，整份解析、引用與實際配色檢查全部通過後才回傳。</summary>
+pub fn parse_bricks_theme_with_assets(
+    raw: &[u8],
+    catalog: &crate::AssetCatalog,
+) -> Result<(ParsedThemeHeader, crate::ResolvedSnapshot), BricksError> {
+    let parsed = read_theme(raw, catalog)?;
+    // 預先驗證是否能編譯通過全部 WCAG 對比檢查
     let snapshot = crate::theme::ResolvedSnapshot::compile(&parsed.spec)?;
     Ok((parsed, snapshot))
 }
@@ -326,11 +357,18 @@ pub fn serialize_bricks_theme_json(
         out.push_str(if seed.auto_adjust { "true" } else { "false" });
         out.push('}');
     }
+    if let Some(declarations) = &spec.declarations {
+        out.push(',');
+        out.push_str(declarations.fields());
+    }
     out.push('}');
+    if out.len() > MAX_SOURCE_BYTES {
+        return Err(BricksError::limit_exceeded("json.too_large"));
+    }
     Ok(out)
 }
 
-fn is_valid_theme_id(s: &str) -> bool {
+pub(crate) fn is_valid_theme_id(s: &str) -> bool {
     if s.is_empty() || s.len() > 128 {
         return false;
     }
@@ -343,7 +381,7 @@ fn is_valid_theme_id(s: &str) -> bool {
         .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'_' | b'-'))
 }
 
-fn parse_opaque_hex(s: &str) -> Result<Color, BricksError> {
+pub(crate) fn parse_opaque_hex(s: &str) -> Result<Color, BricksError> {
     let c = Color::parse_hex(s).ok_or_else(|| BricksError::format("theme.invalid_color"))?;
     if !c.is_opaque() {
         return Err(BricksError::format("theme.accent_must_be_opaque"));
@@ -620,11 +658,12 @@ fn parse_background_spec(val: JsonVal) -> Result<BackgroundSpec, BricksError> {
     Ok(bg)
 }
 
-fn parse_strict_json(src: &str) -> Result<JsonVal, BricksError> {
-    parse_strict_json_with_depth(src, MAX_JSON_DEPTH)
-}
-
-fn parse_strict_json_with_depth(src: &str, max_depth: usize) -> Result<JsonVal, BricksError> {
+/// <summary>顯式棧有界解析，索引容量只適用於直接隸屬根物件的記錄陣列。</summary>
+fn parse_strict_json_with_depth(
+    src: &str,
+    max_depth: usize,
+    index: bool,
+) -> Result<JsonVal, BricksError> {
     let bytes = src.as_bytes();
     let mut pos = 0usize;
     let mut stack: Vec<Frame> = Vec::new();
@@ -642,6 +681,7 @@ fn parse_strict_json_with_depth(src: &str, max_depth: usize) -> Result<JsonVal, 
             match top {
                 Frame::Obj {
                     entries,
+                    seen,
                     pending_key,
                     expect_colon,
                     expect_comma_or_end,
@@ -686,7 +726,7 @@ fn parse_strict_json_with_depth(src: &str, max_depth: usize) -> Result<JsonVal, 
                             continue;
                         }
                         let key = parse_string(bytes, &mut pos)?;
-                        if entries.iter().any(|(k, _)| k == &key) {
+                        if !seen.insert(key.clone()) {
                             return Err(BricksError::format("json.duplicate_key"));
                         }
                         *pending_key = Some(key);
@@ -705,6 +745,7 @@ fn parse_strict_json_with_depth(src: &str, max_depth: usize) -> Result<JsonVal, 
                 Frame::Arr {
                     items,
                     expect_comma_or_end,
+                    ..
                 } => {
                     if *expect_comma_or_end {
                         if pos >= bytes.len() {
@@ -762,6 +803,7 @@ fn parse_strict_json_with_depth(src: &str, max_depth: usize) -> Result<JsonVal, 
                 pos += 1;
                 stack.push(Frame::Obj {
                     entries: Vec::new(),
+                    seen: Default::default(),
                     pending_key: None,
                     expect_colon: false,
                     expect_comma_or_end: false,
@@ -772,8 +814,11 @@ fn parse_strict_json_with_depth(src: &str, max_depth: usize) -> Result<JsonVal, 
                     return Err(BricksError::format("json.depth_exceeded"));
                 }
                 pos += 1;
+                let records = index
+                    && matches!(stack.as_slice(),[Frame::Obj{pending_key:Some(key),..}] if matches!(key.as_str(),"fonts"|"icons"));
                 stack.push(Frame::Arr {
                     items: Vec::new(),
+                    limit: if records { 16384 } else { 4096 },
                     expect_comma_or_end: false,
                 });
             }
@@ -828,7 +873,11 @@ fn attach_value(
             Frame::Arr {
                 items,
                 expect_comma_or_end,
+                limit,
             } => {
+                if items.len() >= *limit {
+                    return Err(BricksError::limit_exceeded("json.array_limit"));
+                }
                 items.push(val);
                 *expect_comma_or_end = true;
             }
@@ -848,6 +897,9 @@ fn parse_string(bytes: &[u8], pos: &mut usize) -> Result<String, BricksError> {
     *pos += 1;
     let mut out = String::new();
     while *pos < bytes.len() {
+        if out.len() > 4096 {
+            return Err(BricksError::limit_exceeded("json.string_limit"));
+        }
         let b = bytes[*pos];
         if b == b'"' {
             *pos += 1;

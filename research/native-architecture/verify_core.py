@@ -106,6 +106,11 @@ LIFECYCLE = {
         "explicit_format_limits_and_overflow",
         "structural_and_semantic_checks_are_independent_of_section_digests",
         "theme_declarations_reject_non_catalog_input",
+        "invalid_declaration_graph_preserves_publication",
+        "explicit_button_paints_survive_state_recipes",
+        "rejected_assets_preserve_font_and_measurement",
+        "declaration_roundtrip_preserves_resets_and_limits",
+        "icon_catalog_keeps_index_and_theme_limits_separate",
     },
     "recovery": {
         "composite_text_requires_actual_contrast",
@@ -348,7 +353,7 @@ def verify(target, binaries, runner):
         if name == "zero_gc_proof":
             counters(log)
     probes = len(DEATHS) if target == WASI else 0
-    if total + probes < 351:
+    if total + probes < 356:
         raise ValueError("核心測試缺漏")
     print(target, "測試檔", len(binaries), "一般通過", total, "獨立預期中止", probes)
 

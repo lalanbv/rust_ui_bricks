@@ -567,3 +567,304 @@ fn theme_declarations_reject_non_catalog_input() {
         assert!(encode_binary_snapshot(&ThemeSpec::default(), opts).is_err());
     }
 }
+
+/// <summary>TH-03。先用同一套讀取器接受對照主題，再逐一引入非法承接、作用域循環、跨模式引用和同模式循環。</summary>
+#[test]
+fn invalid_declaration_graph_preserves_publication() {
+    use bricks_resolve::ThemePublisher;
+    let mut p = ThemePublisher::new(&ThemeSpec::default()).unwrap();
+    let load = |light: &str, scopes: &str| {
+        let raw = format!(
+            r#"{{"format":"bricks-theme","formatVersion":1,"id":"graph","modes":{{"light":{light},"dark":{{}}}},"scopes":{scopes}}}"#
+        );
+        parse_bricks_theme_json(raw.as_bytes())
+    };
+    let good=load(r##"{"base":{"brand.primary":{"set":{"color":"#3154B8"}}},"semantic":{"primary.background":{"set":{"ref":"base.brand.primary"}}}}"##,"[]").unwrap();
+    let stable = p.publish_spec(&good.spec).unwrap();
+    for (light, scopes, error) in [
+        (
+            r#"{"semantic":{"primary.background":{"inherit":{}}}}"#,
+            "[]",
+            "theme.root_inherit",
+        ),
+        (
+            "{}",
+            r#"[{"id":"a","parent":"b","modes":{"light":{},"dark":{}}},{"id":"b","parent":"a","modes":{"light":{},"dark":{}}}]"#,
+            "scope.cycle",
+        ),
+        (
+            r#"{"semantic":{"primary.background":{"set":{"ref":"dark.semantic.primary.hover"}}}}"#,
+            "[]",
+            "theme.reference_target",
+        ),
+        (
+            r#"{"semantic":{"primary.background":{"set":{"ref":"semantic.primary.hover"}},"primary.hover":{"set":{"ref":"semantic.primary.background"}}}}"#,
+            "[]",
+            "theme.reference_cycle",
+        ),
+    ] {
+        let result = load(light, scopes).and_then(|doc| p.publish_spec(&doc.spec));
+        assert_eq!(result.unwrap_err().code, error);
+        assert_eq!(p.current().publication_id, stable);
+        assert!(!p.has_pending_preparation());
+    }
+}
+
+/// <summary>TH-17、TH-22。根部按鈕同址兩條宣告，順序互換不改變組裝。子層改寫角色後根層引用採目標值。</summary>
+#[test]
+fn explicit_button_paints_survive_state_recipes() {
+    use bricks_resolve::{ComponentVariant, StyleQuery, ThemePublisher};
+    use bricks_tokens::{ScopeId, ThemeMode};
+    let default = r#"{"set":{"ref":"semantic.primary.background"}}"#;
+    let hovered = r#"{"when":{"variant":"primary","states":["hover"]},"set":{"ref":"semantic.primary.hover"}}"#;
+    let load = |a: &str, b: &str| {
+        let mut source=r##"{"format":"bricks-theme","formatVersion":1,"id":"modes",
+            "modes":{"light":{
+                "semantic":{"primary.background":{"set":{"color":"#173965"}},"primary.hover":{"set":{"color":"#235672"}}},
+                "parts":{"button.root.background":[FIRST,SECOND],"button.root.foreground":{"set":{"color":"#FFFFFF"}}}
+            },"dark":{}},
+            "scopes":[{"id":"child","parent":"root","modes":{"light":{"semantic":{"primary.hover":{"set":{"color":"#342143"}}}},"dark":{}}}]
+        }"##.replace("FIRST",a);
+        source = source.replace("SECOND", b);
+        parse_bricks_theme_json(source.as_bytes())
+    };
+    assert_eq!(
+        load(hovered, hovered).unwrap_err().code,
+        "theme.duplicate_selector"
+    );
+    for (first, second) in [(default, hovered), (hovered, default)] {
+        let parsed = load(first, second).unwrap();
+        let publisher = ThemePublisher::new(&parsed.spec).unwrap();
+        let current = publisher.current();
+        let mut q = StyleQuery::button(ComponentVariant::Primary);
+        for (scope, normal, hover) in [
+            (None, 0x173965, 0x235672),
+            (Some(ScopeId::try_from(1).unwrap()), 0x173965, 0x342143),
+        ] {
+            q.scope = scope;
+            for (active, color) in [(false, normal), (true, hover)] {
+                q.hovered = active;
+                let button = current.query(q).button;
+                assert_eq!(button.background, Color::hex(color));
+                assert_eq!(button.foreground, Color::WHITE);
+                assert_eq!(button, current.snapshot.query_button(q, current.appearance));
+                assert_eq!(
+                    button,
+                    current
+                        .snapshot
+                        .scope(scope)
+                        .styles(current.appearance)
+                        .button(q)
+                );
+                let mut dark = current.appearance;
+                dark.mode = ThemeMode::Dark;
+                assert_ne!(
+                    button.background,
+                    current.snapshot.query_button(q, dark).background
+                );
+            }
+        }
+    }
+}
+
+/// <summary>TH-07、TH-16。以受信任宿主提供的合成位元組驗證資源與後備閉包，失敗時原字型與量測票繼續有效。</summary>
+#[test]
+fn rejected_assets_preserve_font_and_measurement() -> Result<(), bricks_tokens::BricksError> {
+    use bricks_behavior::{FieldOwnership, TextField, text::EditorLayout};
+    use bricks_resolve::{
+        AssetCatalog, AssetInput, AssetKind, ThemePublisher, parse_bricks_theme_with_assets,
+    };
+    use bricks_tokens::{GeometryRevision, LayoutRevision, MountId};
+    use std::sync::Arc;
+    let primary: Arc<[u8]> = Arc::from(b"synthetic trusted font".as_slice());
+    let secondary: Arc<[u8]> = Arc::from(b"synthetic fallback".as_slice());
+    let digest = |v: &[u8]| Sha256::to_hex(&Sha256::digest(v));
+    let reference = |key: &str, v: &[u8]| format!(r#"{{"key":"{key}","sha256":"{}"}}"#, digest(v));
+    let a = reference("body", &primary);
+    let b = reference("backup", &secondary);
+    let record = |key: &str, v: &[u8], chain: &str| {
+        format!(
+            r#"{{"key":"{key}","sha256":"{}","format":"ttf","license":"OFL-1.1","source":"test","substitutionAllowed":true,"fallback":[{chain}],"scripts":["Hant"]}}"#,
+            digest(v)
+        )
+    };
+    let index = |fb: &str, rev: &str| {
+        format!(
+            r#"{{"format":"bricks-assets","formatVersion":1,"icons":[],"fonts":[{},{}]}}"#,
+            record("body", &primary, fb),
+            record("backup", &secondary, rev)
+        )
+    };
+    let inputs = [
+        AssetInput {
+            kind: AssetKind::Font,
+            key: "body",
+            format: "ttf",
+            license: "OFL-1.1",
+            source: "test",
+            bytes: primary.clone(),
+        },
+        AssetInput {
+            kind: AssetKind::Font,
+            key: "backup",
+            format: "ttf",
+            license: "OFL-1.1",
+            source: "test",
+            bytes: secondary.clone(),
+        },
+    ];
+    let theme = |item: &str| {
+        format!(
+            r#"{{"format":"bricks-theme","formatVersion":1,"id":"reader","modes":{{"light":{{}},"dark":{{}}}},"resources":{{"fonts":[{item}],"icons":[]}}}}"#
+        )
+    };
+    let golden = index(&b, "");
+    let catalog = AssetCatalog::verify(golden.as_bytes(), &inputs, 128)?;
+    let (doc, snapshot) = parse_bricks_theme_with_assets(theme(&a).as_bytes(), &catalog)?;
+    assert_eq!(snapshot.asset(AssetKind::Font, "backup"), Some(&*secondary));
+    assert!(parse_bricks_theme_json(theme(&a).as_bytes()).is_err());
+    let mut publisher = ThemePublisher::new(&doc.spec)?;
+    let stable = publisher.current().publication_id;
+    let field = TextField::new(MountId::try_from(1)?, FieldOwnership::Local, "鏽磚")?;
+    let mut layout = EditorLayout::new(&field, LayoutRevision::try_from(1)?)?;
+    let g = GeometryRevision::try_from(1)?;
+    let ticket = layout.measure(&field, g)?;
+    let candidate = |idx: &str, allowed: &[AssetInput<'_>], item: &str| {
+        let verified = AssetCatalog::verify(idx.as_bytes(), allowed, 128)?;
+        parse_bricks_theme_with_assets(theme(item).as_bytes(), &verified).map(|(doc, _)| doc.spec)
+    };
+    let mut tampered = inputs.clone();
+    tampered[0].bytes = secondary.clone();
+    let mut wrong_license = inputs.clone();
+    wrong_license[1].license = "not-approved";
+    for (result, error) in [
+        (candidate(&golden, &tampered, &a), "assets.digest"),
+        (candidate(&golden, &wrong_license, &a), "assets.approval"),
+        (candidate(&golden, &inputs[..1], &a), "assets.approval"),
+        (
+            candidate(&golden, &inputs, &reference("body", &secondary)),
+            "assets.digest",
+        ),
+        (
+            candidate(&golden, &inputs, &reference("unknown", &primary)),
+            "assets.approval",
+        ),
+        (candidate(&index(&b, &a), &inputs, &a), "assets.cycle"),
+        (candidate(&index(&a, ""), &inputs, &a), "assets.cycle"),
+        (
+            candidate(&index(&reference("missing", &secondary), ""), &inputs, &a),
+            "assets.approval",
+        ),
+    ] {
+        let error_received = result
+            .and_then(|doc| publisher.publish_spec(&doc))
+            .unwrap_err();
+        assert_eq!(error_received.code, error);
+        assert_eq!(publisher.current().publication_id, stable);
+        assert_eq!(
+            publisher.current().snapshot.asset(AssetKind::Font, "body"),
+            Some(&*primary)
+        );
+    }
+    assert!(layout.accept(ticket, &field, g));
+    assert!(AssetCatalog::verify(golden.as_bytes(), &inputs, 2).is_err());
+    let independent = AssetCatalog::verify(index("", "").as_bytes(), &inputs, 128)?;
+    let (_, limited) = parse_bricks_theme_with_assets(theme(&a).as_bytes(), &independent)?;
+    assert!(limited.asset(AssetKind::Font, "backup").is_none());
+    Ok(())
+}
+
+/// <summary>TH-04、TH-09、TH-20。子層可先出現，重設不得被祖先重新覆蓋。拒絕無法保真的舊格式及超限陣列。</summary>
+#[test]
+fn declaration_roundtrip_preserves_resets_and_limits() -> Result<(), bricks_tokens::BricksError> {
+    use bricks_resolve::{ResolvedScope, ResolvedSnapshot, serialize_bricks_theme_json};
+    use bricks_tokens::ThemeMode;
+    let raw = r##"{"format":"bricks-theme","formatVersion":1,"id":"doc",
+    "modes":{"light":{"semantic":{"primary.background":{"set":{"color":"#102946"}}}},"dark":{"semantic":{"primary.background":{"set":{"color":"#AADAFF"}}}}},
+    "scopes":[{"id":"a","parent":"b","modes":{"light":{"semantic":{"primary.background":{"inherit":{}}}},"dark":{}}},
+    {"id":"b","parent":"root","modes":{"light":{"semantic":{"primary.background":{"reset":{}}}},"dark":{"semantic":{"primary.background":{"reset":{}}}}}}]}"##;
+    let mut doc = parse_bricks_theme_json(raw.as_bytes())?;
+    let out = serialize_bricks_theme_json(&doc.id, &doc.spec)?;
+    let loaded = parse_bricks_theme_json(out.as_bytes())?;
+    assert_eq!(doc, loaded);
+    let layer = doc.spec.declarations.as_ref().unwrap();
+    let scope = layer.scope_id("a").unwrap();
+    let resolved = ResolvedSnapshot::compile(&loaded.spec)?;
+    let default = ResolvedScope::preset(BrandPreset::Blue);
+    for mode in [ThemeMode::Dark, ThemeMode::Light] {
+        let accent = resolved.scope(Some(scope)).palette(mode).accent;
+        assert_eq!(accent, default.palette(mode).accent);
+        assert_ne!(accent, resolved.root.palette(mode).accent);
+    }
+    assert_eq!(
+        encode_binary_snapshot(&doc.spec, SnapshotBuildOptions::default_for("doc"))
+            .unwrap_err()
+            .kind,
+        ErrorKind::CapabilityUnavailable
+    );
+    doc.spec.scopes.clear();
+    assert_eq!(
+        ResolvedSnapshot::compile(&doc.spec).unwrap_err().code,
+        "theme.scope_graph_changed"
+    );
+    for (payload, code) in [
+        (format!(r#""{}""#, "a".repeat(4097)), "json.string_limit"),
+        (format!("[{}1]", "0,".repeat(4096)), "json.array_limit"),
+    ] {
+        let text = format!(
+            r#"{{"format":"bricks-theme","formatVersion":1,"id":"t","options":{{"editor.tags":{payload}}}}}"#
+        );
+        assert_eq!(
+            parse_bricks_theme_json(text.as_bytes()).unwrap_err().code,
+            code
+        );
+    }
+    let bad = r##"{"format":"bricks-theme","formatVersion":1,"id":"bad","modes":{"light":{"parts":{"button.root.background":{"set":{"color":"#FFFFFF"}},"button.root.foreground":{"set":{"color":"#FFFFFF"}}}},"dark":{}}}"##;
+    assert_eq!(
+        parse_bricks_theme_json(bad.as_bytes()).unwrap_err().code,
+        "contrast.button_part"
+    );
+    Ok(())
+}
+
+/// <summary>TH-07、TH-20。圖示的寬高、方向、資源種類、選用替代和清單容量在建立快照前驗證。</summary>
+#[test]
+fn icon_catalog_keeps_index_and_theme_limits_separate() -> Result<(), bricks_tokens::BricksError> {
+    use bricks_resolve::{AssetCatalog, AssetInput, AssetKind, parse_bricks_theme_with_assets};
+    let input = AssetInput {
+        kind: AssetKind::Icon,
+        key: "mark",
+        format: "png",
+        source: "approved",
+        license: "MIT",
+        bytes: b"fixture raster".as_slice().into(),
+    };
+    let hash = Sha256::to_hex(&Sha256::digest(&input.bytes));
+    let idx=r#"{"format":"bricks-assets","formatVersion":1,"fonts":[],"icons":[{"key":"mark","format":"png","source":"approved","license":"MIT","sha256":"HASH","fallback":[],"substitutionAllowed":false,"viewBox":{"x":{"mantissa":0,"scale":0},"y":{"mantissa":0,"scale":0},"width":{"mantissa":125,"scale":2},"height":{"mantissa":2,"scale":0}},"direction":"fixed"}]}"#.replace("HASH",&hash);
+    let verify = |idx: &str| AssetCatalog::verify(idx.as_bytes(), std::slice::from_ref(&input), 64);
+    let catalog = verify(&idx)?;
+    let data=r#"{"format":"bricks-theme","formatVersion":1,"id":"icon","modes":{"light":{},"dark":{}},"resources":{"icons":[{"key":"mark","sha256":"HASH"}]}}"#.replace("HASH",&hash);
+    let (_, snapshot) = parse_bricks_theme_with_assets(data.as_bytes(), &catalog)?;
+    assert_eq!(snapshot.asset(AssetKind::Icon, "mark"), Some(&*input.bytes));
+    assert!(snapshot.asset(AssetKind::Font, "mark").is_none());
+    assert!(
+        parse_bricks_theme_with_assets(data.replace("icons", "fonts").as_bytes(), &catalog)
+            .is_err()
+    );
+    for bad in [
+        idx.replace("mantissa\":125", "mantissa\":0"),
+        idx.replace("fixed", "https://example.org"),
+        idx.replace("approved", "../approved"),
+        idx.replace("png", "svg"),
+    ] {
+        assert!(verify(&bad).is_err());
+    }
+    for (n, error) in [(4097, "theme.object"), (16385, "json.array_limit")] {
+        let list = format!(
+            r#"{{"format":"bricks-assets","formatVersion":1,"fonts":[{}0],"icons":[]}}"#,
+            "0,".repeat(n - 1)
+        );
+        assert_eq!(verify(&list).unwrap_err().code, error);
+    }
+    Ok(())
+}

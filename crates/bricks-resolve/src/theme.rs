@@ -80,6 +80,8 @@ pub struct ThemeSpec {
     pub default_glow_intensity_pct: u8,
     pub root_overrides: ScopeOverrides,
     pub scopes: Vec<ScopeNode>,
+    /// 原始宣告與有界的型別化規則，僅在編譯期間求值。
+    pub declarations: Option<std::sync::Arc<crate::ThemeDeclarations>>,
 }
 
 impl Default for ThemeSpec {
@@ -97,6 +99,7 @@ impl Default for ThemeSpec {
             default_glow_intensity_pct: 0,
             root_overrides: ScopeOverrides::default(),
             scopes: Vec::new(),
+            declarations: None,
         }
     }
 }
@@ -117,6 +120,7 @@ impl ThemeSpec {
             default_glow_intensity_pct: pack.glow_intensity_pct,
             root_overrides: ScopeOverrides::default(),
             scopes: Vec::new(),
+            declarations: None,
         }
     }
 }
@@ -129,9 +133,20 @@ pub use crate::style::*;
 pub struct ResolvedSnapshot {
     pub root: ResolvedScope,
     scopes: Vec<ResolvedScope>,
+    assets: Option<std::sync::Arc<crate::AssetCatalog>>,
 }
 
 impl ResolvedSnapshot {
+    /// <summary>本次發布的可達資源，快照回復時一併回復核准清單。</summary>
+    pub fn assets(&self) -> Option<&crate::AssetCatalog> {
+        self.assets.as_deref()
+    }
+
+    /// <summary>依種類及鍵借用已驗證的資源，未知鍵無法跨發布取用。</summary>
+    pub fn asset(&self, kind: crate::AssetKind, key: &str) -> Option<&[u8]> {
+        self.assets()?.bytes(kind, key)
+    }
+
     /// 編譯並驗證 `ThemeSpec`：檢查無環單父鏈、驗證自定義色彩／背景／風格參數，並驗證所有明暗 WCAG 對比。
     pub fn compile(spec: &ThemeSpec) -> Result<Self, BricksError> {
         let root_archetype = spec
@@ -223,6 +238,7 @@ impl ResolvedSnapshot {
             glow_intensity_pct: root_glow_intensity,
             light: root_light,
             dark: root_dark,
+            button_parts: Default::default(),
         };
 
         // 檢查作用域唯一性、父節點存在與無循環
@@ -385,16 +401,22 @@ impl ResolvedSnapshot {
                 glow_intensity_pct: cur_glow,
                 light: cur_light,
                 dark: cur_dark,
+                button_parts: Default::default(),
             });
         }
 
         // 依 ScopeId 排序以支援熱路徑二分搜尋（0GC）
         resolved_scopes.sort_by_key(|s| s.scope_id.map_or(0, ScopeId::raw));
 
-        Ok(Self {
+        let mut snapshot = Self {
             root,
             scopes: resolved_scopes,
-        })
+            assets: spec.declarations.as_ref().and_then(|d| d.assets.clone()),
+        };
+        if let Some(source) = &spec.declarations {
+            source.apply(&spec.scopes, &mut snapshot.root, &mut snapshot.scopes)?;
+        }
+        Ok(snapshot)
     }
 
     /// 精準查詢指定作用域快照；不存在時回傳 `None`（不靜默回退至根作用域）。
