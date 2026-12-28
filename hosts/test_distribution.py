@@ -96,11 +96,19 @@ class IntegratedEvidenceTest(unittest.TestCase):
                     file = root / name
                     file.parent.mkdir(parents=True)
                     file.write_text("// TH-01\n")
+                # 僅識別真正緊鄰測試屬性的註解，普通產品說明不得被誤算。
+                unit = root / "hosts/bricks-tauri/src"
+                unit.mkdir(parents=True)
+                (unit / "lib.rs").write_text("/// LC-23\n#[test]\nfn record() {}\n")
+                (unit / "targets.rs").write_text("/// LC-21\nfn helper() {}\n")
                 with patch.object(review, "ROOT", root):
                     snapshots.append(review.requirements([]))
             self.assertEqual(snapshots[0], snapshots[1])
             self.assertEqual(next(row[7] for row in snapshots[1] if row[0] == "TH-01"),
                              "crates/app/tests/keep.rs#1")
+            self.assertEqual(next(row[7] for row in snapshots[1] if row[0] == "LC-23"),
+                             "hosts/bricks-tauri/src/lib.rs#1")
+            self.assertEqual(next(row[2] for row in snapshots[1] if row[0] == "LC-21"), "待核對")
 
     def test_packaged_macro(self):
         """<summary>接受 Cargo 程序巨集和重複相依標記，同時拒絕解析後落在壓縮包外的來源。</summary>"""

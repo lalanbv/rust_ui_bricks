@@ -153,6 +153,8 @@ def requirements(tasks):
     # 桌面編輯器和儲存流程需要直接存取內部狀態，故放在套件內的單元測試檔。
     # 只掃描各套件的原始碼目錄，避免把產物、測試副本或第三方相依一併列入。
     unit_files = set((ROOT / "research").glob("*-contract-lab/src/lib.rs"))
+    # 雙區塊發布與重載測試需要注入宿主私有狀態，直接內嵌在工作階段及目標集合旁。
+    unit_files.update(ROOT / "hosts/bricks-tauri/src" / name for name in ("lib.rs", "targets.rs"))
     for dirname in ("hosts", "crates"):
         for pattern in ("*/src/**/tests.rs", "*/src/**/*_tests.rs"):
             unit_files.update((ROOT / dirname).glob(pattern))

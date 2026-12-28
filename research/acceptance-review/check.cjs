@@ -333,6 +333,28 @@ async function inspect(browser, width, scheme) {
         await checkWidth(page);
     }
     await page.click('#reset');
+    await page.selectOption('#category','公開介面');
+    assert.match(await page.textContent('#count'), /共 52 筆/);
+    // 逐項展開直接引用，寬窄兩種視窗都核對來源和橫向溢出。
+    const references = {
+        activation:[1,12],form_lifecycle:[2,22],fixed_text:[3,4],dialog:[5,6,15],
+        list_contract:[7,8,25,26,27,28,29,30],window_cleanup:[9,19],runtime_ledger:[10],
+        invariants:[11],zero_gc_proof:[13],portable:[14],theme_format_and_fuzz:[16,17],
+        recovery:[18],form_contract:[20,21,23,24],overlay_session:[31,32,33,34,35,39,40,41,42,43,44],
+        anchored_geometry:[36,37,38],manipulation_contract:[45,46,47,48,49,50],
+        drag_preview:[51],geometry_contract:[52]
+    };
+    assert.equal(new Set(Object.values(references).flat()).size,52);
+    for(const [name,ids] of Object.entries(references)){
+        for(const n of ids){
+            const id='API-'+String(n).padStart(2,'0');
+            await page.fill('#query',id);
+            await page.locator('summary').filter({hasText:id}).first().press('Enter');
+            assert.match(await page.textContent('details[open]'),new RegExp('/'+name+'[.]rs#[0-9]+'));
+            await checkWidth(page);
+        }
+    }
+    await page.click('#reset');
     await page.selectOption('#category','浮層');
     assert.match(await page.textContent('#count'), /共 54 筆/);
     for (const [id,source] of [
