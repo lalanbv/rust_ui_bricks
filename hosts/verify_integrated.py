@@ -192,7 +192,7 @@ def catalog_groups(rows):
         report = re.fullmatch(r"test result: ok[.] (\d+) passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in [0-9.]+s", row)
         check(report and int(report[1]) == len(group), "具名測試數量和報告不符 " + row)
         group = None
-    check(group is None and len(groups.get("rust-ui-bricks/catalog", [])) == 11
+    check(group is None and len(groups.get("rust-ui-bricks/catalog", [])) == 12
           and len(groups.get("rust-ui-bricks/egui_bento", [])) == 14, "圖鑑或展廳案例缺漏")
     return groups
 
@@ -243,7 +243,13 @@ def comparison():
                           "圖鑑排版 118 份原生範例，360、700、1120 點"], "圖鑑複製或排版未驗證")
     groups = catalog_groups(catalog[2:])
     tests = groups.pop("rust-ui-bricks/catalog") + groups.pop("rust-ui-bricks/egui_bento")
-    check(len(groups) == 39 and sum(map(len, groups.values())) == 219, "程式庫或整合測試缺漏")
+    check(len(groups) == 39 and sum(map(len, groups.values())) == 225, "程式庫或整合測試缺漏")
+    check("panels::tests::overlay_history_expires_per_viewport" in groups.get("rust-ui-bricks/rust_ui_bricks", []),
+          "缺少視口隔離與彈層記錄回收測試")
+    for case in ("nested_dialog_restores_one_trigger_per_escape", "remounted_sources_start_closed",
+                 "removed_parent_disposes_the_entire_dialog_chain", "remounted_hover_cannot_complete_an_old_deadline",
+                 "changing_modal_kind_does_not_transfer_an_open_layer"):
+        check(case in groups.get("rust-ui-bricks/panels", []), "缺少彈層生命週期測試 " + case)
     for case in ("restart_after_interrupted_publication", "cleanup_is_per_document_and_requires_current_baseline",
                  "invalid_receipts_preserve_published_file", "replaced_paths_never_authorize_recovery"):
         check("storage::interruption::" + case in groups.get("bricks-workbench/bricks_workbench", []),
@@ -294,7 +300,7 @@ def comparison():
     })
     checks = [name for cases in groups.values() for name in cases if name in lifecycle_checks]
     check(len(checks) == len(lifecycle_checks) and set(checks) == lifecycle_checks, "拖曳、列表或主題回復證據缺漏")
-    check(len(tests) == len(set(tests)) == 25 and {"check::controlled_station_in_catalog",
+    check(len(tests) == len(set(tests)) == 26 and {"check::controlled_station_in_catalog", "check::nested_dialog_in_catalog",
           "check::every_preview_uses_workspace_colors", "check::gallery_source_and_links",
           "check::vector_pixels_follow_focus"}.issubset(tests), "圖鑑重播缺少具名案例")
     replayed = re.findall(r"^展廳通過 (\w+)$", data, re.M)
@@ -332,7 +338,7 @@ def verify():
     verify_windows.verify(RUN / "windows.csv")
     verify_gtk_memory.verify()
     verify_pressure.verify()
-    print("鏽磚整合紀錄一致。桌面共 244 項，含 219 項程式庫及整合測試、11 項圖鑑、14 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 16 種中斷重開、35 項生命週期案例（含 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
+    print("鏽磚整合紀錄一致。桌面共 251 項，含 225 項程式庫及整合測試、12 項圖鑑、14 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 16 種中斷重開、35 項生命週期案例（含 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
 
 
 if __name__ == "__main__":
