@@ -16,6 +16,8 @@
 
 在圖鑑搜尋 `bricks.dialog` 可以試用[雙層對話框](hosts/rust-ui-bricks/examples/catalog_ui/samples/dialog.rs)。鍵盤能逐層返回，來源離開畫面再掛載時不會自動重開舊彈窗。[驗收步驟](hosts/驗收記錄.md#雙層對話框與來源重掛)涵蓋內層選取、外層提交與焦點回復。
 
+開啟對話框後，快速命令會讓目前元件先處理按鍵。想核對畫面可執行 `hosts/run.zsh display-egui target/egui-readback`，用新目錄保存 89 個情境的明暗視窗原圖。[原生視窗讀回與背景快捷鍵](hosts/驗收記錄.md#原生視窗讀回與背景快捷鍵)列出重播方式與逐張核對範圍。
+
 [跨欄驗證範例](hosts/rust-ui-bricks/README.md#跨欄驗證與重排)示範用一份相依接收多欄結果。需要多視窗編輯與延後儲存時，可用[表單快照與回覆範例](hosts/rust-ui-bricks/README.md#表單凍結與跨視窗回覆)。執行 `hosts/run.zsh lifecycle` 可重播 35 項[文字、表單、持久化和關窗測試](hosts/驗收記錄.md#儲存重掛與容量)。
 
 需要跨頁全選、分頁查詢和延後確認時，可直接使用[跨頁選取與延後確認範例](hosts/rust-ui-bricks/README.md#跨頁選取與延後確認)。動作票會驗證原始列表與目前資料，拒絕跨視窗回填。刪除後同鍵重加須由應用明確核對。
