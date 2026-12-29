@@ -6,7 +6,6 @@ from pathlib import Path
 import re
 import sys
 
-import verify_display
 import verify_gtk_memory
 import verify_latency
 import verify_pressure
@@ -346,10 +345,12 @@ def verify():
     check(read("allocations").splitlines()[-1] == read("import").splitlines()[2],
           "內嵌動畫取樣不是同一輪")
     comparison()
-    print(verify_display.verify_all(system=verify_support.PLATFORM))
-    pending = verify_support.audit()
-    check(len(pending) == 445, "實機觀察範圍與配對不符")
-    print(f"{verify_support.PLATFORM} 共 {len(pending)} 組，{sum(map(bool, pending.values()))} 組尚缺完整實機觀察")
+    # 統計和逐筆查詢共用同一份已核對的報告，讓失敗與未測各自可見。
+    _, records = verify_support.observations(verbose=True)
+    check(len(records) == 445, "實機觀察範圍與配對不符")
+    states = [verify_support.progress(record)[0] for record in records.values()]
+    summary = "，".join(f"{state} {states.count(state)}" for state in ("尚未實測", "部分實測", "實測未通過", "待人工覆核"))
+    print(f"{verify_support.PLATFORM} 共 {len(records)} 組，{summary}")
     report = StringIO()
     with redirect_stdout(report):
         verify_latency.verify(RUN)

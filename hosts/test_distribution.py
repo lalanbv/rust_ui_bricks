@@ -471,8 +471,9 @@ class PairEvidenceTest(unittest.TestCase):
 
     def test_same_build_device_evidence(self):
         """<summary>INV-20 驗證同一格的來源、宿主、鎖檔、平台與實測內容，換版或混用一律拒收。</summary>"""
-        stamp = verify_support.identity("bricks.dialog", "Egui", "a" * 64)
-        device = "裝置\t繪製後端\t工具鏈\t字型\t輔助工具"
+        header = verify_support.verified_reports()["Egui"].splitlines()[0].split("\t")
+        stamp = verify_support.identity("bricks.dialog", "Egui", header[4])
+        device = f"裝置\t{header[2]}\t{header[6]}\t字型\t輔助工具"
         record = stamp + "\n" + device + "\n" + "\n".join(
             f"{key}\t通過\t在實體視窗觀察到 {key}" for key in verify_support.CHECKS)
         self.assertEqual(verify_support.missing(stamp, record), ())
@@ -485,19 +486,77 @@ class PairEvidenceTest(unittest.TestCase):
             verify_support.missing(stamp, record.replace(device, "未記錄"))
         with self.assertRaises(ValueError):
             verify_support.missing(stamp, record.replace("在實體視窗觀察到 鍵盤", " "))
+        for invalid in (stamp.replace(header[4], "a" * 64), stamp.replace("bricks.dialog", "bricks.unknown")):
+            with self.assertRaises(ValueError):
+                verify_support.missing(invalid, record.replace(stamp, invalid))
+
+    def test_device_reports_match_actual_host(self):
+        """<summary>在隔離目錄逐宿主改錯後端或工具鏈，保留完整五項記錄，確認正式驗收也會拒收。</summary>"""
+        reports = verify_support.verified_reports()
+        with TemporaryDirectory() as tmp, patch.object(verify_support, "DEVICE", Path(tmp).resolve()), \
+                patch.object(verify_support, "verified_reports", return_value=reports):
+            for host, report in reports.items():
+                header = report.splitlines()[0].split("\t")
+                stamp = verify_support.identity("bricks.dialog", host, header[4])
+                device = f"測試裝置\t{header[2]}\t{header[6]}\t測試字型\t測試工具"
+                path = verify_support.DEVICE / f"{host}-bricks.dialog.tsv"
+                lines = [f"{name}\t通過\t模擬 {name}" for name in verify_support.CHECKS]
+                for old, new in ((header[2], "gsk" if header[2] != "gsk" else "glow"),
+                                 (header[6], "rustc 0.0.0")):
+                    path.write_text("\n".join([stamp, device.replace(old, new), *lines]))
+                    with self.subTest(host=host, field=old), self.assertRaisesRegex(ValueError, "繪製後端或工具鏈"):
+                        verify_support.audit()
+                path.write_text("\n".join([stamp, device, *lines]))
+                self.assertEqual(verify_support.audit()["bricks.dialog", host], ())
+            self.assertEqual(len(verify_support.audit()), 445)
+            invalid = verify_support.DEVICE / "Egui-bricks.button.tsv"
+            invalid.symlink_to(path)
+            with self.assertRaisesRegex(ValueError, "不可為連結"):
+                verify_support.audit()
+            invalid.unlink()
+            invalid.mkdir()
+            with self.assertRaisesRegex(ValueError, "一般檔案"):
+                verify_support.audit()
+            invalid.rmdir()
+            (verify_support.DEVICE / "非登錄.TSV").write_text("無效")
+            with self.assertRaisesRegex(ValueError, "未列入配對"):
+                verify_support.audit()
+
+    def test_device_partial_and_failed(self):
+        """<summary>盤點頁只需要分類結果。檢查未測、部分完成、失敗與待覆核，避免帶入觀察者的原始資料。</summary>"""
+        header = verify_support.verified_reports()["Gtk4"].splitlines()[0]
+        fields = header.split("\t")
+        stamp = verify_support.identity("bricks.dialog", "Gtk4", fields[4])
+        device = f"測試裝置\t{fields[2]}\t{fields[6]}\t字型\t讀屏"
+        text = stamp + "\n" + device + "\n"
+        for invalid in ("", "讀屏\t未測\t空", "鍵盤\t通過\t甲\t乙", "縮放\t通過\t\x00"):
+            with self.assertRaises(ValueError):
+                verify_support.observation(stamp, text + invalid, header)
+        self.assertEqual(verify_support.progress({})[0], "尚未實測")
+        text += "鍵盤\t通過\t測試鍵盤與證據位置\n"
+        partial = verify_support.observation(stamp, text, header)
+        self.assertEqual(partial, {"鍵盤": "通過"})
+        self.assertEqual(verify_support.progress(partial)[0], "部分實測")
+        mixed = verify_support.observation(stamp, text + "讀屏\t未通過\t無回應", header)
+        self.assertEqual(verify_support.progress(mixed), ("實測未通過", "受限，未通過 讀屏。待驗 縮放、減少動效、實際呈現"))
+        self.assertEqual(verify_support.gaps(mixed), verify_support.CHECKS[1:])
+        self.assertEqual(verify_support.progress(dict.fromkeys(verify_support.CHECKS, "通過"))[0], "待人工覆核")
 
     def test_overlay_device_dependencies(self):
         """<summary>OVL-36 逐宿主移除或拒絕一項實測，檢查共用畫布的成功不能抵銷缺項。</summary>"""
         required = ("鍵盤", "讀屏", "縮放", "減少動效", "實際呈現")
-        for host in pairs.HOSTS:
+        for host, report in verify_support.verified_reports().items():
+            header = report.splitlines()[0]
+            fields = header.split("\t")
+            device = f"裝置\t{fields[2]}\t{fields[6]}\t字型\t讀屏"
             for name in ("dialog", "tooltip", "popover", "menu", "drawer"):
-                stamp = verify_support.identity("bricks." + name, host, "b" * 64)
-                self.assertEqual(verify_support.missing(stamp, None), required)
+                stamp = verify_support.identity("bricks." + name, host, fields[4])
+                self.assertEqual(verify_support.gaps(verify_support.observation(stamp, None, header)), required)
                 for absent in required:
                     rows = [f"{k}\t通過\t個別觀察 {k}" for k in required if k != absent]
                     for extra in ([], [f"{absent}\t未通過\t功能無回應"]):
-                        record = "\n".join([stamp, "裝置\t後端\t工具鏈\t字型\t讀屏", *rows, *extra])
-                        self.assertEqual(verify_support.missing(stamp, record), (absent,))
+                        record = "\n".join([stamp, device, *rows, *extra])
+                        self.assertEqual(verify_support.gaps(verify_support.observation(stamp, record, header)), (absent,))
 
     def test_capture_order_and_source(self):
         """<summary>同一組圖片交換次序、缺圖或配對版本變動，皆不能延用舊收據。</summary>"""
