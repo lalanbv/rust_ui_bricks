@@ -327,3 +327,30 @@ fn frame_replay_after_delayed_focus() -> Result<(), Box<dyn Error>> {
     }
     Ok(())
 }
+
+/// <summary>搜尋設定時不以候選字隱藏分區。即使工作區欄位已隱藏，也會解除組字鎖並保留草稿。</summary>
+#[test]
+fn settings_lookup_owns_its_ime() -> Result<(), Box<dyn Error>> {
+    let (ctx, mut app) = editor(Screen::Settings, false)?;
+    frame(&ctx, &mut app, vec![Event::Text("設計室".into())]);
+    let name = app.data.text().to_owned();
+    let saved = app.data.settings.baseline.clone();
+    ctx.memory_mut(|m| m.request_focus(Id::new("settings-lookup")));
+    frame(&ctx, &mut app, vec![]);
+    start(&ctx, &mut app);
+    assert!(app.lookup.query.is_empty());
+    frame(
+        &ctx,
+        &mut app,
+        vec![Event::Ime(ImeEvent::Commit("玻璃".into()))],
+    );
+    frame(&ctx, &mut app, vec![]);
+    assert_eq!(app.lookup.query, "玻璃");
+    start(&ctx, &mut app);
+    frame(&ctx, &mut app, vec![Event::Ime(ImeEvent::Disabled)]);
+    assert!(!app.data.settings.form.is_composing());
+    assert_eq!(app.buffer, name);
+    assert_eq!(app.data.text(), name);
+    assert_eq!(app.data.settings.baseline, saved);
+    Ok(())
+}

@@ -134,6 +134,23 @@ impl<const N: usize> Table<N> {
             self.first_page();
         }
     }
+    /// <summary>供窄窗將同一筆資料分行顯示，隱藏欄位及排序仍由正式表格引擎持有。</summary>
+    pub fn column_visible(&self, index: usize) -> bool {
+        index < N && self.engine.columns()[index].visible
+    }
+    /// <summary>從零起算的欄位索引對應到以一為首位的排序順位和方向。</summary>
+    pub fn sort_priority(&self, index: usize) -> Option<(usize, SortDirection)> {
+        if index >= N {
+            return None;
+        }
+        self.engine.sort_priority_of(index as u32 + 1)
+    }
+    /// <summary>資料列換行後沿用同一分頁狀態，頁碼依最近一次查詢的範圍修正。</summary>
+    pub fn set_page(&mut self, index: usize) {
+        let p = self.pagination();
+        let last = p.total_rows.saturating_sub(1) / p.page_size.max(1);
+        self.engine.set_page_index(index.min(last));
+    }
     /// <summary>將資料游標重設至首頁。</summary>
     pub fn first_page(&mut self) {
         self.engine.set_page_index(0);
@@ -463,6 +480,7 @@ impl Sheet<'_> {
                 .map(|(w, _)| w)
                 .sum::<i32>())
             / state.engine.visible_column_count() as i32;
+        let mut hovered = None;
         for (i, label) in labels.iter().enumerate() {
             if !state.engine.columns()[i].visible {
                 continue;
@@ -472,7 +490,8 @@ impl Sheet<'_> {
             let bounds = (x - 13, top, w, 45);
             let id = s.ui.id().with((s.key, "sort", origin, i));
             let response = s.hit_with_ring(bounds, label, egui::Sense::click(), id, true);
-            if response.hovered() {
+            if response.hovered() || response.has_focus() {
+                hovered = Some(i);
                 s.tile(
                     (x - 11, top + 2, w - 4, 41),
                     8,
@@ -495,7 +514,17 @@ impl Sheet<'_> {
             }
             let id = s.ui.id().with((s.key, "sort", origin, i));
             let sort = state.engine.sort_priority_of(i as u32 + 1);
-            let max_label = w - if sort.is_some() { 52 } else { 22 };
+            let hint = hovered == Some(i) && sort.is_none();
+            let max_label = w - if sort.is_some() {
+                52
+            } else if hint {
+                38
+            } else {
+                22
+            };
+            if hint {
+                s.text((x + w - 26, top + 23), C, "↕", 14., true, t.marked);
+            }
             s.leading((x, top + 2, max_label, 42), label, 12.8, true, t.dim);
             if let Some((rank, dir)) = sort {
                 let len =
@@ -555,6 +584,11 @@ impl Sheet<'_> {
         let indices = &state.scratch;
         let p = state.pagination();
         for (i, &row) in indices[p.start_row..p.end_row].iter().enumerate() {
+            // 逐行掃讀時讓同一行各欄同步亮起。只檢查指標所在區域，不增設可搶焦的按鈕。
+            let band = (left + 1, top + 46 + i as i32 * 42, width - 2, 40);
+            if s.ui.is_enabled() && s.ui.rect_contains_pointer(s.rect(band)) {
+                s.tile(band, 4, t.blue.gamma_multiply(0.07), CLEAR);
+            }
             for (cell, &(x, w)) in rows[row].iter().zip(&xs) {
                 if w > 0 {
                     s.leading(
@@ -593,7 +627,7 @@ impl Sheet<'_> {
         Ok(())
     }
     /// <summary>與表格共用的獨立分頁條。筆數縮減時先夾回有效頁，再處理上一頁或下一頁。</summary>
-    fn pagination(
+    pub fn pagination(
         &self,
         (left, y): (i32, i32),
         width: i32,
@@ -606,13 +640,12 @@ impl Sheet<'_> {
         *index = (*index).min(count - 1);
         let s = self;
         let t = self.t;
-        s.leading(
-            (left, y, width - 134, 30),
-            &format!("共  {}  筆  ·  第  {}  /  {}  頁", rows, *index + 1, count),
-            12.5,
-            false,
-            t.dim,
-        );
+        let summary = if width < 300 {
+            format!("{} 筆 · {} / {}", rows, *index + 1, count)
+        } else {
+            format!("共  {}  筆  ·  第  {}  /  {}  頁", rows, *index + 1, count)
+        };
+        s.leading((left, y, width - 134, 30), &summary, 12.5, false, t.dim);
         let right = left + width;
         for (x, prev, label) in [(right - 128, true, "上一頁"), (right - 61, false, "下一頁")]
         {

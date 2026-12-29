@@ -282,7 +282,11 @@ pub fn interactions() -> Result<()> {
     if s.rect("複製程式碼").is_ok() {
         return Err("空清單仍可複製".into());
     }
-    s.click("清除篩選")?;
+    s.click("清除搜尋")?;
+    assert_eq!(s.catalog.mode, 4);
+    assert!(s.catalog.query.is_empty());
+    assert!(!s.catalog.matches().is_empty());
+    s.click("清除全部")?;
     if !s.catalog.query.is_empty() || s.catalog.matches().len() != entries().len() {
         return Err("無法還原清單".into());
     }
@@ -293,6 +297,189 @@ pub fn interactions() -> Result<()> {
     }
     s.click("航班偏好")?;
     s.rect("直飛優先")?;
+    for (width, theme) in [
+        (360., Theme::Midnight),
+        (700., Theme::Plum),
+        (1120., Theme::Frost),
+    ] {
+        recover_catalog(width, theme)?;
+        recover_flights(width, theme)?;
+    }
+    Ok(())
+}
+
+/// <summary>由輔助節點檢查焦點，避免按鈕消失後下一個按鍵意外送到結果或範例。</summary>
+#[cfg(test)]
+fn focused_search(session: &mut Session, label: &str) -> Result<()> {
+    let tree = session
+        .frame(vec![])
+        .platform_output
+        .accesskit_update
+        .ok_or("缺少焦點樹")?;
+    assert!(
+        tree.nodes
+            .iter()
+            .any(|(id, node)| *id == tree.focus && node.label() == Some(label)),
+        "焦點沒有回到{label}"
+    );
+    Ok(())
+}
+
+/// <summary>交叉比對各種放寬方式、預估筆數及復焦。沒有結果時不可顯示舊預覽。</summary>
+#[cfg(test)]
+fn recover_catalog(width: f32, theme: Theme) -> Result<()> {
+    use egui::accesskit::{Action, ActionRequest, Live, Role};
+    let mut s = Session::new();
+    s.width = width;
+    s.theme = theme;
+    s.click("基礎件")?;
+    s.search("bricks.carousel")?;
+    assert!(s.catalog.current().is_none());
+    assert!(s.rect("複製程式碼").is_err());
+    let label = "移除「基礎件」";
+    let rect = s.rect(label)?;
+    assert!(
+        rect.left() >= 0. && rect.right() <= width && rect.bottom() < s.rect("清除搜尋")?.top()
+    );
+    let tree = s
+        .frame(vec![])
+        .platform_output
+        .accesskit_update
+        .ok_or("缺少空狀態")?;
+    assert!(
+        tree.nodes
+            .iter()
+            .any(|(_, node)| node.role() == Role::Status
+                && node.live() == Some(Live::Polite)
+                && node.label() == Some("沒有相符元件"))
+    );
+    let (target, node) = tree
+        .nodes
+        .iter()
+        .find(|(_, node)| node.label() == Some(label))
+        .ok_or("沒有放寬建議")?;
+    assert_eq!(node.description(), Some("顯示 1 項結果"));
+    // 先以輔助動作聚焦，再以鍵盤啟動，涵蓋無指標路徑。
+    s.frame(vec![Event::AccessKitActionRequest(ActionRequest {
+        target: *target,
+        action: Action::Focus,
+        data: None,
+    })]);
+    for pressed in [true, false] {
+        s.frame(vec![Event::Key {
+            key: egui::Key::Enter,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }]);
+    }
+    focused_search(&mut s, "搜尋元件")?;
+    assert_eq!(s.catalog.query, "bricks.carousel");
+    assert_eq!(s.catalog.current(), Some("bricks.carousel"));
+    assert_eq!(s.catalog.matches().len(), 1);
+    s.catalog.domain = Some(ComponentCategory::Forms);
+    s.click("移除「表單」")?;
+    assert!(s.catalog.domain.is_none());
+    assert_eq!(s.catalog.query, "bricks.carousel");
+
+    s.catalog.domain = Some(ComponentCategory::Actions);
+    s.click("基礎件")?;
+    s.click("清除篩選")?;
+    assert!(s.catalog.domain.is_none() && s.catalog.mode == 0);
+    assert_eq!(s.catalog.query, "bricks.carousel");
+    s.catalog.domain = Some(ComponentCategory::DirectManipulation);
+    s.click("互動件")?;
+    s.click("移除 互動件")?;
+    assert_eq!(s.catalog.mode, 0);
+    s.click("清除搜尋元件")?;
+    focused_search(&mut s, "搜尋元件")?;
+    assert_eq!(
+        s.catalog.domain,
+        Some(ComponentCategory::DirectManipulation)
+    );
+    assert!(s.catalog.query.is_empty());
+    assert!(s.rect("清除搜尋元件").is_err());
+    s.click("移除 互動")?;
+    assert!(s.catalog.domain.is_none());
+    assert_eq!(s.catalog.current(), Some("bricks.carousel"));
+    s.catalog.domain = Some(ComponentCategory::Actions);
+    s.click("場景件")?;
+    s.search("無此元件")?;
+    s.click("重設全部")?;
+    assert_eq!(s.catalog.matches().len(), entries().len());
+    s.search("  輪播　CaRoUsEl  ")?;
+    assert_eq!(s.catalog.current(), Some("bricks.carousel"));
+    Ok(())
+}
+
+/// <summary>圖鑑測試與預覽共用同一段實際操作，逐步回傳當前範例，避免為圖片另造一套航班資料。</summary>
+fn flight_steps(
+    width: f32,
+    theme: Theme,
+    mut capture: impl FnMut(&str, &mut Catalog) -> Result<()>,
+) -> Result<Session> {
+    let mut s = Session::new();
+    s.width = width;
+    s.theme = theme;
+    s.search("航班 標籤")?;
+    if s.catalog.current() != Some("bricks.combo.labels") {
+        return Err("多詞搜尋沒有定位到航班篩選與標籤".into());
+    }
+    capture("flights", &mut s.catalog)?;
+    s.click("札幌")?;
+    s.click("搜尋航班")?;
+    s.frame(vec![Event::Text("清邁".into())]);
+    if s.rect("札幌").is_ok() {
+        return Err("查無航班時不應顯示舊封面".into());
+    }
+    s.rect("移除 札幌")?;
+    s.rect("移除 山景")?;
+    capture("blocked", &mut s.catalog)?;
+    s.click("移除「只看直飛」")?;
+    s.rect("清邁")?;
+    s.rect("移除 札幌")?;
+    s.rect("移除 山景")?;
+    capture("recovered", &mut s.catalog)?;
+    Ok(s)
+}
+
+/// <summary>以寬窗淺色主題重播航班範例並交由畫布擷取。</summary>
+pub(super) fn preview_flights(capture: impl FnMut(&str, &mut Catalog) -> Result<()>) -> Result<()> {
+    flight_steps(1120., Theme::Frost, capture)?;
+    Ok(())
+}
+
+/// <summary>在同一個圖鑑內交錯操作兩個搜尋欄，復原航班時保留外層搜尋、已選目的地及偏好。</summary>
+#[cfg(test)]
+fn recover_flights(width: f32, theme: Theme) -> Result<()> {
+    let mut s = flight_steps(width, theme, |_, _| Ok(()))?;
+    focused_search(&mut s, "搜尋航班")?;
+    let tree = s
+        .frame(vec![])
+        .platform_output
+        .accesskit_update
+        .ok_or("沒有航班節點")?;
+    assert!(
+        tree.nodes
+            .iter()
+            .any(|(_, n)| n.label() == Some("清邁") && n.description() == Some("10:00 · 轉機"))
+    );
+    s.click("清除搜尋航班")?;
+    s.rect("移除 札幌")?;
+    s.rect("移除 山景")?;
+    s.rect("札幌")?;
+    assert_eq!(s.catalog.query, "航班 標籤");
+    s.click("清除搜尋元件")?;
+    assert_eq!(s.catalog.current(), Some("bricks.combo.labels"));
+    s.rect("移除 札幌")?;
+    s.click("只看直飛")?;
+    s.click("白天出發")?;
+    s.click("搜尋航班")?;
+    s.frame(vec![Event::Text("特羅姆瑟".into())]);
+    s.click("清除篩選")?;
+    s.rect("特羅姆瑟")?;
+    assert!(s.rect("清邁").is_err());
     Ok(())
 }
 
@@ -371,6 +558,12 @@ fn search_commits_only_confirmed_text() -> Result<()> {
         s.catalog.leave();
         s.frame(vec![Event::Ime(Commit("舊".into()))]);
         assert!(s.catalog.query.is_empty());
+        s.search("bricks.carousel")?;
+        s.frame(vec![Event::Ime(Enabled), candidate()]);
+        s.click("清除搜尋元件")?;
+        focused_search(&mut s, "搜尋元件")?;
+        s.frame(vec![Event::Ime(Commit("遲到".into()))]);
+        assert!(s.catalog.query.is_empty());
         s.frame(vec![Event::Ime(Enabled), candidate()]);
         s.frame(vec![Event::Ime(Commit("按".into())), candidate()]);
         assert_eq!(s.catalog.query, "按");
@@ -378,7 +571,7 @@ fn search_commits_only_confirmed_text() -> Result<()> {
         assert_eq!(s.catalog.query, "按鈕");
         assert_eq!(s.catalog.current(), Some("bricks.button"));
         s.frame(vec![Event::Ime(Enabled), candidate()]);
-        s.click("清除條件")?;
+        s.click("清除全部")?;
         s.click("搜尋元件")?;
         s.frame(vec![Event::Ime(Commit("舊".into()))]);
         assert!(s.catalog.query.is_empty());
@@ -534,6 +727,26 @@ fn vector_pixels_follow_focus() -> Result<()> {
     svg::set_paused(&ctx, true);
     assert_eq!(resumed, capture(1., true)?);
     assert_eq!(resumed, capture(1.2, true)?);
+    Ok(())
+}
+
+/// <summary>局部示範複製目前選定的玻璃數值，不改變應用主題。重設後恢復初值。</summary>
+#[test]
+fn glass_preset_clipboard() -> Result<()> {
+    let mut s = Session::new();
+    s.search("液態玻璃")?;
+    assert_eq!(s.catalog.current(), Some("bricks.glass"));
+    s.click("霧面玻璃")?;
+    for (style, reset) in [(GlassStyle::FROSTED, false), (GlassStyle::REGULAR, true)] {
+        if reset {
+            s.click("重設範例")?;
+        }
+        let code = Theme::Frost.palette().with_glass(style).preset_code();
+        let output = s.click("複製玻璃設定")?;
+        assert!(output.platform_output.commands.iter().any(|c| {
+            matches!(c, egui::OutputCommand::CopyText(text) if *text == format!("let palette = {code};"))
+        }));
+    }
     Ok(())
 }
 

@@ -125,8 +125,12 @@ impl Sheet<'_> {
         if bar.commands {
             let size = if compact { 36 } else { 131 };
             right -= size;
-            let b = (right, 16, size, 32);
-            self.tile(b, 16, t.faint, t.border);
+            let b = if compact {
+                (right, 12, size, 40)
+            } else {
+                (right, 14, size, 36)
+            };
+            self.tile(b, t.cards.control_radius(12), t.faint, t.border);
             if compact {
                 Icon::Search.draw(self, right + 18, 32, t.dim);
             } else {
@@ -194,6 +198,14 @@ impl Sheet<'_> {
                 } else {
                     t.dim
                 };
+                if selected && !disabled {
+                    self.tile(
+                        (x - 6, 13, span + 12, 38),
+                        t.cards.control_radius(11),
+                        t.chosen,
+                        CLEAR,
+                    );
+                }
                 item.icon.draw(self, x + 10, 32, c);
                 self.leading((x + 27, 6, span - 27, 52), item.label, 13.7, true, c);
                 if selected {
@@ -212,8 +224,33 @@ impl Sheet<'_> {
                         node.set_label(item.label);
                         node.set_disabled();
                     });
-                } else if self.click((x, 6, span, 52), item.label) {
-                    action = Some(NavAction::Section(i));
+                } else {
+                    let b = (x, 6, span, 52);
+                    let target = self.hit_with_id(
+                        b,
+                        item.label,
+                        Sense::click(),
+                        self.ui.id().with((self.key, "section", i)),
+                    );
+                    self.ui.ctx().accesskit_node_builder(target.id, |node| {
+                        node.set_selected(selected);
+                    });
+                    if target.hovered() {
+                        let alpha = if target.is_pointer_button_down_on() {
+                            0.16
+                        } else {
+                            0.07
+                        };
+                        self.tile(
+                            (x - 6, 13, span + 12, 38),
+                            t.cards.control_radius(11),
+                            t.blue.gamma_multiply(alpha),
+                            CLEAR,
+                        );
+                    }
+                    if target.clicked() {
+                        action = Some(NavAction::Section(i));
+                    }
                 }
                 x += span + 18;
             }

@@ -2,9 +2,11 @@
 
 [English](README.md) · **简体中文** · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md)
 
-在 Cargo 项目中添加一个依赖，就能用 Rust 构建原生桌面界面。组件图鉴提供 **95 个单独组件和 23 组组合示例**。你可以先试用，再把选好的主题和示例代码一起复制成一个可运行的程序。
+在 Cargo 项目中添加一个依赖，就能用 Rust 构建原生桌面界面。组件图鉴新增了[可调节的液态玻璃面板](hosts/rust-ui-bricks/examples/catalog_ui/samples/glass.rs)，共提供 **96 个单独组件和 23 组组合示例**。你可以先试用，再把选好的主题和示例代码一起复制成一个可运行的程序。
 
-[**下载 Mac 预览程序**][mac] · [**获取完整组件库**][kit] · [v0.1.0 全部下载][release]
+[**下载 Mac 预览程序**][mac] · [**获取完整组件库**][kit] · [v0.2.0 全部下载][release]
+
+搜索 `bricks.glass` 可切换三款玻璃，调整不透明度、模糊、折射、染色和高光。要应用到工作区，请在「設定中心 → 表面材質 → 玻璃」保存。如果程序直接列出 `Palette` 或 `WorkspaceSettings` 所有字段，请补上 `glass: GlassStyle::default()`。旧版设置文件可直接读取。
 
 ![原生展厅把目的地轮播、日期范围、人数、票价和座位图放在同一页](assets/readme/showroom.png)
 
@@ -41,7 +43,7 @@ cargo run --locked --manifest-path 鏽磚展廳/Cargo.toml -- --open bricks.caro
 解压[组件开发包][kit]，把它和你的 Cargo 项目放在同一级目录。在项目 `Cargo.toml` 的 `[dependencies]` 下添加这一行。
 
 ```toml
-rust-ui-bricks = { path = "../rust-ui-bricks-0.1.0-kit" }
+rust-ui-bricks = { path = "../rust-ui-bricks-0.2.0-kit" }
 ```
 
 将复制的程序或下方的精简示例放入 `src/main.rs`，在项目目录执行 `cargo run`。由应用保存当前选中的位置，重绘时就能停留在刚才那张图上。
@@ -87,12 +89,12 @@ cargo test --workspace --locked
 
 **延伸阅读（繁体中文）** · [组件接入指南](hosts/rust-ui-bricks/README.md) · [按需引用](hosts/按需引用.md) · [验收记录](hosts/驗收記錄.md) · [完整项目指南](GUIDE.zh-TW.md) · [网页组件库研究](GUIDE.zh-TW.md#web-元件庫研究)
 
-[release]: https://github.com/lalanbv/rust_ui_bricks/releases/tag/v0.1.0
-[mac]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.1.0/rust-ui-bricks-0.1.0-macos-arm64.zip
-[kit]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.1.0/rust-ui-bricks-0.1.0-kit.zip
-[starter]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.1.0/rust-ui-bricks-0.1.0-starter.zip
-[portable]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.1.0/rust-ui-bricks-0.1.0-portable.zip
-[source]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.1.0/rust-ui-bricks-0.1.0-source.zip
-[guides]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.1.0/rust-ui-bricks-0.1.0-guides.zip
-[review]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.1.0/rust-ui-bricks-0.1.0-review.html
-[sums]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.1.0/SHA256SUMS
+[release]: https://github.com/lalanbv/rust_ui_bricks/releases/tag/v0.2.0
+[mac]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.2.0/rust-ui-bricks-0.2.0-macos-arm64.zip
+[kit]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.2.0/rust-ui-bricks-0.2.0-kit.zip
+[starter]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.2.0/rust-ui-bricks-0.2.0-starter.zip
+[portable]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.2.0/rust-ui-bricks-0.2.0-portable.zip
+[source]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.2.0/rust-ui-bricks-0.2.0-source.zip
+[guides]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.2.0/rust-ui-bricks-0.2.0-guides.zip
+[review]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.2.0/rust-ui-bricks-0.2.0-review.html
+[sums]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.2.0/SHA256SUMS

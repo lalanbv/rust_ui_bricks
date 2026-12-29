@@ -148,13 +148,19 @@ case ${1:-} in
             verify_bricks_windows
         fi
         ;;
-    ""|app|home|bento|settings|records|workspace|board|surfaces|preferences|dates|catalog|dashboard|templates|studio|vector|quick-start|bento-start)
+    appearance)
+        cargo run --manifest-path hosts/Cargo.toml --locked -p rust-ui-bricks --features catalog --example appearance_review -q -- "${@:2}"
+        ;;
+    scenes)
+        cargo run --manifest-path hosts/Cargo.toml --locked -p rust-ui-bricks --example scene_previews -q -- "${@:2}"
+        ;;
+    ""|app|home|bento|settings|records|remote|workspace|board|surfaces|preferences|dates|catalog|dashboard|templates|studio|vector|quick-start|bento-start)
         page=${1:-app}
         if (( $# > 0 )); then
             shift
         fi
         example=egui_bento
-        if [[ $page == catalog && ( ${1:-} == --new || ${1:-} == --check || ${1:-} == --export ) ]]; then
+        if [[ $page == catalog && ( ${1:-} == --new || ${1:-} == --check || ${1:-} == --export || ${1:-} == --search-previews ) ]]; then
             example=catalog
         elif [[ $page == dashboard && ${1:-} == --check ]]; then
             cargo run --manifest-path hosts/consumers/dashboard/Cargo.toml --locked -q -- "$@"
@@ -211,7 +217,7 @@ case ${1:-} in
         cargo run --locked --manifest-path "$manifest" -p "bricks-$1" --example "${1}_${2}"
         ;;
     *)
-        print -u2 '用法  hosts/run.zsh {egui|gtk4|iced|gpui|tauri} {settings|records} 或 hosts/run.zsh {app|pairs|display|display-egui|quick-start|bento-start|home|bento|settings|records|workspace|board|surfaces|preferences|dates|catalog|dashboard|vector|kit|relm4|core|lifecycle|web-sync|portable|portable-kit|test|check|windows|latency|package|mac-kit|mac-preview|verify-svg}'
+        print -u2 '用法  hosts/run.zsh {egui|gtk4|iced|gpui|tauri} {settings|records} 或 hosts/run.zsh {app|pairs|display|display-egui|quick-start|bento-start|home|bento|settings|records|remote|scenes|appearance|workspace|board|surfaces|preferences|dates|catalog|dashboard|vector|kit|relm4|core|lifecycle|web-sync|portable|portable-kit|test|check|windows|latency|package|mac-kit|mac-preview|verify-svg}'
         exit 2
         ;;
 esac

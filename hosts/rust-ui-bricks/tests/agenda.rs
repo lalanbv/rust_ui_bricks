@@ -128,7 +128,7 @@ fn narrow_keyboard() -> Result<()> {
             .any(|(_, n)| n.description() == Some("06:10 第二家店和港區熱門步行景點"))
     );
     let cover = w.rect("週末漫步翡翠山谷與森林")?;
-    assert!(cover.left() >= 20. && cover.right() <= 280.);
+    assert_eq!((cover.left(), cover.right()), (12., w.width - 12.));
     Ok(())
 }
 

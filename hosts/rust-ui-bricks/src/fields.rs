@@ -307,17 +307,49 @@ impl View<'_> {
     /// <summary>可複選的篩選膠囊。每顆獨立反映目前是否啟用。</summary>
     pub fn filter_chip(&mut self, label: &str, active: &mut bool) -> bool {
         let t = self.t;
+        let appearance = self.control_appearance();
         let text = RichText::new(label)
-            .size(13.)
+            .size(13. * appearance.scale)
             .color(if *active { t.marked } else { t.text });
-        let r = self.ui.add(
-            egui::Button::new(text)
-                .wrap()
-                .min_size(vec2(62., 32.))
-                .corner_radius(t.cards.control_radius(16))
-                .fill(if *active { t.chosen } else { t.paper })
-                .stroke(Stroke::new(1_f32, if *active { t.blue } else { t.border })),
-        );
+        // 兩態預留同樣的前緣空間，勾選時其他條件不會突然跳到下一列。
+        let r = self
+            .ui
+            .scope(|ui| {
+                ui.spacing_mut().button_padding.x = 18.;
+                ui.add(
+                    egui::Button::new(text)
+                        .wrap()
+                        .min_size(vec2(62., 32.))
+                        .corner_radius(t.cards.control_radius(16))
+                        .fill(if *active { t.chosen } else { t.paper })
+                        .stroke(Stroke::new(1_f32, if *active { t.blue } else { t.border })),
+                )
+            })
+            .inner;
+        if *active {
+            let x = if appearance.rtl {
+                r.rect.right() - 11.
+            } else {
+                r.rect.left() + 11.
+            };
+            let center = egui::pos2(x, r.rect.center().y);
+            let stroke = Stroke::new(1.7_f32, t.marked);
+            let joint = center + vec2(-1., 3.);
+            self.ui
+                .painter()
+                .line_segment([center - vec2(4., 0.), joint], stroke);
+            self.ui
+                .painter()
+                .line_segment([joint, center + vec2(4., -3.)], stroke);
+        }
+        if r.has_focus() {
+            self.ui.painter().rect_stroke(
+                r.rect.expand(2.),
+                t.cards.control_radius(18),
+                Stroke::new(2_f32, t.blue),
+                egui::StrokeKind::Outside,
+            );
+        }
         if r.clicked() {
             *active = !*active;
         }
@@ -342,6 +374,14 @@ impl View<'_> {
             .fill(t.chosen)
             .stroke(Stroke::NONE),
         );
+        if r.has_focus() || r.hovered() {
+            self.ui.painter().rect_stroke(
+                r.rect,
+                t.cards.control_radius(11),
+                Stroke::new(1.5_f32, t.blue),
+                egui::StrokeKind::Inside,
+            );
+        }
         self.ui
             .ctx()
             .accesskit_node_builder(r.id, |n| n.set_label(format!("移除 {label}")));

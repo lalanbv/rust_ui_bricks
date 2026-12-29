@@ -86,6 +86,8 @@ mod disclosure;
 mod fields;
 mod numeric;
 mod picker;
+pub mod remote;
+mod search;
 pub use bricks_components::Checked;
 pub use fields::{FieldFeedback, TagEditor};
 pub use picker::Picker;
@@ -101,8 +103,10 @@ pub use order::OrderEvent;
 mod table;
 pub use notices::Notices;
 pub use table::{Cell, Table};
+mod glass;
 pub mod skin;
 mod surface;
+pub use bricks_tokens::GlassStyle;
 pub use carousel::{Cover, Slide};
 pub use surface::CardStyle;
 mod view;
@@ -129,6 +133,7 @@ pub use widgets::DateEvent;
 pub mod prelude {
     pub use crate::Board;
     pub use crate::DialogueEvent;
+    pub use crate::GlassStyle;
     pub use crate::MenuDecoration;
     pub use crate::TreeEvent;
     pub use crate::behavior::{
@@ -148,7 +153,7 @@ pub mod prelude {
     };
     pub use crate::components::{
         AlertDialogSpec, AvatarSpec, BreadcrumbSpec, CalloutSpec, HoverCardSpec, ResultSpec,
-        SkeletonSpec, TimelineItemSpec, TimelineSpec,
+        SearchAction, SearchCounts, SkeletonSpec, TimelineItemSpec, TimelineSpec,
     };
     pub use crate::components::{
         DateRangeState, DateState, NumberState, NumberStepperSpec, RangeSliderSpec, RangeState,
@@ -273,17 +278,25 @@ fn page(
     id: &str,
     draw: impl FnOnce(&mut View<'_>),
 ) {
-    egui::CentralPanel::default()
-        .frame(egui::Frame::NONE.fill(t.bg).inner_margin(20))
-        .show(ctx, |ui| {
-            egui::ScrollArea::vertical()
-                .id_salt(id)
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    let mut page = View::using(ui, theme, t);
-                    draw(&mut page);
-                });
-        });
+    // 寬度和高度分別決定頁邊距。短視窗盡量保留可操作的垂直空間，寬窗限制閱讀行長。
+    let area = ctx.available_rect();
+    let horizontal = if area.width() < 600. { 12 } else { 20 };
+    let vertical = if area.height() < 480. { 8 } else { horizontal };
+    t.central_panel(ctx, egui::Margin::symmetric(horizontal, vertical), |ui| {
+        // 使用浮點內容矩形置中，避免超寬螢幕受整數邊距上限影響。
+        let mut bounds = ui.max_rect();
+        let inset = ((bounds.width() - 1440.) / 2.).max(0.).floor();
+        bounds.min.x += inset;
+        bounds.max.x -= inset;
+        let mut content = ui.new_child(egui::UiBuilder::new().id_salt(id).max_rect(bounds));
+        egui::ScrollArea::vertical()
+            .id_salt(id)
+            .auto_shrink([false, false])
+            .show(&mut content, |ui| {
+                let mut page = View::using(ui, theme, t);
+                draw(&mut page);
+            });
+    });
 }
 
 mod snapshot;

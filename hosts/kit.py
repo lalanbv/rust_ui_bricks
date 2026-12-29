@@ -12,7 +12,7 @@ HOSTS = Path(__file__).resolve().parent
 KIT = HOSTS / "rust-ui-bricks"
 APP = HOSTS / "consumers/dashboard"
 OUTPUT = HOSTS.parent / "target/rust-ui-bricks"
-NAME = "rust-ui-bricks-0.1.0-kit"
+NAME = "rust-ui-bricks-0.2.0-kit"
 STARTER = NAME.removesuffix("-kit") + "-starter"
 LOGOS = ("mark", "mark-dark", "mark-app", "mark-mono", "logo-light", "logo-dark", "logo-cast-light", "logo-cast-dark")
 
@@ -122,7 +122,7 @@ def verify(root):
         tree = cargo(path, "tree", "--locked", "--prefix", "depth", "--format", "{p}",
                      "--edges", "normal,build")
         for line in tree.splitlines():
-            if " v0.1.0 (" in line and "bricks" in line and str(root) not in line:
+            if " v0.2.0 (" in line and "bricks" in line and str(root) not in line:
                 raise ValueError(f"出現套件外的本機元件 {line}")
         if path != root:
             direct = [line for line in tree.splitlines() if line.startswith("1") and not line[1].isdigit()]
@@ -264,6 +264,7 @@ def verify(root):
     executables = {}
     for template, original in (("preferences", root / "examples/preferences.rs"),
                                ("dates", root / "examples/dates.rs"),
+                               ("remote", root / "examples/remote.rs"),
                                ("bricks.combobox", bins / "combo.rs"),
                                ("bricks.segmented_control", bins / "segment.rs"),
                                ("bricks.number_stepper", bins / "number_stepper.rs"),
@@ -376,17 +377,26 @@ def starter(stage, root, kit_items):
         args = ["--locked", "-q", "--config", "profile.dev.debug=0"]
         cargo(project, "build", *args)
         if template == "bento":
+            # 從原始範例取得預期清單，搬移後必須逐名對上，新增了測試也要一併執行。
+            listing = cargo(root, "test", *args, "--features", "catalog", "--example", "egui_bento",
+                            "--", "--list", "--format", "pretty")
+            planned = [line.removeprefix("bento::tests::").removesuffix(": test")
+                       for line in listing.splitlines() if line.startswith("bento::tests::") and line.endswith(": test")]
+            required = {"command_palette_named_focus_cycle", "settings_round_trip",
+                        "catalog_routes", "records_first_screen_and_resize", "nested_window_focus_return"}
+            if len(planned) < 24 or len(set(planned)) != len(planned) or not required.issubset(planned):
+                raise ValueError("原始展廳測試清單缺漏")
             result = cargo(project, "test", *args, "--", "--test-threads=1", "--format", "pretty")
-            if "test result: ok. 18 passed; 0 failed; 0 ignored;" not in result:
+            if f"test result: ok. {len(planned)} passed; 0 failed; 0 ignored;" not in result:
                 raise ValueError(f"展廳操作未全部通過 {result}")
             # 保存搬移後真正執行的名稱，覆蓋表可逐筆回查，避免只核對測試總數。
             cases = [line.removeprefix("test bento::tests::").removesuffix(" ... ok")
                      for line in result.splitlines() if line.startswith("test bento::tests::") and line.endswith(" ... ok")]
-            if len(cases) != 18 or len(set(cases)) != 18 or "command_palette_named_focus_cycle" not in cases:
+            if sorted(cases) != sorted(planned):
                 raise ValueError("展廳重播缺少具名結果")
             for name in sorted(cases):
                 print(f"展廳通過 {name}")
-    print("整合應用搬移重建通過，含測試僅一個直接相依，展廳重播 18 項通過")
+    print(f"整合應用搬移重建通過，含測試僅一個直接相依，展廳重播 {len(cases)} 項通過")
     return archive
 
 

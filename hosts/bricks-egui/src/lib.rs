@@ -681,11 +681,22 @@ impl BricksUi<'_> {
             ui.label(label);
         });
         if let Some(p) = summary.progress {
-            let progress = ui.add(
-                egui::ProgressBar::new(f32::from(p.percent) / 100.)
-                    .fill(color(self.tokens.badge(p.tone).foreground))
-                    .desired_height(7.),
-            );
+            // 預設圓頭在 0% 也會畫一個進度點。空值保留完整底軌與輔助語意，避免誤解為已選取。
+            let fill = if p.percent == 0 {
+                Color32::TRANSPARENT
+            } else {
+                color(self.tokens.badge(p.tone).foreground)
+            };
+            let progress = ui
+                .scope(|ui| {
+                    ui.visuals_mut().extreme_bg_color = color(self.tokens.badge(p.tone).background);
+                    ui.add(
+                        egui::ProgressBar::new(f32::from(p.percent) / 100.)
+                            .fill(fill)
+                            .desired_height(6.),
+                    )
+                })
+                .inner;
             ui.ctx().accesskit_node_builder(progress.id, |node| {
                 node.set_label(p.label);
                 node.set_value(summary.page_text());

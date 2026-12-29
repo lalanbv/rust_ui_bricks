@@ -143,14 +143,15 @@ impl View<'_> {
             .inner_margin(12)
             .show(self.ui, |ui| {
                 ui.set_min_width(ui.available_width());
-                ScrollArea::both()
+                // 只對畫面中的字形折行。剪貼簿仍使用原始字串，窄窗讀註解也不必橫向捲動。
+                ScrollArea::vertical()
                     .id_salt(id)
                     .max_height(max_height.max(1.))
                     .auto_shrink([false, true])
                     .show(ui, |ui| {
                         ui.add(
                             egui::Label::new(formatted(source, filename.ends_with(".rs"), t))
-                                .extend()
+                                .wrap()
                                 .selectable(true),
                         );
                     });

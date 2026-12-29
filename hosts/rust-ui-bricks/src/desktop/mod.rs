@@ -20,6 +20,7 @@ use egui::{Context, Frame, Id, Key, Modifiers};
 pub struct App {
     data: Workbench,
     settings_grid: bricks_behavior::ResponsiveGrid,
+    lookup: settings::Lookup,
     embedded: bool,
     record_palette: Option<RowPalette>,
     go_back: bool,
@@ -69,6 +70,7 @@ impl App {
             composition: Default::default(),
             data,
             settings_grid: Default::default(),
+            lookup: Default::default(),
             embedded: false,
             record_palette: None,
             go_back: false,
@@ -103,6 +105,7 @@ impl App {
         }
         let before = ctx.memory(|m| m.focused());
         let mut row_event = None;
+        let mut glass_edit = None;
         self.rows.focused = None;
         let mut open = !self.data.overlay_open()
             && !self.data.settings.form.is_composing()
@@ -139,6 +142,7 @@ impl App {
         let field_response;
         let mut station_response = None;
         let mut record_station = None;
+        let mut refinement = None;
         let mut station_editing = false;
         let mut station_preedit = false;
         let changed;
@@ -151,9 +155,11 @@ impl App {
         let view = BricksUi::new(self.data.theme(), Id::new(key), None);
         let main_id = view.field_id(self.field);
         let station_id = view.field_id(self.station_field);
+        let lookup_id = Id::new("settings-lookup");
         let fields = [
             (main_id, self.buffer.as_str()),
             (station_id, self.station_buffer.as_str()),
+            (lookup_id, self.lookup.query.as_str()),
         ];
         let editable = if self.data.screen == Screen::Settings {
             &fields[..]
@@ -167,6 +173,8 @@ impl App {
                 ctx,
                 &mut self.settings_grid,
                 settings::Page {
+                    lookup: &mut self.lookup,
+                    lookup_id,
                     data: &self.data,
                     view: &view,
                     embedded: self.embedded,
@@ -179,12 +187,13 @@ impl App {
                 },
             );
             command = result.command;
+            glass_edit = result.glass;
             trigger = result.trigger;
             pending_choice = result.choice;
             focus_radio = result.focus;
-            field_response = result.field;
+            changed = result.field.as_ref().is_some_and(egui::Response::changed);
+            field_response = result.field.or(result.lookup);
             station_response = result.station;
-            changed = field_response.as_ref().is_some_and(egui::Response::changed);
             open |= result.commands;
             self.go_back = result.back;
         } else {
@@ -212,6 +221,7 @@ impl App {
             station_editing = result.station_focus;
             station_preedit = result.station_composing;
             record_station = result.station;
+            refinement = result.refinement;
             field_response = result.field;
             changed = field_response.as_ref().is_some_and(egui::Response::changed);
             open |= result.commands;
@@ -239,7 +249,10 @@ impl App {
                 .as_ref()
                 .is_some_and(|r| r.has_focus() || r.lost_focus());
             // 正式文字可能與下一段預編輯同批送達。只在正式緩衝區有變化時寫回，之後再鎖住新一段組字。
-            if self.buffer != self.data.text() && (changed || ime || field.lost_focus()) {
+            if field.id == main_id
+                && self.buffer != self.data.text()
+                && (changed || ime || field.lost_focus())
+            {
                 self.data.edit(&self.buffer);
             }
             if self.station_buffer != self.data.station_query()
@@ -312,6 +325,13 @@ impl App {
                 }
             }
         }
+        // 完成原生面板及浮層繪製後再套用參數，同一幀的儲存命令會取得最新數值。
+        if let Some(glass) = glass_edit
+            && !self.data.overlay_open()
+            && !self.data.settings.form.is_composing()
+        {
+            self.data.settings.preview_glass(glass);
+        }
         if let Some(id) = focus_radio {
             self.return_focus = Some(id);
         }
@@ -378,6 +398,22 @@ impl App {
             {
                 println!("工具提示 egui 複製按鈕提示位置核對通過，退出後明細保留");
             }
+        }
+        if let Some(change) = refinement
+            && !ime
+            && !changed
+            && command.is_none()
+            && event.is_none()
+            && row_event.is_none()
+            && !self.data.overlay_open()
+        {
+            if let Err(error) = self.data.apply_refinement(change) {
+                self.data.notice = format!("條件已更新，請重新選擇 · {}", error.code);
+                self.data.error = true;
+            }
+            self.buffer = self.data.text().into();
+            ctx.request_repaint();
+            return;
         }
         if let Some(e) = row_event {
             let isolated = self.smoke && self.data.test_output();

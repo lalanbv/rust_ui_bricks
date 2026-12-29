@@ -453,7 +453,7 @@ dependencies = [
 
 [[package]]
 name = "bricks-adapters"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-behavior",
  "bricks-components",
@@ -463,14 +463,14 @@ dependencies = [
 
 [[package]]
 name = "bricks-behavior"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-tokens",
 ]
 
 [[package]]
 name = "bricks-components"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-behavior",
  "bricks-list-data",
@@ -480,7 +480,7 @@ dependencies = [
 
 [[package]]
 name = "bricks-egui"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-adapters",
  "bricks-components",
@@ -491,21 +491,21 @@ dependencies = [
 
 [[package]]
 name = "bricks-list-data"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-tokens",
 ]
 
 [[package]]
 name = "bricks-resolve"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-tokens",
 ]
 
 [[package]]
 name = "bricks-svg"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-svg-core",
  "proc-macro2",
@@ -515,7 +515,7 @@ dependencies = [
 
 [[package]]
 name = "bricks-svg-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "resvg",
  "roxmltree",
@@ -525,7 +525,7 @@ dependencies = [
 
 [[package]]
 name = "bricks-tokens"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "bumpalo"
@@ -778,7 +778,7 @@ checksum = "f27ae1dd37df86211c42e150270f82743308803d90a6f6e6651cd730d5e1732f"
 
 [[package]]
 name = "dashboard-consumer"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rust-ui-bricks",
 ]
@@ -2496,7 +2496,7 @@ dependencies = [
 
 [[package]]
 name = "rust-ui-bricks"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-behavior",
  "bricks-components",

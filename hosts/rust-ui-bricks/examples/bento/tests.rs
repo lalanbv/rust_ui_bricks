@@ -103,16 +103,13 @@ impl Fixture {
     }
     /// <summary>逐次核對整個應用的輔助焦點，不能只比對可見文字。</summary>
     fn focus_is(&mut self, expected: &str) {
-        let tree = self
-            .frame(vec![])
-            .platform_output
-            .accesskit_update
-            .expect("無節點");
-        let label = tree
-            .nodes
-            .iter()
-            .find(|(id, _)| *id == tree.focus)
-            .and_then(|(_, n)| n.label());
+        let tree = self.frame(vec![]).platform_output.accesskit_update;
+        let label = tree.as_ref().and_then(|tree| {
+            tree.nodes
+                .iter()
+                .find(|(id, _)| *id == tree.focus)
+                .and_then(|(_, n)| n.label())
+        });
         assert_eq!(label, Some(expected));
     }
 }
@@ -482,7 +479,9 @@ fn scroll_and_footer() -> Result<(), Box<dyn Error>> {
 #[test]
 fn wrap_and_scale() -> Result<(), Box<dyn Error>> {
     let mut f = Fixture::new()?;
-    for width in [450., 560., 759., 760., 895., 999., 1000., 1180., 1540.] {
+    for width in [
+        320., 360., 390., 450., 560., 759., 760., 895., 999., 1000., 1180., 1540.,
+    ] {
         for scale in [1., 1.25, 2.] {
             f.scale = scale;
             f.viewport = vec2(width, 6800.);
@@ -587,7 +586,10 @@ fn settings_round_trip() -> Result<(), Box<dyn Error>> {
     press(&mut f, "北站 · 山城區（暫停服務）")?;
     press(&mut f, "外觀與品牌 · 紫韻")?;
     press(&mut f, "表面材質 · 玻璃")?;
+    // 在原本的短視窗中用分類定位頁面下半部的密度選項。
+    press(&mut f, "版面")?;
     press(&mut f, "緊湊")?;
+    press(&mut f, "全部")?;
     press(&mut f, "深色模式")?;
     let current = f.app.settings.as_ref().ok_or("無設定")?;
     assert_eq!(current.draft().station_id, id);
@@ -661,7 +663,7 @@ fn settings_round_trip() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// <summary>頂部移除工坊、紀錄與帳戶入口。舊連結定位元件，獨立航班比較命令仍保留行程。</summary>
+/// <summary>頂部保留主要入口。舊工坊連結定位向量元件，紀錄應用和獨立航班比較命令仍保留行程。</summary>
 #[test]
 fn records_and_flights_are_distinct_destinations() -> Result<(), Box<dyn Error>> {
     let dir = rust_ui_bricks::desktop::PreviewDirectory::new()?;
@@ -704,9 +706,26 @@ fn records_and_flights_are_distinct_destinations() -> Result<(), Box<dyn Error>>
             );
         }
     }
+    f.app.start_at("records")?;
+    f.frame(vec![]);
+    assert_eq!(f.app.route, Route::Records);
+    assert_eq!(
+        f.app
+            .records
+            .as_ref()
+            .ok_or("紀錄未掛載")?
+            .model()
+            .scope_counts()
+            .total,
+        14
+    );
+    f.app.start_at("remote")?;
+    f.frame(vec![]);
+    assert_eq!(f.app.route, Route::Board);
+    assert_eq!(f.app.example, 5);
     for (page, key) in [
         ("studio", "bricks.vector_preview"),
-        ("records", "bricks.data_table"),
+        ("bricks.data_table", "bricks.data_table"),
         ("bricks.account", "bricks.account"),
     ] {
         f.app.start_at(page)?;
@@ -861,38 +880,42 @@ fn vector_preview_and_motion() -> Result<(), Box<dyn Error>> {
     f.click_label("搜尋元件")?;
     let candidate = || Event::Ime(egui::ImeEvent::Preedit("xiangliang".into()));
     let commit = |text: &str| Event::Ime(egui::ImeEvent::Commit(text.into()));
-    let retained = |f: &Fixture| {
-        let catalog = f.app.catalog.as_ref().expect("圖鑑應持續掛載");
+    let retained = |f: &Fixture| -> Result<(), Box<dyn Error>> {
+        let catalog = f.app.catalog.as_ref().ok_or("圖鑑應持續掛載")?;
         assert_eq!(catalog.current(), Some("bricks.vector_preview"));
         assert_eq!(
             catalog
                 .vector
                 .image
                 .as_ref()
-                .expect("組字期間不得卸載向量圖")
+                .ok_or("組字期間不得卸載向量圖")?
                 .sha256(),
             digest
         );
+        Ok(())
     };
     f.frame(vec![Event::Ime(egui::ImeEvent::Enabled), candidate()]);
-    retained(&f);
+    retained(&f)?;
     f.frame(vec![]);
-    retained(&f);
+    retained(&f)?;
     f.frame(vec![
         Event::Ime(egui::ImeEvent::Preedit(String::new())),
         Event::Ime(egui::ImeEvent::Disabled),
     ]);
-    retained(&f);
+    retained(&f)?;
     f.frame(vec![candidate()]);
     f.window_frame(false, vec![]);
     f.window_frame(true, vec![commit("按鈕")]);
-    retained(&f);
+    retained(&f)?;
     f.click_label("搜尋元件")?;
     f.frame(vec![Event::Ime(egui::ImeEvent::Enabled), candidate()]);
     f.frame(vec![commit("向量"), candidate()]);
-    retained(&f);
+    retained(&f)?;
     f.frame(vec![commit("圖片"), Event::Ime(egui::ImeEvent::Disabled)]);
-    retained(&f);
+    retained(&f)?;
+    // 放寬搜尋後向量預覽仍在範圍內，應保留已匯入的圖片和原選取。
+    f.click_label("清除搜尋元件")?;
+    retained(&f)?;
     assert!(
         f.app
             .catalog
@@ -1178,5 +1201,177 @@ fn unified_narrow_routes() -> Result<(), Box<dyn Error>> {
     assert!(!dir.path().join("settings.json").exists());
     assert!(f.app.start_at("bricks.void").is_err());
     assert_eq!(f.app.route, Route::Catalog);
+    Ok(())
+}
+
+/// <summary>直向航班清單的排序和翻頁也要反映到桌面表格。兩種排版沿用同一條查詢。</summary>
+#[test]
+fn flight_reflow_keeps_query_and_page() -> Result<(), Box<dyn Error>> {
+    let mut f = Fixture::new()?;
+    f.viewport = vec2(390., 844.);
+    f.app.start_at("flights")?;
+    f.frame(vec![]);
+    f.click_label("票價")?;
+    assert_eq!(f.app.tools.rows().first().map(|row| row.4), Some(2490));
+    f.click_label("下一頁")?;
+    assert_eq!(f.app.tools.table.pagination().page_index, 1);
+    f.viewport = vec2(1180., 860.);
+    f.app.start_at("flights")?;
+    f.frame(vec![]);
+    f.frame(vec![]);
+    assert_eq!(f.app.tools.table.pagination().page_index, 1);
+    assert_eq!(f.app.tools.rows().first().map(|row| row.4), Some(2490));
+    f.click_label("上一頁")?;
+    assert_eq!(f.app.tools.table.pagination().page_index, 0);
+    Ok(())
+}
+
+/// <summary>工作台切換實際頁面後仍在同一組頁籤，連按方向鍵不會掉到新掛載的輸入框。</summary>
+#[test]
+fn template_keyboard_after_route_change() -> Result<(), Box<dyn Error>> {
+    let mut f = Fixture::new()?;
+    f.app.start_at("board")?;
+    f.viewport = vec2(390., 844.);
+    f.click_label("行程編排")?;
+    f.press(Key::ArrowRight);
+    assert_eq!(f.app.example, 1);
+    f.focus_is("空間預約");
+    f.press(Key::ArrowDown);
+    assert_eq!(f.app.example, 4);
+    f.focus_is("卡片材質");
+    Ok(())
+}
+
+/// <summary>短窗初始狀態應顯示完整命令列，方向鍵仍能抵達原本在下方的命令，背景開關不能收到遮罩上的點擊。</summary>
+#[test]
+fn short_commands_keep_whole_rows_and_block_background() -> Result<(), Box<dyn Error>> {
+    let mut f = Fixture::new()?;
+    f.viewport = vec2(600., 420.);
+    f.scale = 1.;
+    f.frame(vec![]);
+    f.chord(Key::K, Modifiers::COMMAND);
+    for _ in 0..4 {
+        f.frame(vec![]);
+    }
+    assert!(f.app.modal == Some(Panel::Commands));
+    let mut visible = 0;
+    for entry in f.frame(vec![]).shapes {
+        if let egui::Shape::Text(text) = &entry.shape
+            && nav::COMMANDS
+                .iter()
+                .any(|(label, _)| *label == text.galley.text())
+            && (100.0..280.).contains(&entry.clip_rect.height())
+        {
+            let rect = text.galley.rect.translate(text.pos.to_vec2());
+            if entry.clip_rect.intersects(rect) {
+                assert!(
+                    entry.clip_rect.expand(1.).contains_rect(rect),
+                    "{}",
+                    text.galley.text()
+                );
+                visible += 1;
+            }
+        }
+    }
+    assert_eq!(visible, 5);
+    for _ in 0..5 {
+        f.press(Key::ArrowDown);
+    }
+    f.press(Key::Tab);
+    f.focus_is(nav::COMMANDS[5].0);
+    f.press(Key::Escape);
+    f.click_label("行程摘要")?;
+    assert!(f.app.modal == Some(Panel::Summary));
+    let prior = f.app.motion;
+    f.click(49., 193.);
+    assert_eq!(f.app.motion, prior);
+    assert!(f.app.modal.is_none());
+    f.click(49., 193.);
+    assert_ne!(f.app.motion, prior);
+    Ok(())
+}
+
+/// <summary>紀錄工具列重排後，寬窗首屏要包含六筆明細與匯出。窄窗切回時保留卡片檢視。</summary>
+#[test]
+fn records_first_screen_and_resize() -> Result<(), Box<dyn Error>> {
+    let mut f = Fixture::new()?;
+    f.app.start_at("records")?;
+    f.viewport = vec2(1180., 860.);
+    for _ in 0..3 {
+        f.frame(vec![]);
+    }
+    let tree = f
+        .frame(vec![])
+        .platform_output
+        .accesskit_update
+        .ok_or("缺少節點")?;
+    let mut visible = 0;
+    for (_, node) in tree.nodes {
+        if let Some(label) = node.label()
+            && (label.starts_with("查閱 PK-") || label == "匯出 CSV")
+        {
+            let rect = node.bounds().ok_or("缺少位置")?;
+            assert!(rect.y0 >= 58. && rect.y1 <= 860., "{label}");
+            visible += 1;
+        }
+    }
+    assert_eq!(visible, 7);
+    f.click_label("卡片")?;
+    for width in [390., 1180.] {
+        f.viewport = vec2(width, 860.);
+        f.frame(vec![]);
+        let tree = f
+            .frame(vec![])
+            .platform_output
+            .accesskit_update
+            .ok_or("缺少節點")?;
+        assert!(
+            tree.nodes
+                .iter()
+                .any(|(_, node)| node.label() == Some("卡片")
+                    && node.toggled() == Some(egui::accesskit::Toggled::True))
+        );
+    }
+    Ok(())
+}
+
+/// <summary>輔助樹仍提供捲出清單的項目。點同座標的搜尋欄及導覽列時，實際命中必須受清單裁切限制。</summary>
+#[test]
+fn clipped_catalog_buttons_do_not_cover_search_or_navigation() -> Result<(), Box<dyn Error>> {
+    let mut f = Fixture::new()?;
+    f.viewport = vec2(390., 844.);
+    f.scale = 1.;
+    f.app.start_at("vector")?;
+    for _ in 0..6 {
+        f.frame(vec![]);
+    }
+    f.click_label("搜尋元件")?;
+    f.focus_is("搜尋元件");
+    f.click_label("導覽選單，元件圖鑑")?;
+    assert_eq!(
+        f.app.catalog.as_ref().and_then(|c| c.current()),
+        Some("bricks.vector_preview")
+    );
+    f.click_label("範例工作台")?;
+    assert_eq!(f.app.route, Route::Board);
+    Ok(())
+}
+
+/// <summary>內嵌預約與外層工作台各自處理一次方向鍵，換窗後的焦點和內容仍屬於同一個預約流程。</summary>
+#[test]
+fn booking_nested_keyboard_after_reflow() -> Result<(), Box<dyn Error>> {
+    let mut f = Fixture::new()?;
+    f.viewport = vec2(390., 844.);
+    f.app.start_at("dashboard")?;
+    f.click_label("預約表單")?;
+    f.press(Key::ArrowRight);
+    f.focus_is("會議準備");
+    f.viewport = vec2(1180., 860.);
+    f.frame(vec![]);
+    f.press(Key::ArrowRight);
+    f.focus_is("預約紀錄");
+    assert_eq!(f.app.example, 1);
+    f.press(Key::ArrowLeft);
+    f.focus_is("會議準備");
     Ok(())
 }

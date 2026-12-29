@@ -46,17 +46,14 @@ pub fn workspace(embedded: bool) -> impl FnMut(&mut View<'_>) {
             .commands()
             .account("海岸設計室");
         let action = if embedded {
-            page.toolbar(|bar| {
-                for (index, label) in ["預約表單", "會議準備", "預約紀錄"].iter().enumerate()
-                {
-                    if bar
-                        .toolbar_button(label, 88., section == index, true)
-                        .clicked()
-                    {
-                        section = index;
-                    }
-                }
-            });
+            // 內嵌的三個頁面與外層工作台有獨立的單選群組，方向鍵一次只切換一層。
+            if page.segments_with_id(
+                rust_ui_bricks::egui::Id::new("booking-sections"),
+                &["預約表單", "會議準備", "預約紀錄"],
+                &mut section,
+            ) {
+                page.scroll_to_top();
+            }
             None
         } else {
             page.top_bar(bar)
@@ -255,10 +252,15 @@ pub fn workspace(embedded: bool) -> impl FnMut(&mut View<'_>) {
             });
         }
         if section == 2 && confirmed.is_empty() {
-            let back = page.card("empty-history", |ui| {
-                ui.title("尚無預約紀錄");
-                ui.note("確認預約後即可在這裡查詢。");
-                ui.button("前往空間預約")
+            let back = page.centered_column(520., |page| {
+                page.card("empty-history", |ui| {
+                    ui.result(ResultSpec {
+                        title: "尚無預約紀錄",
+                        subtitle: "確認第一筆預約後，就能在這裡查詢。",
+                        primary_action: Some("前往空間預約"),
+                        tone: SemanticTone::Info,
+                    })
+                })
             });
             if back {
                 section = 0;

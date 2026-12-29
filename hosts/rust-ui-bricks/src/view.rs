@@ -186,18 +186,58 @@ impl<'a> View<'a> {
                     content(&mut View { ui, t, theme })
                 });
                 ui.painter()
-                    .set(backdrop, t.card_shape(card.response.rect, 1.));
+                    .set(backdrop, t.card_shape(ui, card.response.rect, 1.));
                 card.inner
             })
             .inner
     }
     /// <summary>畫面主標題。</summary>
     pub fn heading(&mut self, label: &str) {
-        self.typography(label, 25., true, self.t.text);
+        let size = if self.ui.available_width() < 480. {
+            24.
+        } else {
+            28.
+        };
+        self.typography(label, size, true, self.t.text);
     }
     /// <summary>卡片標題。</summary>
     pub fn title(&mut self, label: &str) {
-        self.typography(label, 17., true, self.t.text);
+        // 標題採用與分區圖示同一色彩。另量測文字區域，長文仍可折行，標記只跟隨第一行。
+        let t = self.t;
+        let scale = self.control_appearance().scale;
+        let rtl = self.control_appearance().rtl;
+        egui::Frame::NONE
+            .inner_margin(if rtl {
+                egui::Margin {
+                    right: 12,
+                    ..Default::default()
+                }
+            } else {
+                egui::Margin {
+                    left: 12,
+                    ..Default::default()
+                }
+            })
+            .show(self.ui, |ui| {
+                let r = ui
+                    .add(
+                        egui::Label::new(
+                            RichText::new(label)
+                                .font(sized(ui, 17. * scale, true))
+                                .color(t.text),
+                        )
+                        .wrap(),
+                    )
+                    .rect;
+                let x = if rtl { r.right() + 8. } else { r.left() - 12. };
+                let h = (16. * scale).min(r.height());
+                let y = r.top() + (r.height().min(23. * scale) - h).max(0.) / 2.;
+                ui.painter().rect_filled(
+                    egui::Rect::from_min_size(egui::pos2(x, y), vec2(4., h)),
+                    t.cards.control_radius(2),
+                    t.blue,
+                );
+            });
     }
     /// <summary>支援中英文自動換行的正文。</summary>
     pub fn label(&mut self, label: &str) {
@@ -205,7 +245,7 @@ impl<'a> View<'a> {
     }
     /// <summary>次要資訊與說明。</summary>
     pub fn note(&mut self, label: &str) {
-        self.typography(label, 12.5, false, self.t.dim);
+        self.typography(label, 13., false, self.t.dim);
     }
     /// <summary>以強調色顯示當前關鍵指標。</summary>
     pub fn metric(&mut self, value: &str) {
@@ -309,6 +349,15 @@ impl<'a> View<'a> {
     }
     /// <summary>分段單選，索引由應用持有。</summary>
     pub fn segments(&mut self, labels: &[&str], current: &mut usize) -> bool {
+        self.segments_with_id(self.ui.next_auto_id().with("segments"), labels, current)
+    }
+    /// <summary>跨頁導覽傳入視窗內唯一且不隨頁面變動的群組識別。一般卡片可直接使用 segments。</summary>
+    pub fn segments_with_id(
+        &mut self,
+        group: egui::Id,
+        labels: &[&str],
+        current: &mut usize,
+    ) -> bool {
         if labels.is_empty() {
             return false;
         }
@@ -320,17 +369,12 @@ impl<'a> View<'a> {
         };
         let capacity = (self.ui.available_width() / minimum).floor().max(1.) as usize;
         let per = labels.len().div_ceil(labels.len().div_ceil(capacity));
-        let mut changed = false;
-        for (row, group) in labels.chunks(per).enumerate() {
-            let mut local = current.wrapping_sub(row * per);
-            if self.block("segments", 0., 40., |s, w| {
-                s.segmented((0, 0, w, 40), group, &mut local)
-            }) {
-                *current = row * per + local;
-                changed = true;
-            }
-        }
-        changed
+        // 同一組只配置一個識別範圍，選項跨列後焦點仍綁定原索引。
+        let rows = labels.len().div_ceil(per) as i32;
+        let height = rows * 44 - 4;
+        self.block("segments", 0., height as f32, |s, w| {
+            s.segmented_rows((0, 0, w, 40), labels, current, per, group)
+        })
     }
     /// <summary>帶標題的數值選擇，可由鍵盤及滑鼠調整。</summary>
     pub fn slider(
@@ -388,7 +432,7 @@ impl<'a> View<'a> {
         let face = sized(self.ui, 1., true);
         let (_, changes) =
             bricks_egui::calendar_with_palette(self.ui, &pal, label, state, face, |ui, rect| {
-                ui.painter().add(t.card_shape(rect, 1.));
+                ui.painter().add(t.card_shape(ui, rect, 1.));
             });
         let before = state.confirmed();
         for change in changes {
@@ -497,7 +541,7 @@ impl View<'_> {
         } else {
             t.border
         };
-        let response = egui::Frame::NONE
+        let panel = egui::Frame::NONE
             .fill(t.faint)
             .stroke(Stroke::new(1_f32, edge))
             .corner_radius(t.cards.control_radius(13))
@@ -509,10 +553,26 @@ impl View<'_> {
                         .font(font)
                         .frame(false)
                         .text_color(t.text)
-                        .hint_text(RichText::new(hint).color(t.edge)),
+                        .hint_text(RichText::new(hint).color(t.dim)),
                 )
-            })
-            .inner;
+            });
+        let response = panel.inner;
+        // 焦點和錯誤可以同時存在。第二層繪製在量測之後，輸入時相鄰欄位不會跳動。
+        if response.has_focus() {
+            self.ui.painter().rect_stroke(
+                panel.response.rect.expand(2.),
+                t.cards.control_radius(13) + 2,
+                Stroke::new(2_f32, t.focus_ink()),
+                egui::StrokeKind::Outside,
+            );
+        } else if !invalid && response.enabled() && panel.response.contains_pointer() {
+            self.ui.painter().rect_stroke(
+                panel.response.rect,
+                t.cards.control_radius(13),
+                Stroke::new(1_f32, t.edge),
+                egui::StrokeKind::Inside,
+            );
+        }
         // 提示文字在輸入內容後消失，輔助介面仍須有名稱。正式欄位可再指定持久標籤。
         if !hint.is_empty() {
             self.ui
@@ -642,7 +702,7 @@ impl View<'_> {
         let viewport = self.ui.available_width().floor() as i32;
         let weights = table.measure_columns(viewport);
         let width = weights.iter().sum::<i32>().max(320);
-        let height = table.height() - if footer { 0 } else { 42 };
+        let height = table.height() - 42;
         let t = self.t;
         egui::ScrollArea::horizontal()
             .id_salt(id)
@@ -657,11 +717,23 @@ impl View<'_> {
                     zoom: 1.,
                     key: "table",
                 };
-                sheet.draw_table((0, 0), weights, labels, data, table, footer)?;
+                sheet.draw_table((0, 0), weights, labels, data, table, false)?;
                 table.column_grips(&sheet, labels, &weights, viewport);
-                Ok(())
+                Ok::<(), crate::tokens::BricksError>(())
             })
-            .inner
+            .inner?;
+        // 分頁屬於整份查詢。在所有尺寸都使用同一組鍵，水平捲動或調寬欄位不再帶走下一頁。
+        if footer {
+            let page = table.pagination();
+            let mut index = page.page_index;
+            let span = self.ui.available_width().max(236.);
+            if self.block("table-page", span, 30., |s, w| {
+                s.pagination((0, 0), w, page.total_rows, page.page_size, &mut index)
+            }) {
+                table.set_page(index);
+            }
+        }
+        Ok(())
     }
 }
 

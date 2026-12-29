@@ -59,7 +59,7 @@ examples! {
     budget [Slider,Progress] "slider · progress" "調整預算上限，進度與剩餘額度一起更新。" => "預算與剩餘額度";
     picker [Combobox,Select] "combobox · select" "輸入站名或地區，試選兩個不同的北站。" => "起訖站選擇";
     choices [Checkbox,RadioGroup] "checkbox · radio_group" "分別勾選兩項通知，觀察全選狀態。" => "座位與通知偏好";
-    labels [FilterChip,Tag,TagInput] "filter_chip · tag · tag_input" "調整篩選條件，輸入偏好後按確認鍵。" => "航班篩選與標籤";
+    labels [FilterChip,Tag,TagInput,TextField,EmptyState] "filter_chip · clearable_search · search_recovery · tag · tag_input" "搜尋「清邁」，試著放寬直飛條件。已選航班和自訂偏好會保留。" => "航班篩選與標籤";
     private [Password,Textarea] "password · textarea" "輸入測試文字查看遮罩，請勿使用真實密碼。" => "私密旅程表單";
     fare [RangeSlider,Rate] "range_slider · rate" "拖動任一端設定房價，再點選半星評分。" => "房價與評分篩選";
     clock [TimePicker] "time_picker" "調整集合時間，分鐘以五分鐘為單位。";
@@ -171,6 +171,7 @@ examples! {
     account [] "account_button" "點擊組織名稱，展開工作區資料。" => "工作區入口";
     vector_preview [] "VectorPreview · SVG" "拖入向量圖，試用播放、暫停與時間軸。" => "向量圖片與標誌動畫";
     cover [] "cover_card" "點擊封面查看目的地。" => "封面縮圖";
+    glass [] "glass_panel · glass_editor" "切換玻璃樣式，拖動滑桿調節折射與柔焦。移入面板觀察反光，點按開關可試用。" => "液態玻璃面板";
     palette_strip [] "palette_strip" "點擊色票複製色碼，跟隨目前應用的明暗與品牌。" => "語義色票";
     metric [] "metric" "單獨顯示品牌色的關鍵數值。" => "指標數值";
     pinned [] "block_widget" "點擊固定標記，程式可據此調整排列。" => "可固定區塊";

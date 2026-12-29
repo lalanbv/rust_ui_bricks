@@ -26,6 +26,8 @@ pub struct WorkspaceSettings {
     pub mode: ThemeMode,
     pub brand: BrandPreset,
     pub surface: SurfaceStyle,
+    /// 切到其他材質時保留使用者調好的玻璃參數。
+    pub glass: bricks_tokens::GlassStyle,
     pub radius: RadiusScale,
     pub density: Density,
 }
@@ -67,6 +69,7 @@ impl Default for WorkspaceSettings {
             mode: ThemeMode::Light,
             brand: BrandPreset::Blue,
             surface: SurfaceStyle::Clean,
+            glass: Default::default(),
             radius: RadiusScale::Rounded,
             density: Density::Normal,
         }
@@ -216,6 +219,17 @@ impl SettingsPresenter {
         }
         self.draft.mode = mode;
         Ok(())
+    }
+
+    /// <summary>玻璃參數由原生繪製端使用。調整後即使改回原值，也須重新確認先前凍結的儲存。</summary>
+    pub fn preview_glass(&mut self, glass: bricks_tokens::GlassStyle) {
+        let glass = glass.normalized();
+        if self.draft.glass != glass {
+            if let Some(pending) = self.pending_snapshot.as_mut() {
+                pending.appearance_edited = true;
+            }
+            self.draft.glass = glass;
+        }
     }
 
     /// 切換品牌／材質／圓角／密度並即時發布預覽快照（不改 baseline）。
@@ -736,6 +750,29 @@ impl RecordsModel {
         self.apply_filters(query, self.filters)
     }
 
+    /// <summary>正式搜尋與放寬建議共用同一個文字判斷。</summary>
+    fn matches_text(row: PrintRecord, query: &str) -> bool {
+        query.is_empty()
+            || row.title.contains(query)
+            || row.owner.contains(query)
+            || Self::id_matches(row.id, query)
+            // 快速複製的完整編號可直接貼回搜尋，也接受小寫前綴。
+            || (query.get(..3).is_some_and(|s| s.eq_ignore_ascii_case("PK-"))
+                && row.info().is_some_and(|info|info.code[3..].starts_with(&query[3..])))
+    }
+
+    /// <summary>從完整印件簿計算放寬結果，包含其他頁和停用列，但不影響其匯出資格。</summary>
+    pub fn search_counts(&self, query: &str) -> crate::SearchCounts<4> {
+        let mut counts = crate::SearchCounts::default();
+        for row in RECORD_FIXTURES {
+            counts.record(
+                Self::matches_text(row, query.trim()),
+                self.filters.passes(row),
+            );
+        }
+        counts
+    }
+
     /// <summary>搜尋和條件在同一輪驗證順序，接受後才更新正式條件與頁碼。空結果仍保留頁外選取。</summary>
     pub fn apply_filters(
         &mut self,
@@ -749,13 +786,7 @@ impl RecordsModel {
             if !filters.accepts(row) {
                 continue;
             }
-            if query.is_empty()
-                || row.title.contains(query)
-                || row.owner.contains(query)
-                || Self::id_matches(row.id, query)
-                // 快速複製的完整編號可直接貼回搜尋，也接受小寫前綴。
-                || (query.get(..3).is_some_and(|s|s.eq_ignore_ascii_case("PK-")) && row.info().is_some_and(|info|info.code[3..].starts_with(&query[3..])))
-            {
+            if Self::matches_text(row, query) {
                 ordered[len] = row;
                 len += 1;
             }

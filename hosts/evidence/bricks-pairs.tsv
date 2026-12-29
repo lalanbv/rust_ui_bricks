@@ -1,446 +1,446 @@
 元件識別	宿主	輸入數	淺色起始	淺色完成	深色起始	深色完成	操作	判定
-bricks.button	Egui	3	a44f597dd1924e4b	bf0e380832088cfb	a2ecdacdef20a708	a0fac388960de1d4	收藏雪山行程	取消收藏
-bricks.button	Gtk4	3	a44f597dd1924e4b	bf0e380832088cfb	a2ecdacdef20a708	a0fac388960de1d4	收藏雪山行程	取消收藏
-bricks.button	Iced	3	a44f597dd1924e4b	bf0e380832088cfb	a2ecdacdef20a708	a0fac388960de1d4	收藏雪山行程	取消收藏
-bricks.button	Gpui	3	a44f597dd1924e4b	bf0e380832088cfb	a2ecdacdef20a708	a0fac388960de1d4	收藏雪山行程	取消收藏
-bricks.button	Tauri	3	a44f597dd1924e4b	bf0e380832088cfb	a2ecdacdef20a708	a0fac388960de1d4	收藏雪山行程	取消收藏
-bricks.button_group	Egui	3	873dd03677541621	75a2deea60c92ebf	345ccdd8bd7b4055	f6d7e6397fcd8706	依時長	目前依時長排序
-bricks.button_group	Gtk4	3	873dd03677541621	75a2deea60c92ebf	345ccdd8bd7b4055	f6d7e6397fcd8706	依時長	目前依時長排序
-bricks.button_group	Iced	3	873dd03677541621	75a2deea60c92ebf	345ccdd8bd7b4055	f6d7e6397fcd8706	依時長	目前依時長排序
-bricks.button_group	Gpui	3	873dd03677541621	75a2deea60c92ebf	345ccdd8bd7b4055	f6d7e6397fcd8706	依時長	目前依時長排序
-bricks.button_group	Tauri	3	873dd03677541621	75a2deea60c92ebf	345ccdd8bd7b4055	f6d7e6397fcd8706	依時長	目前依時長排序
-bricks.copy_button	Egui	3	217df9fab51a1112	7be21776fb7e2080	1d6d9489b6ca525f	f3065040bf2260ec	複製編號	已送出複製要求
-bricks.copy_button	Gtk4	3	217df9fab51a1112	7be21776fb7e2080	1d6d9489b6ca525f	f3065040bf2260ec	複製編號	已送出複製要求
-bricks.copy_button	Iced	3	217df9fab51a1112	7be21776fb7e2080	1d6d9489b6ca525f	f3065040bf2260ec	複製編號	已送出複製要求
-bricks.copy_button	Gpui	3	217df9fab51a1112	7be21776fb7e2080	1d6d9489b6ca525f	f3065040bf2260ec	複製編號	已送出複製要求
-bricks.copy_button	Tauri	3	217df9fab51a1112	7be21776fb7e2080	1d6d9489b6ca525f	f3065040bf2260ec	複製編號	已送出複製要求
-bricks.link	Egui	3	550c398a5869d503	b2409670a9d14d94	18421e3671bb00ff	84c8994c2a810cb5	查看快捷鍵	收起快捷鍵
-bricks.link	Gtk4	3	550c398a5869d503	b2409670a9d14d94	18421e3671bb00ff	84c8994c2a810cb5	查看快捷鍵	收起快捷鍵
-bricks.link	Iced	3	550c398a5869d503	b2409670a9d14d94	18421e3671bb00ff	84c8994c2a810cb5	查看快捷鍵	收起快捷鍵
-bricks.link	Gpui	3	550c398a5869d503	b2409670a9d14d94	18421e3671bb00ff	84c8994c2a810cb5	查看快捷鍵	收起快捷鍵
-bricks.link	Tauri	3	550c398a5869d503	b2409670a9d14d94	18421e3671bb00ff	84c8994c2a810cb5	查看快捷鍵	收起快捷鍵
-bricks.segmented_control	Egui	3	7eb2a7c985591198	b5e5e7a06a765ee9	6053acc7565fbfd5	d1752abb9f83ce3e	單程	¥2500
-bricks.segmented_control	Gtk4	3	7eb2a7c985591198	b5e5e7a06a765ee9	6053acc7565fbfd5	d1752abb9f83ce3e	單程	¥2500
-bricks.segmented_control	Iced	3	7eb2a7c985591198	b5e5e7a06a765ee9	6053acc7565fbfd5	d1752abb9f83ce3e	單程	¥2500
-bricks.segmented_control	Gpui	3	7eb2a7c985591198	b5e5e7a06a765ee9	6053acc7565fbfd5	d1752abb9f83ce3e	單程	¥2500
-bricks.segmented_control	Tauri	3	7eb2a7c985591198	b5e5e7a06a765ee9	6053acc7565fbfd5	d1752abb9f83ce3e	單程	¥2500
-bricks.filter_chip	Egui	3	180dd95f712f50f3	9923dcab8f3c7860	9349ef35a5db8e36	a87fd41cd89e792c	白天出發	符合條件 · 2 班
-bricks.filter_chip	Gtk4	3	180dd95f712f50f3	9923dcab8f3c7860	9349ef35a5db8e36	a87fd41cd89e792c	白天出發	符合條件 · 2 班
-bricks.filter_chip	Iced	3	180dd95f712f50f3	9923dcab8f3c7860	9349ef35a5db8e36	a87fd41cd89e792c	白天出發	符合條件 · 2 班
-bricks.filter_chip	Gpui	3	180dd95f712f50f3	9923dcab8f3c7860	9349ef35a5db8e36	a87fd41cd89e792c	白天出發	符合條件 · 2 班
-bricks.filter_chip	Tauri	3	180dd95f712f50f3	9923dcab8f3c7860	9349ef35a5db8e36	a87fd41cd89e792c	白天出發	符合條件 · 2 班
-bricks.kbd	Egui	3	489f0082587da7da	046f8dc16d249c99	ae22b834329f71cd	aa6070bea79f3f5b	查看快捷鍵	複製文字&C&⌘
-bricks.kbd	Gtk4	3	489f0082587da7da	046f8dc16d249c99	ae22b834329f71cd	aa6070bea79f3f5b	查看快捷鍵	複製文字&C&⌘
-bricks.kbd	Iced	3	489f0082587da7da	046f8dc16d249c99	ae22b834329f71cd	aa6070bea79f3f5b	查看快捷鍵	複製文字&C&⌘
-bricks.kbd	Gpui	3	489f0082587da7da	046f8dc16d249c99	ae22b834329f71cd	aa6070bea79f3f5b	查看快捷鍵	複製文字&C&⌘
-bricks.kbd	Tauri	3	489f0082587da7da	046f8dc16d249c99	ae22b834329f71cd	aa6070bea79f3f5b	查看快捷鍵	複製文字&C&⌘
-bricks.text_field	Egui	4	27c4675f15c9f92f	ef2d444a349ccdcb	c3400804d6ff9edd	7a228890a7a428e7	輸入旅客姓名|=青禾	青禾
-bricks.text_field	Gtk4	4	27c4675f15c9f92f	ef2d444a349ccdcb	c3400804d6ff9edd	7a228890a7a428e7	輸入旅客姓名|=青禾	青禾
-bricks.text_field	Iced	4	27c4675f15c9f92f	ef2d444a349ccdcb	c3400804d6ff9edd	7a228890a7a428e7	輸入旅客姓名|=青禾	青禾
-bricks.text_field	Gpui	4	27c4675f15c9f92f	ef2d444a349ccdcb	c3400804d6ff9edd	7a228890a7a428e7	輸入旅客姓名|=青禾	青禾
-bricks.text_field	Tauri	4	27c4675f15c9f92f	ef2d444a349ccdcb	c3400804d6ff9edd	7a228890a7a428e7	輸入旅客姓名|=青禾	青禾
-bricks.textarea	Egui	4	d490337220f67ccb	454de82e2341749c	f6ecfc90f929490e	7024f6c8c739264e	旅程備註|=山景	2 / 120 字
-bricks.textarea	Gtk4	4	d490337220f67ccb	454de82e2341749c	f6ecfc90f929490e	7024f6c8c739264e	旅程備註|=山景	2 / 120 字
-bricks.textarea	Iced	4	d490337220f67ccb	454de82e2341749c	f6ecfc90f929490e	7024f6c8c739264e	旅程備註|=山景	2 / 120 字
-bricks.textarea	Gpui	4	d490337220f67ccb	454de82e2341749c	f6ecfc90f929490e	7024f6c8c739264e	旅程備註|=山景	2 / 120 字
-bricks.textarea	Tauri	4	d490337220f67ccb	454de82e2341749c	f6ecfc90f929490e	7024f6c8c739264e	旅程備註|=山景	2 / 120 字
-bricks.password	Egui	7	d721f054dc7552ac	2a3719c4a68c2f35	dfa4960f72f0be8f	59a3d8bd3a08c0e4	練習用通行碼|=test42|顯示密碼	test42
-bricks.password	Gtk4	7	d721f054dc7552ac	2a3719c4a68c2f35	dfa4960f72f0be8f	59a3d8bd3a08c0e4	練習用通行碼|=test42|顯示密碼	test42
-bricks.password	Iced	7	d721f054dc7552ac	2a3719c4a68c2f35	dfa4960f72f0be8f	59a3d8bd3a08c0e4	練習用通行碼|=test42|顯示密碼	test42
-bricks.password	Gpui	7	d721f054dc7552ac	2a3719c4a68c2f35	dfa4960f72f0be8f	59a3d8bd3a08c0e4	練習用通行碼|=test42|顯示密碼	test42
-bricks.password	Tauri	7	d721f054dc7552ac	2a3719c4a68c2f35	dfa4960f72f0be8f	59a3d8bd3a08c0e4	練習用通行碼|=test42|顯示密碼	test42
-bricks.number_stepper	Egui	3	a4b89d8ca470bd22	0f6cbc422385bfd5	fb4255734cc5032d	188225d3f10a59c0	@506,195	¥6372
-bricks.number_stepper	Gtk4	3	a4b89d8ca470bd22	0f6cbc422385bfd5	fb4255734cc5032d	188225d3f10a59c0	@506,195	¥6372
-bricks.number_stepper	Iced	3	a4b89d8ca470bd22	0f6cbc422385bfd5	fb4255734cc5032d	188225d3f10a59c0	@506,195	¥6372
-bricks.number_stepper	Gpui	3	a4b89d8ca470bd22	0f6cbc422385bfd5	fb4255734cc5032d	188225d3f10a59c0	@506,195	¥6372
-bricks.number_stepper	Tauri	3	a4b89d8ca470bd22	0f6cbc422385bfd5	fb4255734cc5032d	188225d3f10a59c0	@506,195	¥6372
-bricks.otp_input	Egui	4	c68e84852484a84a	035ccdb7283fd21c	b3e6352c0ad79982	b64db0f788760c61	@182,104|=12345	已輸入五位數
-bricks.otp_input	Gtk4	4	c68e84852484a84a	035ccdb7283fd21c	b3e6352c0ad79982	b64db0f788760c61	@182,104|=12345	已輸入五位數
-bricks.otp_input	Iced	4	c68e84852484a84a	035ccdb7283fd21c	b3e6352c0ad79982	b64db0f788760c61	@182,104|=12345	已輸入五位數
-bricks.otp_input	Gpui	4	c68e84852484a84a	035ccdb7283fd21c	b3e6352c0ad79982	b64db0f788760c61	@182,104|=12345	已輸入五位數
-bricks.otp_input	Tauri	4	c68e84852484a84a	035ccdb7283fd21c	b3e6352c0ad79982	b64db0f788760c61	@182,104|=12345	已輸入五位數
-bricks.switch	Egui	3	d1ae6ecbac204ddc	599cafbe7ad5c37f	b2b8ff49ed228129	4c9d3b55812c8937	只看直飛	¥3848
-bricks.switch	Gtk4	3	d1ae6ecbac204ddc	599cafbe7ad5c37f	b2b8ff49ed228129	4c9d3b55812c8937	只看直飛	¥3848
-bricks.switch	Iced	3	d1ae6ecbac204ddc	599cafbe7ad5c37f	b2b8ff49ed228129	4c9d3b55812c8937	只看直飛	¥3848
-bricks.switch	Gpui	3	d1ae6ecbac204ddc	599cafbe7ad5c37f	b2b8ff49ed228129	4c9d3b55812c8937	只看直飛	¥3848
-bricks.switch	Tauri	3	d1ae6ecbac204ddc	599cafbe7ad5c37f	b2b8ff49ed228129	4c9d3b55812c8937	只看直飛	¥3848
-bricks.checkbox	Egui	3	b50d2ded33006811	cb542f484e7de33d	b65af7974a06fafe	454feff6515a5641	全部通知	已開啟 2 項通知
-bricks.checkbox	Gtk4	3	b50d2ded33006811	cb542f484e7de33d	b65af7974a06fafe	454feff6515a5641	全部通知	已開啟 2 項通知
-bricks.checkbox	Iced	3	b50d2ded33006811	cb542f484e7de33d	b65af7974a06fafe	454feff6515a5641	全部通知	已開啟 2 項通知
-bricks.checkbox	Gpui	3	b50d2ded33006811	cb542f484e7de33d	b65af7974a06fafe	454feff6515a5641	全部通知	已開啟 2 項通知
-bricks.checkbox	Tauri	3	b50d2ded33006811	cb542f484e7de33d	b65af7974a06fafe	454feff6515a5641	全部通知	已開啟 2 項通知
-bricks.radio_group	Egui	3	5b6a58ebad14bb42	42d71b8d1cdc10e6	d1e15428813e3d79	d41042aa6b21e32e	座位偏好 · 走道	座位 · 走道
-bricks.radio_group	Gtk4	3	5b6a58ebad14bb42	42d71b8d1cdc10e6	d1e15428813e3d79	d41042aa6b21e32e	座位偏好 · 走道	座位 · 走道
-bricks.radio_group	Iced	3	5b6a58ebad14bb42	42d71b8d1cdc10e6	d1e15428813e3d79	d41042aa6b21e32e	座位偏好 · 走道	座位 · 走道
-bricks.radio_group	Gpui	3	5b6a58ebad14bb42	42d71b8d1cdc10e6	d1e15428813e3d79	d41042aa6b21e32e	座位偏好 · 走道	座位 · 走道
-bricks.radio_group	Tauri	3	5b6a58ebad14bb42	42d71b8d1cdc10e6	d1e15428813e3d79	d41042aa6b21e32e	座位偏好 · 走道	座位 · 走道
-bricks.select	Egui	6	aba86befa3632b6c	8a65cca0f199faab	47b5d2add50ec36d	6297ff8d654d29be	選擇目的地|@95,245	請選擇不同站點
-bricks.select	Gtk4	6	aba86befa3632b6c	8a65cca0f199faab	47b5d2add50ec36d	6297ff8d654d29be	選擇目的地|@95,245	請選擇不同站點
-bricks.select	Iced	6	aba86befa3632b6c	8a65cca0f199faab	47b5d2add50ec36d	6297ff8d654d29be	選擇目的地|@95,245	請選擇不同站點
-bricks.select	Gpui	6	aba86befa3632b6c	8a65cca0f199faab	47b5d2add50ec36d	6297ff8d654d29be	選擇目的地|@95,245	請選擇不同站點
-bricks.select	Tauri	6	aba86befa3632b6c	8a65cca0f199faab	47b5d2add50ec36d	6297ff8d654d29be	選擇目的地|@95,245	請選擇不同站點
-bricks.combobox	Egui	4	d6793704cdfdbc68	9260475c3cba0330	dc118ea7adb34a29	11f37a10cfb0b53a	搜尋站名或地區|=港區	請選定站點
-bricks.combobox	Gtk4	4	d6793704cdfdbc68	9260475c3cba0330	dc118ea7adb34a29	11f37a10cfb0b53a	搜尋站名或地區|=港區	請選定站點
-bricks.combobox	Iced	4	d6793704cdfdbc68	9260475c3cba0330	dc118ea7adb34a29	11f37a10cfb0b53a	搜尋站名或地區|=港區	請選定站點
-bricks.combobox	Gpui	4	d6793704cdfdbc68	9260475c3cba0330	dc118ea7adb34a29	11f37a10cfb0b53a	搜尋站名或地區|=港區	請選定站點
-bricks.combobox	Tauri	4	d6793704cdfdbc68	9260475c3cba0330	dc118ea7adb34a29	11f37a10cfb0b53a	搜尋站名或地區|=港區	請選定站點
-bricks.slider	Egui	3	5915281481fee78f	0a3b6392644d1750	ee28d7ce0665858a	afe5faf382d7c9a6	@510,118	9900&¥100
-bricks.slider	Gtk4	3	5915281481fee78f	0a3b6392644d1750	ee28d7ce0665858a	afe5faf382d7c9a6	@510,118	9900&¥100
-bricks.slider	Iced	3	5915281481fee78f	0a3b6392644d1750	ee28d7ce0665858a	afe5faf382d7c9a6	@510,118	9900&¥100
-bricks.slider	Gpui	3	5915281481fee78f	0a3b6392644d1750	ee28d7ce0665858a	afe5faf382d7c9a6	@510,118	9900&¥100
-bricks.slider	Tauri	3	5915281481fee78f	0a3b6392644d1750	ee28d7ce0665858a	afe5faf382d7c9a6	@510,118	9900&¥100
-bricks.range_slider	Egui	5	cd83874400333759	d347e9c6fb78c95b	a16c6ae1d8b73349	6ea9dfdcdd7a2962	@150,121>210,121	1700 – 3600
-bricks.range_slider	Gtk4	5	cd83874400333759	d347e9c6fb78c95b	a16c6ae1d8b73349	6ea9dfdcdd7a2962	@150,121>210,121	1700 – 3600
-bricks.range_slider	Iced	5	cd83874400333759	d347e9c6fb78c95b	a16c6ae1d8b73349	6ea9dfdcdd7a2962	@150,121>210,121	1700 – 3600
-bricks.range_slider	Gpui	5	cd83874400333759	d347e9c6fb78c95b	a16c6ae1d8b73349	6ea9dfdcdd7a2962	@150,121>210,121	1700 – 3600
-bricks.range_slider	Tauri	5	cd83874400333759	d347e9c6fb78c95b	a16c6ae1d8b73349	6ea9dfdcdd7a2962	@150,121>210,121	1700 – 3600
-bricks.rate	Egui	3	c297ad8602c0ed2b	0cfd71daaa6cd8a2	a7aabb0ba44a3e8c	4a68f4176c591563	@53,210	0.5 分以上
-bricks.rate	Gtk4	3	c297ad8602c0ed2b	0cfd71daaa6cd8a2	a7aabb0ba44a3e8c	4a68f4176c591563	@53,210	0.5 分以上
-bricks.rate	Iced	3	c297ad8602c0ed2b	0cfd71daaa6cd8a2	a7aabb0ba44a3e8c	4a68f4176c591563	@53,210	0.5 分以上
-bricks.rate	Gpui	3	c297ad8602c0ed2b	0cfd71daaa6cd8a2	a7aabb0ba44a3e8c	4a68f4176c591563	@53,210	0.5 分以上
-bricks.rate	Tauri	3	c297ad8602c0ed2b	0cfd71daaa6cd8a2	a7aabb0ba44a3e8c	4a68f4176c591563	@53,210	0.5 分以上
-bricks.tag_input	Egui	7	bc3bbeaf83848d6f	6227ac747ace41ea	b8077ec537437fe0	e4a05b4042014518	新增偏好|=海景|加入標籤	2 / 4
-bricks.tag_input	Gtk4	7	bc3bbeaf83848d6f	6227ac747ace41ea	b8077ec537437fe0	e4a05b4042014518	新增偏好|=海景|加入標籤	2 / 4
-bricks.tag_input	Iced	7	bc3bbeaf83848d6f	6227ac747ace41ea	b8077ec537437fe0	e4a05b4042014518	新增偏好|=海景|加入標籤	2 / 4
-bricks.tag_input	Gpui	7	bc3bbeaf83848d6f	6227ac747ace41ea	b8077ec537437fe0	e4a05b4042014518	新增偏好|=海景|加入標籤	2 / 4
-bricks.tag_input	Tauri	7	bc3bbeaf83848d6f	6227ac747ace41ea	b8077ec537437fe0	e4a05b4042014518	新增偏好|=海景|加入標籤	2 / 4
-bricks.upload	Egui	10	aadb5124412153cd	edd258f7565692a8	19bb2ea29ebdeaf0	d4a9e404b32bb183	加入附件|?無法讀取這份文件|貼上本機 PDF 或 PNG 路徑|=assets/logo/native/mark-app.png|加入附件	mark-app.png&!無法讀取這份文件
-bricks.upload	Gtk4	10	aadb5124412153cd	edd258f7565692a8	19bb2ea29ebdeaf0	d4a9e404b32bb183	加入附件|?無法讀取這份文件|貼上本機 PDF 或 PNG 路徑|=assets/logo/native/mark-app.png|加入附件	mark-app.png&!無法讀取這份文件
-bricks.upload	Iced	10	aadb5124412153cd	edd258f7565692a8	19bb2ea29ebdeaf0	d4a9e404b32bb183	加入附件|?無法讀取這份文件|貼上本機 PDF 或 PNG 路徑|=assets/logo/native/mark-app.png|加入附件	mark-app.png&!無法讀取這份文件
-bricks.upload	Gpui	10	aadb5124412153cd	edd258f7565692a8	19bb2ea29ebdeaf0	d4a9e404b32bb183	加入附件|?無法讀取這份文件|貼上本機 PDF 或 PNG 路徑|=assets/logo/native/mark-app.png|加入附件	mark-app.png&!無法讀取這份文件
-bricks.upload	Tauri	10	aadb5124412153cd	edd258f7565692a8	19bb2ea29ebdeaf0	d4a9e404b32bb183	加入附件|?無法讀取這份文件|貼上本機 PDF 或 PNG 路徑|=assets/logo/native/mark-app.png|加入附件	mark-app.png&!無法讀取這份文件
-bricks.dropzone	Egui	3	f55483eb7f07c511	728d9b74fac984d9	87b0fdc8a289b704	c28e29a68bb5f0ad	拖入 PDF、PNG 或加入範例	行程單-1.pdf
-bricks.dropzone	Gtk4	3	f55483eb7f07c511	728d9b74fac984d9	87b0fdc8a289b704	c28e29a68bb5f0ad	拖入 PDF、PNG 或加入範例	行程單-1.pdf
-bricks.dropzone	Iced	3	f55483eb7f07c511	728d9b74fac984d9	87b0fdc8a289b704	c28e29a68bb5f0ad	拖入 PDF、PNG 或加入範例	行程單-1.pdf
-bricks.dropzone	Gpui	3	f55483eb7f07c511	728d9b74fac984d9	87b0fdc8a289b704	c28e29a68bb5f0ad	拖入 PDF、PNG 或加入範例	行程單-1.pdf
-bricks.dropzone	Tauri	3	f55483eb7f07c511	728d9b74fac984d9	87b0fdc8a289b704	c28e29a68bb5f0ad	拖入 PDF、PNG 或加入範例	行程單-1.pdf
-bricks.tabs	Egui	3	d7205d8e25205129	f5dc2dada7a58385	68406a5082cf91a4	46124a1c3717624c	訂單	訂單 2414
-bricks.tabs	Gtk4	3	d7205d8e25205129	f5dc2dada7a58385	68406a5082cf91a4	46124a1c3717624c	訂單	訂單 2414
-bricks.tabs	Iced	3	d7205d8e25205129	f5dc2dada7a58385	68406a5082cf91a4	46124a1c3717624c	訂單	訂單 2414
-bricks.tabs	Gpui	3	d7205d8e25205129	f5dc2dada7a58385	68406a5082cf91a4	46124a1c3717624c	訂單	訂單 2414
-bricks.tabs	Tauri	3	d7205d8e25205129	f5dc2dada7a58385	68406a5082cf91a4	46124a1c3717624c	訂單	訂單 2414
-bricks.breadcrumb	Egui	6	fa42f05e03abdc26	f0171dc6c5c885cc	a4aef3041163ee69	83b52c890cf00e9e	完成並繼續|?旅客 2 人|航班	台北 → 大阪
-bricks.breadcrumb	Gtk4	6	fa42f05e03abdc26	f0171dc6c5c885cc	a4aef3041163ee69	83b52c890cf00e9e	完成並繼續|?旅客 2 人|航班	台北 → 大阪
-bricks.breadcrumb	Iced	6	fa42f05e03abdc26	f0171dc6c5c885cc	a4aef3041163ee69	83b52c890cf00e9e	完成並繼續|?旅客 2 人|航班	台北 → 大阪
-bricks.breadcrumb	Gpui	6	fa42f05e03abdc26	f0171dc6c5c885cc	a4aef3041163ee69	83b52c890cf00e9e	完成並繼續|?旅客 2 人|航班	台北 → 大阪
-bricks.breadcrumb	Tauri	6	fa42f05e03abdc26	f0171dc6c5c885cc	a4aef3041163ee69	83b52c890cf00e9e	完成並繼續|?旅客 2 人|航班	台北 → 大阪
-bricks.pagination	Egui	3	8cc0d960b6387db8	50d888c365915afc	2bae05bcd5eb1870	fb9f05e5b20b6f79	下一頁	第  2
-bricks.pagination	Gtk4	3	8cc0d960b6387db8	50d888c365915afc	2bae05bcd5eb1870	fb9f05e5b20b6f79	下一頁	第  2
-bricks.pagination	Iced	3	8cc0d960b6387db8	50d888c365915afc	2bae05bcd5eb1870	fb9f05e5b20b6f79	下一頁	第  2
-bricks.pagination	Gpui	3	8cc0d960b6387db8	50d888c365915afc	2bae05bcd5eb1870	fb9f05e5b20b6f79	下一頁	第  2
-bricks.pagination	Tauri	3	8cc0d960b6387db8	50d888c365915afc	2bae05bcd5eb1870	fb9f05e5b20b6f79	下一頁	第  2
-bricks.stepper	Egui	3	1623889b73181626	1a88c9fa9533e1f3	d5eccf2949eae4c1	2a517d7f6c090db7	完成並繼續	旅客 2 人
-bricks.stepper	Gtk4	3	1623889b73181626	1a88c9fa9533e1f3	d5eccf2949eae4c1	2a517d7f6c090db7	完成並繼續	旅客 2 人
-bricks.stepper	Iced	3	1623889b73181626	1a88c9fa9533e1f3	d5eccf2949eae4c1	2a517d7f6c090db7	完成並繼續	旅客 2 人
-bricks.stepper	Gpui	3	1623889b73181626	1a88c9fa9533e1f3	d5eccf2949eae4c1	2a517d7f6c090db7	完成並繼續	旅客 2 人
-bricks.stepper	Tauri	3	1623889b73181626	1a88c9fa9533e1f3	d5eccf2949eae4c1	2a517d7f6c090db7	完成並繼續	旅客 2 人
-bricks.accordion	Egui	3	d95a1ac592e0fd11	9f0f81fc8626b297	b7b7cb027421d906	715f02e31388750e	航班偏好	!直飛優先
-bricks.accordion	Gtk4	3	d95a1ac592e0fd11	9f0f81fc8626b297	b7b7cb027421d906	715f02e31388750e	航班偏好	!直飛優先
-bricks.accordion	Iced	3	d95a1ac592e0fd11	9f0f81fc8626b297	b7b7cb027421d906	715f02e31388750e	航班偏好	!直飛優先
-bricks.accordion	Gpui	3	d95a1ac592e0fd11	9f0f81fc8626b297	b7b7cb027421d906	715f02e31388750e	航班偏好	!直飛優先
-bricks.accordion	Tauri	3	d95a1ac592e0fd11	9f0f81fc8626b297	b7b7cb027421d906	715f02e31388750e	航班偏好	!直飛優先
-bricks.menu	Egui	3	4850986ca0143cc5	06ccf988ce230c39	60695b68a683887e	ea0f14c9c3f1c83d	行程操作	建立副本
-bricks.menu	Gtk4	3	4850986ca0143cc5	06ccf988ce230c39	60695b68a683887e	ea0f14c9c3f1c83d	行程操作	建立副本
-bricks.menu	Iced	3	4850986ca0143cc5	06ccf988ce230c39	60695b68a683887e	ea0f14c9c3f1c83d	行程操作	建立副本
-bricks.menu	Gpui	3	4850986ca0143cc5	06ccf988ce230c39	60695b68a683887e	ea0f14c9c3f1c83d	行程操作	建立副本
-bricks.menu	Tauri	3	4850986ca0143cc5	06ccf988ce230c39	60695b68a683887e	ea0f14c9c3f1c83d	行程操作	建立副本
-bricks.context_menu	Egui	3	f870299dced0c3d4	4fb74d7e9cd79da1	d3f7c8ef7783b63b	82a7511b9656fdca	收藏行程	已收藏
-bricks.context_menu	Gtk4	3	f870299dced0c3d4	4fb74d7e9cd79da1	d3f7c8ef7783b63b	82a7511b9656fdca	收藏行程	已收藏
-bricks.context_menu	Iced	3	f870299dced0c3d4	4fb74d7e9cd79da1	d3f7c8ef7783b63b	82a7511b9656fdca	收藏行程	已收藏
-bricks.context_menu	Gpui	3	f870299dced0c3d4	4fb74d7e9cd79da1	d3f7c8ef7783b63b	82a7511b9656fdca	收藏行程	已收藏
-bricks.context_menu	Tauri	3	f870299dced0c3d4	4fb74d7e9cd79da1	d3f7c8ef7783b63b	82a7511b9656fdca	收藏行程	已收藏
-bricks.command_palette	Egui	3	0a56c534fa7331af	56936750b19f1c3a	7eb45b59a743467a	af2a4a98e164cb64	搜尋目的地	沖繩
-bricks.command_palette	Gtk4	3	0a56c534fa7331af	56936750b19f1c3a	7eb45b59a743467a	af2a4a98e164cb64	搜尋目的地	沖繩
-bricks.command_palette	Iced	3	0a56c534fa7331af	56936750b19f1c3a	7eb45b59a743467a	af2a4a98e164cb64	搜尋目的地	沖繩
-bricks.command_palette	Gpui	3	0a56c534fa7331af	56936750b19f1c3a	7eb45b59a743467a	af2a4a98e164cb64	搜尋目的地	沖繩
-bricks.command_palette	Tauri	3	0a56c534fa7331af	56936750b19f1c3a	7eb45b59a743467a	af2a4a98e164cb64	搜尋目的地	沖繩
-bricks.tree	Egui	3	bf60d0a30c3b389a	91725ac9f172bae2	1806e76021509a78	c5a7b39919050e0f	東京	已選 1 個城市
-bricks.tree	Gtk4	3	bf60d0a30c3b389a	91725ac9f172bae2	1806e76021509a78	c5a7b39919050e0f	東京	已選 1 個城市
-bricks.tree	Iced	3	bf60d0a30c3b389a	91725ac9f172bae2	1806e76021509a78	c5a7b39919050e0f	東京	已選 1 個城市
-bricks.tree	Gpui	3	bf60d0a30c3b389a	91725ac9f172bae2	1806e76021509a78	c5a7b39919050e0f	東京	已選 1 個城市
-bricks.tree	Tauri	3	bf60d0a30c3b389a	91725ac9f172bae2	1806e76021509a78	c5a7b39919050e0f	東京	已選 1 個城市
-bricks.cascader	Egui	3	ea23895d053478b2	d13315aa8df9a18e	3c62030bb7f562c8	a61779aea7ac930f	關西	大阪
-bricks.cascader	Gtk4	3	ea23895d053478b2	d13315aa8df9a18e	3c62030bb7f562c8	a61779aea7ac930f	關西	大阪
-bricks.cascader	Iced	3	ea23895d053478b2	d13315aa8df9a18e	3c62030bb7f562c8	a61779aea7ac930f	關西	大阪
-bricks.cascader	Gpui	3	ea23895d053478b2	d13315aa8df9a18e	3c62030bb7f562c8	a61779aea7ac930f	關西	大阪
-bricks.cascader	Tauri	3	ea23895d053478b2	d13315aa8df9a18e	3c62030bb7f562c8	a61779aea7ac930f	關西	大阪
-bricks.data_list	Egui	3	9a712920407b4d21	aaeba95e9ab7966d	775ec89d452d4c18	54885e3443e4aae5	明細 · 冬季刊 · 海岸設計室 · 待取件	##冬季刊&!點選明細
-bricks.data_list	Gtk4	3	9a712920407b4d21	aaeba95e9ab7966d	775ec89d452d4c18	54885e3443e4aae5	明細 · 冬季刊 · 海岸設計室 · 待取件	##冬季刊&!點選明細
-bricks.data_list	Iced	3	9a712920407b4d21	aaeba95e9ab7966d	775ec89d452d4c18	54885e3443e4aae5	明細 · 冬季刊 · 海岸設計室 · 待取件	##冬季刊&!點選明細
-bricks.data_list	Gpui	3	9a712920407b4d21	aaeba95e9ab7966d	775ec89d452d4c18	54885e3443e4aae5	明細 · 冬季刊 · 海岸設計室 · 待取件	##冬季刊&!點選明細
-bricks.data_list	Tauri	3	9a712920407b4d21	aaeba95e9ab7966d	775ec89d452d4c18	54885e3443e4aae5	明細 · 冬季刊 · 海岸設計室 · 待取件	##冬季刊&!點選明細
-bricks.data_table	Egui	6	89323b2aec6a1969	55444dc6b67e99d0	a7a0b6e5ed0d784e	96cdbe908d9213d2	票價|票價	↓&^¥1240<¥1050&!京都
-bricks.data_table	Gtk4	6	89323b2aec6a1969	55444dc6b67e99d0	a7a0b6e5ed0d784e	96cdbe908d9213d2	票價|票價	↓&^¥1240<¥1050&!京都
-bricks.data_table	Iced	6	89323b2aec6a1969	55444dc6b67e99d0	a7a0b6e5ed0d784e	96cdbe908d9213d2	票價|票價	↓&^¥1240<¥1050&!京都
-bricks.data_table	Gpui	6	89323b2aec6a1969	55444dc6b67e99d0	a7a0b6e5ed0d784e	96cdbe908d9213d2	票價|票價	↓&^¥1240<¥1050&!京都
-bricks.data_table	Tauri	6	89323b2aec6a1969	55444dc6b67e99d0	a7a0b6e5ed0d784e	96cdbe908d9213d2	票價|票價	↓&^¥1240<¥1050&!京都
-bricks.stat_card	Egui	3	26e09f5f4b579298	b0d522a6133852d1	b82f15277f7ed5fa	4fe1080bf05305c2	增加同行人數	¥3848
-bricks.stat_card	Gtk4	3	26e09f5f4b579298	b0d522a6133852d1	b82f15277f7ed5fa	4fe1080bf05305c2	增加同行人數	¥3848
-bricks.stat_card	Iced	3	26e09f5f4b579298	b0d522a6133852d1	b82f15277f7ed5fa	4fe1080bf05305c2	增加同行人數	¥3848
-bricks.stat_card	Gpui	3	26e09f5f4b579298	b0d522a6133852d1	b82f15277f7ed5fa	4fe1080bf05305c2	增加同行人數	¥3848
-bricks.stat_card	Tauri	3	26e09f5f4b579298	b0d522a6133852d1	b82f15277f7ed5fa	4fe1080bf05305c2	增加同行人數	¥3848
-bricks.number_flow	Egui	3	9b04878db627053d	5faf8ace2cda845e	42879b035a9e3e2e	4ab17503d7463011	增加旅客|~	¥3,848
-bricks.number_flow	Gtk4	3	9b04878db627053d	5faf8ace2cda845e	42879b035a9e3e2e	4ab17503d7463011	增加旅客|~	¥3,848
-bricks.number_flow	Iced	3	9b04878db627053d	5faf8ace2cda845e	42879b035a9e3e2e	4ab17503d7463011	增加旅客|~	¥3,848
-bricks.number_flow	Gpui	3	9b04878db627053d	5faf8ace2cda845e	42879b035a9e3e2e	4ab17503d7463011	增加旅客|~	¥3,848
-bricks.number_flow	Tauri	3	9b04878db627053d	5faf8ace2cda845e	42879b035a9e3e2e	4ab17503d7463011	增加旅客|~	¥3,848
-bricks.price_trend_card	Egui	3	3c1d4203aa7c17ef	bbd33f17dd39681c	4503945a69186aec	e55676e6f1e8bc42	@88,182	12/18
-bricks.price_trend_card	Gtk4	3	3c1d4203aa7c17ef	bbd33f17dd39681c	4503945a69186aec	e55676e6f1e8bc42	@88,182	12/18
-bricks.price_trend_card	Iced	3	3c1d4203aa7c17ef	bbd33f17dd39681c	4503945a69186aec	e55676e6f1e8bc42	@88,182	12/18
-bricks.price_trend_card	Gpui	3	3c1d4203aa7c17ef	bbd33f17dd39681c	4503945a69186aec	e55676e6f1e8bc42	@88,182	12/18
-bricks.price_trend_card	Tauri	3	3c1d4203aa7c17ef	bbd33f17dd39681c	4503945a69186aec	e55676e6f1e8bc42	@88,182	12/18
-bricks.progress	Egui	3	b0cfec05aa989490	1e8e62b9b837fe38	8b2f1caea4d86d35	5dc689f106997456	@57,118	¥9800
-bricks.progress	Gtk4	3	b0cfec05aa989490	1e8e62b9b837fe38	8b2f1caea4d86d35	5dc689f106997456	@57,118	¥9800
-bricks.progress	Iced	3	b0cfec05aa989490	1e8e62b9b837fe38	8b2f1caea4d86d35	5dc689f106997456	@57,118	¥9800
-bricks.progress	Gpui	3	b0cfec05aa989490	1e8e62b9b837fe38	8b2f1caea4d86d35	5dc689f106997456	@57,118	¥9800
-bricks.progress	Tauri	3	b0cfec05aa989490	1e8e62b9b837fe38	8b2f1caea4d86d35	5dc689f106997456	@57,118	¥9800
-bricks.avatar	Egui	3	859d032847b5faa8	bae5a3a06996a2bd	dae4d426db4fc348	40182fa3dc02d179	線上狀態	小澄 · 離線
-bricks.avatar	Gtk4	3	859d032847b5faa8	bae5a3a06996a2bd	dae4d426db4fc348	40182fa3dc02d179	線上狀態	小澄 · 離線
-bricks.avatar	Iced	3	859d032847b5faa8	bae5a3a06996a2bd	dae4d426db4fc348	40182fa3dc02d179	線上狀態	小澄 · 離線
-bricks.avatar	Gpui	3	859d032847b5faa8	bae5a3a06996a2bd	dae4d426db4fc348	40182fa3dc02d179	線上狀態	小澄 · 離線
-bricks.avatar	Tauri	3	859d032847b5faa8	bae5a3a06996a2bd	dae4d426db4fc348	40182fa3dc02d179	線上狀態	小澄 · 離線
-bricks.badge	Egui	3	c298b8b6a59882be	ee268acfaba7908a	b284fb2b64ed05d4	c3a4cd12c72bc158	收藏雪山行程	已加入行程
-bricks.badge	Gtk4	3	c298b8b6a59882be	ee268acfaba7908a	b284fb2b64ed05d4	c3a4cd12c72bc158	收藏雪山行程	已加入行程
-bricks.badge	Iced	3	c298b8b6a59882be	ee268acfaba7908a	b284fb2b64ed05d4	c3a4cd12c72bc158	收藏雪山行程	已加入行程
-bricks.badge	Gpui	3	c298b8b6a59882be	ee268acfaba7908a	b284fb2b64ed05d4	c3a4cd12c72bc158	收藏雪山行程	已加入行程
-bricks.badge	Tauri	3	c298b8b6a59882be	ee268acfaba7908a	b284fb2b64ed05d4	c3a4cd12c72bc158	收藏雪山行程	已加入行程
-bricks.tag	Egui	3	cedec1070ff6158e	aafcc9bfcf912ecc	19f5cd53ae1ce45b	8518e80f1b10fbeb	移除 近車站	加入近車站
-bricks.tag	Gtk4	3	cedec1070ff6158e	aafcc9bfcf912ecc	19f5cd53ae1ce45b	8518e80f1b10fbeb	移除 近車站	加入近車站
-bricks.tag	Iced	3	cedec1070ff6158e	aafcc9bfcf912ecc	19f5cd53ae1ce45b	8518e80f1b10fbeb	移除 近車站	加入近車站
-bricks.tag	Gpui	3	cedec1070ff6158e	aafcc9bfcf912ecc	19f5cd53ae1ce45b	8518e80f1b10fbeb	移除 近車站	加入近車站
-bricks.tag	Tauri	3	cedec1070ff6158e	aafcc9bfcf912ecc	19f5cd53ae1ce45b	8518e80f1b10fbeb	移除 近車站	加入近車站
-bricks.timeline	Egui	3	3498912b6c2aadf8	02d5a57758cbca88	ab79cf1b2cd37bcf	ee685c565d646b9f	最新在前	^14:00<08:30
-bricks.timeline	Gtk4	3	3498912b6c2aadf8	02d5a57758cbca88	ab79cf1b2cd37bcf	ee685c565d646b9f	最新在前	^14:00<08:30
-bricks.timeline	Iced	3	3498912b6c2aadf8	02d5a57758cbca88	ab79cf1b2cd37bcf	ee685c565d646b9f	最新在前	^14:00<08:30
-bricks.timeline	Gpui	3	3498912b6c2aadf8	02d5a57758cbca88	ab79cf1b2cd37bcf	ee685c565d646b9f	最新在前	^14:00<08:30
-bricks.timeline	Tauri	3	3498912b6c2aadf8	02d5a57758cbca88	ab79cf1b2cd37bcf	ee685c565d646b9f	最新在前	^14:00<08:30
-bricks.skeleton	Egui	3	b73f7092a3c23a77	e6b6124737a2957b	18901a8284ec2404	e5cdb0c7883aa00e	正在載入	大阪關西
-bricks.skeleton	Gtk4	3	b73f7092a3c23a77	e6b6124737a2957b	18901a8284ec2404	e5cdb0c7883aa00e	正在載入	大阪關西
-bricks.skeleton	Iced	3	b73f7092a3c23a77	e6b6124737a2957b	18901a8284ec2404	e5cdb0c7883aa00e	正在載入	大阪關西
-bricks.skeleton	Gpui	3	b73f7092a3c23a77	e6b6124737a2957b	18901a8284ec2404	e5cdb0c7883aa00e	正在載入	大阪關西
-bricks.skeleton	Tauri	3	b73f7092a3c23a77	e6b6124737a2957b	18901a8284ec2404	e5cdb0c7883aa00e	正在載入	大阪關西
-bricks.empty_state	Egui	3	01b09fb5f21d1922	310f62cb7c66aee3	61b9193a1fb9a9d2	4dc0011dbed56b2a	清除搜尋	雪山 · 6 天 5 晚
-bricks.empty_state	Gtk4	3	01b09fb5f21d1922	310f62cb7c66aee3	61b9193a1fb9a9d2	4dc0011dbed56b2a	清除搜尋	雪山 · 6 天 5 晚
-bricks.empty_state	Iced	3	01b09fb5f21d1922	310f62cb7c66aee3	61b9193a1fb9a9d2	4dc0011dbed56b2a	清除搜尋	雪山 · 6 天 5 晚
-bricks.empty_state	Gpui	3	01b09fb5f21d1922	310f62cb7c66aee3	61b9193a1fb9a9d2	4dc0011dbed56b2a	清除搜尋	雪山 · 6 天 5 晚
-bricks.empty_state	Tauri	3	01b09fb5f21d1922	310f62cb7c66aee3	61b9193a1fb9a9d2	4dc0011dbed56b2a	清除搜尋	雪山 · 6 天 5 晚
-bricks.weather_card	Egui	3	9cd7224ac10cb885	d95d02d6c40614fd	32b9b07b7acac859	7e34e53af4fc61a2	週五 雨 8°	已選 週五 · 8°
-bricks.weather_card	Gtk4	3	9cd7224ac10cb885	d95d02d6c40614fd	32b9b07b7acac859	7e34e53af4fc61a2	週五 雨 8°	已選 週五 · 8°
-bricks.weather_card	Iced	3	9cd7224ac10cb885	d95d02d6c40614fd	32b9b07b7acac859	7e34e53af4fc61a2	週五 雨 8°	已選 週五 · 8°
-bricks.weather_card	Gpui	3	9cd7224ac10cb885	d95d02d6c40614fd	32b9b07b7acac859	7e34e53af4fc61a2	週五 雨 8°	已選 週五 · 8°
-bricks.weather_card	Tauri	3	9cd7224ac10cb885	d95d02d6c40614fd	32b9b07b7acac859	7e34e53af4fc61a2	週五 雨 8°	已選 週五 · 8°
-bricks.currency_swap	Egui	3	6e0962f36b90ea04	88574e33c323ddb0	8552a51005ceb492	9d3065de79fc1bd6	@280,120	^日元<人民幣
-bricks.currency_swap	Gtk4	3	6e0962f36b90ea04	88574e33c323ddb0	8552a51005ceb492	9d3065de79fc1bd6	@280,120	^日元<人民幣
-bricks.currency_swap	Iced	3	6e0962f36b90ea04	88574e33c323ddb0	8552a51005ceb492	9d3065de79fc1bd6	@280,120	^日元<人民幣
-bricks.currency_swap	Gpui	3	6e0962f36b90ea04	88574e33c323ddb0	8552a51005ceb492	9d3065de79fc1bd6	@280,120	^日元<人民幣
-bricks.currency_swap	Tauri	3	6e0962f36b90ea04	88574e33c323ddb0	8552a51005ceb492	9d3065de79fc1bd6	@280,120	^日元<人民幣
-bricks.dialog	Egui	3	e0ef140d7309726e	2ab076571298cc0a	fa05439657a86479	cbce8f805e287e37	編輯名稱	套用
-bricks.dialog	Gtk4	3	e0ef140d7309726e	2ab076571298cc0a	fa05439657a86479	cbce8f805e287e37	編輯名稱	套用
-bricks.dialog	Iced	3	e0ef140d7309726e	2ab076571298cc0a	fa05439657a86479	cbce8f805e287e37	編輯名稱	套用
-bricks.dialog	Gpui	3	e0ef140d7309726e	2ab076571298cc0a	fa05439657a86479	cbce8f805e287e37	編輯名稱	套用
-bricks.dialog	Tauri	3	e0ef140d7309726e	2ab076571298cc0a	fa05439657a86479	cbce8f805e287e37	編輯名稱	套用
-bricks.alert_dialog	Egui	3	8ac2996ecb8034cd	31394350d5e5e8c2	170fda1591fe0283	0b98ac006104a702	移除行程	確認移除
-bricks.alert_dialog	Gtk4	3	8ac2996ecb8034cd	31394350d5e5e8c2	170fda1591fe0283	0b98ac006104a702	移除行程	確認移除
-bricks.alert_dialog	Iced	3	8ac2996ecb8034cd	31394350d5e5e8c2	170fda1591fe0283	0b98ac006104a702	移除行程	確認移除
-bricks.alert_dialog	Gpui	3	8ac2996ecb8034cd	31394350d5e5e8c2	170fda1591fe0283	0b98ac006104a702	移除行程	確認移除
-bricks.alert_dialog	Tauri	3	8ac2996ecb8034cd	31394350d5e5e8c2	170fda1591fe0283	0b98ac006104a702	移除行程	確認移除
-bricks.drawer	Egui	3	0773e2b6abe0fbc6	028866d6d5ad1076	e1708b48a88c7be5	0345d3dda44c2d6b	側邊編輯	套用
-bricks.drawer	Gtk4	3	0773e2b6abe0fbc6	028866d6d5ad1076	e1708b48a88c7be5	0345d3dda44c2d6b	側邊編輯	套用
-bricks.drawer	Iced	3	0773e2b6abe0fbc6	028866d6d5ad1076	e1708b48a88c7be5	0345d3dda44c2d6b	側邊編輯	套用
-bricks.drawer	Gpui	3	0773e2b6abe0fbc6	028866d6d5ad1076	e1708b48a88c7be5	0345d3dda44c2d6b	側邊編輯	套用
-bricks.drawer	Tauri	3	0773e2b6abe0fbc6	028866d6d5ad1076	e1708b48a88c7be5	0345d3dda44c2d6b	側邊編輯	套用
-bricks.popover	Egui	3	086c433dd05f94a9	dc9aaf74a3b6c620	ec95e5d22e9aed16	974c9b8bed518954	分享設定	包含
-bricks.popover	Gtk4	3	086c433dd05f94a9	dc9aaf74a3b6c620	ec95e5d22e9aed16	974c9b8bed518954	分享設定	包含
-bricks.popover	Iced	3	086c433dd05f94a9	dc9aaf74a3b6c620	ec95e5d22e9aed16	974c9b8bed518954	分享設定	包含
-bricks.popover	Gpui	3	086c433dd05f94a9	dc9aaf74a3b6c620	ec95e5d22e9aed16	974c9b8bed518954	分享設定	包含
-bricks.popover	Tauri	3	086c433dd05f94a9	dc9aaf74a3b6c620	ec95e5d22e9aed16	974c9b8bed518954	分享設定	包含
-bricks.tooltip	Egui	1	ec0959fb69e5abef	7acdd54fe0f3be52	ba8aadb06abec94a	2d764b226fb9e9f0	~行李額度	7 公斤
-bricks.tooltip	Gtk4	1	ec0959fb69e5abef	7acdd54fe0f3be52	ba8aadb06abec94a	2d764b226fb9e9f0	~行李額度	7 公斤
-bricks.tooltip	Iced	1	ec0959fb69e5abef	7acdd54fe0f3be52	ba8aadb06abec94a	2d764b226fb9e9f0	~行李額度	7 公斤
-bricks.tooltip	Gpui	1	ec0959fb69e5abef	7acdd54fe0f3be52	ba8aadb06abec94a	2d764b226fb9e9f0	~行李額度	7 公斤
-bricks.tooltip	Tauri	1	ec0959fb69e5abef	7acdd54fe0f3be52	ba8aadb06abec94a	2d764b226fb9e9f0	~行李額度	7 公斤
-bricks.hover_card	Egui	1	fed234cafd42063f	eaf6a4623df95f66	84ec8240078cd41f	2eac8e0c2087a8b0	~旅程顧問	旅程規劃
-bricks.hover_card	Gtk4	1	fed234cafd42063f	eaf6a4623df95f66	84ec8240078cd41f	2eac8e0c2087a8b0	~旅程顧問	旅程規劃
-bricks.hover_card	Iced	1	fed234cafd42063f	eaf6a4623df95f66	84ec8240078cd41f	2eac8e0c2087a8b0	~旅程顧問	旅程規劃
-bricks.hover_card	Gpui	1	fed234cafd42063f	eaf6a4623df95f66	84ec8240078cd41f	2eac8e0c2087a8b0	~旅程顧問	旅程規劃
-bricks.hover_card	Tauri	1	fed234cafd42063f	eaf6a4623df95f66	84ec8240078cd41f	2eac8e0c2087a8b0	~旅程顧問	旅程規劃
-bricks.floating_arrow	Egui	4	89368090b332bbb0	44002d03d6e5cf10	27767ef5d2fc3faf	19bebd93a09e42b9	右側|~查看票價	箭頭偏移
-bricks.floating_arrow	Gtk4	4	89368090b332bbb0	44002d03d6e5cf10	27767ef5d2fc3faf	19bebd93a09e42b9	右側|~查看票價	箭頭偏移
-bricks.floating_arrow	Iced	4	89368090b332bbb0	44002d03d6e5cf10	27767ef5d2fc3faf	19bebd93a09e42b9	右側|~查看票價	箭頭偏移
-bricks.floating_arrow	Gpui	4	89368090b332bbb0	44002d03d6e5cf10	27767ef5d2fc3faf	19bebd93a09e42b9	右側|~查看票價	箭頭偏移
-bricks.floating_arrow	Tauri	4	89368090b332bbb0	44002d03d6e5cf10	27767ef5d2fc3faf	19bebd93a09e42b9	右側|~查看票價	箭頭偏移
-bricks.action_sheet	Egui	3	2967c42a2b5cbec1	fb84697ca8d79bd1	255ce4e91754917f	7f8fa62f3452496d	分享對象	工作區成員
-bricks.action_sheet	Gtk4	3	2967c42a2b5cbec1	fb84697ca8d79bd1	255ce4e91754917f	7f8fa62f3452496d	分享對象	工作區成員
-bricks.action_sheet	Iced	3	2967c42a2b5cbec1	fb84697ca8d79bd1	255ce4e91754917f	7f8fa62f3452496d	分享對象	工作區成員
-bricks.action_sheet	Gpui	3	2967c42a2b5cbec1	fb84697ca8d79bd1	255ce4e91754917f	7f8fa62f3452496d	分享對象	工作區成員
-bricks.action_sheet	Tauri	3	2967c42a2b5cbec1	fb84697ca8d79bd1	255ce4e91754917f	7f8fa62f3452496d	分享對象	工作區成員
-bricks.callout	Egui	3	29362cafcca4123d	3cc4c8d43f6a6809	b0211464103922c7	4c70d066466a24e5	關閉 出發時間異動	!航班提早
-bricks.callout	Gtk4	3	29362cafcca4123d	3cc4c8d43f6a6809	b0211464103922c7	4c70d066466a24e5	關閉 出發時間異動	!航班提早
-bricks.callout	Iced	3	29362cafcca4123d	3cc4c8d43f6a6809	b0211464103922c7	4c70d066466a24e5	關閉 出發時間異動	!航班提早
-bricks.callout	Gpui	3	29362cafcca4123d	3cc4c8d43f6a6809	b0211464103922c7	4c70d066466a24e5	關閉 出發時間異動	!航班提早
-bricks.callout	Tauri	3	29362cafcca4123d	3cc4c8d43f6a6809	b0211464103922c7	4c70d066466a24e5	關閉 出發時間異動	!航班提早
-bricks.toast	Egui	3	688fc4e17b67ef83	c6a025b236284125	5cd6fecbf8648179	125c9b1a191c5b97	新增通知	已加入第 1 筆
-bricks.toast	Gtk4	3	688fc4e17b67ef83	c6a025b236284125	5cd6fecbf8648179	125c9b1a191c5b97	新增通知	已加入第 1 筆
-bricks.toast	Iced	3	688fc4e17b67ef83	c6a025b236284125	5cd6fecbf8648179	125c9b1a191c5b97	新增通知	已加入第 1 筆
-bricks.toast	Gpui	3	688fc4e17b67ef83	c6a025b236284125	5cd6fecbf8648179	125c9b1a191c5b97	新增通知	已加入第 1 筆
-bricks.toast	Tauri	3	688fc4e17b67ef83	c6a025b236284125	5cd6fecbf8648179	125c9b1a191c5b97	新增通知	已加入第 1 筆
-bricks.sonner_stack	Egui	9	f70bd4785053a3f1	b429059e6ee7b4ec	d16ccb9fc2a054de	fed5dc38d3106a3b	新增通知|新增通知|新增通知	第 1 筆&第 2 筆&第 3 筆
-bricks.sonner_stack	Gtk4	9	f70bd4785053a3f1	b429059e6ee7b4ec	d16ccb9fc2a054de	fed5dc38d3106a3b	新增通知|新增通知|新增通知	第 1 筆&第 2 筆&第 3 筆
-bricks.sonner_stack	Iced	9	f70bd4785053a3f1	b429059e6ee7b4ec	d16ccb9fc2a054de	fed5dc38d3106a3b	新增通知|新增通知|新增通知	第 1 筆&第 2 筆&第 3 筆
-bricks.sonner_stack	Gpui	9	f70bd4785053a3f1	b429059e6ee7b4ec	d16ccb9fc2a054de	fed5dc38d3106a3b	新增通知|新增通知|新增通知	第 1 筆&第 2 筆&第 3 筆
-bricks.sonner_stack	Tauri	9	f70bd4785053a3f1	b429059e6ee7b4ec	d16ccb9fc2a054de	fed5dc38d3106a3b	新增通知|新增通知|新增通知	第 1 筆&第 2 筆&第 3 筆
-bricks.result	Egui	3	d7a83211640bf5c6	9809a1ccb1118286	533a2d6a6795e1b1	c5e892a8210a4a3f	確認行程	返回編輯
-bricks.result	Gtk4	3	d7a83211640bf5c6	9809a1ccb1118286	533a2d6a6795e1b1	c5e892a8210a4a3f	確認行程	返回編輯
-bricks.result	Iced	3	d7a83211640bf5c6	9809a1ccb1118286	533a2d6a6795e1b1	c5e892a8210a4a3f	確認行程	返回編輯
-bricks.result	Gpui	3	d7a83211640bf5c6	9809a1ccb1118286	533a2d6a6795e1b1	c5e892a8210a4a3f	確認行程	返回編輯
-bricks.result	Tauri	3	d7a83211640bf5c6	9809a1ccb1118286	533a2d6a6795e1b1	c5e892a8210a4a3f	確認行程	返回編輯
-bricks.split_pane	Egui	5	f9555908d9d003d0	022fa5e3da1d9e2c	a891f0425663d95e	7ecc81f0b4dd70f1	@242,135>325,135	>雪線上的日出
-bricks.split_pane	Gtk4	5	f9555908d9d003d0	022fa5e3da1d9e2c	a891f0425663d95e	7ecc81f0b4dd70f1	@242,135>325,135	>雪線上的日出
-bricks.split_pane	Iced	5	f9555908d9d003d0	022fa5e3da1d9e2c	a891f0425663d95e	7ecc81f0b4dd70f1	@242,135>325,135	>雪線上的日出
-bricks.split_pane	Gpui	5	f9555908d9d003d0	022fa5e3da1d9e2c	a891f0425663d95e	7ecc81f0b4dd70f1	@242,135>325,135	>雪線上的日出
-bricks.split_pane	Tauri	5	f9555908d9d003d0	022fa5e3da1d9e2c	a891f0425663d95e	7ecc81f0b4dd70f1	@242,135>325,135	>雪線上的日出
-bricks.sortable_list	Egui	5	6da24d55695310b2	31149e19a9931a66	0903d306c1ad990a	ddc818b03814f0a2	@472,236>472,325	^美術館<老街早餐
-bricks.sortable_list	Gtk4	5	6da24d55695310b2	31149e19a9931a66	0903d306c1ad990a	ddc818b03814f0a2	@472,236>472,325	^美術館<老街早餐
-bricks.sortable_list	Iced	5	6da24d55695310b2	31149e19a9931a66	0903d306c1ad990a	ddc818b03814f0a2	@472,236>472,325	^美術館<老街早餐
-bricks.sortable_list	Gpui	5	6da24d55695310b2	31149e19a9931a66	0903d306c1ad990a	ddc818b03814f0a2	@472,236>472,325	^美術館<老街早餐
-bricks.sortable_list	Tauri	5	6da24d55695310b2	31149e19a9931a66	0903d306c1ad990a	ddc818b03814f0a2	@472,236>472,325	^美術館<老街早餐
-bricks.carousel	Egui	3	dc8ddd72ed88573e	41c5deab8b73fac2	ed66601ae58bc46b	5ceb53124799173f	下一張	第 2 張
-bricks.carousel	Gtk4	3	dc8ddd72ed88573e	41c5deab8b73fac2	ed66601ae58bc46b	5ceb53124799173f	下一張	第 2 張
-bricks.carousel	Iced	3	dc8ddd72ed88573e	41c5deab8b73fac2	ed66601ae58bc46b	5ceb53124799173f	下一張	第 2 張
-bricks.carousel	Gpui	3	dc8ddd72ed88573e	41c5deab8b73fac2	ed66601ae58bc46b	5ceb53124799173f	下一張	第 2 張
-bricks.carousel	Tauri	3	dc8ddd72ed88573e	41c5deab8b73fac2	ed66601ae58bc46b	5ceb53124799173f	下一張	第 2 張
-bricks.transfer	Egui	6	487cf1c4e1b63819	ab43fda100e41131	7ad5866f96595731	f70cc9357863b009	古街|加入	已加入 · 3
-bricks.transfer	Gtk4	6	487cf1c4e1b63819	ab43fda100e41131	7ad5866f96595731	f70cc9357863b009	古街|加入	已加入 · 3
-bricks.transfer	Iced	6	487cf1c4e1b63819	ab43fda100e41131	7ad5866f96595731	f70cc9357863b009	古街|加入	已加入 · 3
-bricks.transfer	Gpui	6	487cf1c4e1b63819	ab43fda100e41131	7ad5866f96595731	f70cc9357863b009	古街|加入	已加入 · 3
-bricks.transfer	Tauri	6	487cf1c4e1b63819	ab43fda100e41131	7ad5866f96595731	f70cc9357863b009	古街|加入	已加入 · 3
-bricks.seat_map	Egui	6	a59e35225bd94403	8324ad834664c23d	38d3eed7b7dc8fc0	9b91051cf1d5bcd8	11C|12B	已選 2 席
-bricks.seat_map	Gtk4	6	a59e35225bd94403	8324ad834664c23d	38d3eed7b7dc8fc0	9b91051cf1d5bcd8	11C|12B	已選 2 席
-bricks.seat_map	Iced	6	a59e35225bd94403	8324ad834664c23d	38d3eed7b7dc8fc0	9b91051cf1d5bcd8	11C|12B	已選 2 席
-bricks.seat_map	Gpui	6	a59e35225bd94403	8324ad834664c23d	38d3eed7b7dc8fc0	9b91051cf1d5bcd8	11C|12B	已選 2 席
-bricks.seat_map	Tauri	6	a59e35225bd94403	8324ad834664c23d	38d3eed7b7dc8fc0	9b91051cf1d5bcd8	11C|12B	已選 2 席
-bricks.pull_refresh	Egui	3	e63c82ca3ee8657e	3aa6ef875862d1ad	3e3723a76678371d	922c3da5494346b8	下拉或點擊更新|~	¥1850
-bricks.pull_refresh	Gtk4	3	e63c82ca3ee8657e	3aa6ef875862d1ad	3e3723a76678371d	922c3da5494346b8	下拉或點擊更新|~	¥1850
-bricks.pull_refresh	Iced	3	e63c82ca3ee8657e	3aa6ef875862d1ad	3e3723a76678371d	922c3da5494346b8	下拉或點擊更新|~	¥1850
-bricks.pull_refresh	Gpui	3	e63c82ca3ee8657e	3aa6ef875862d1ad	3e3723a76678371d	922c3da5494346b8	下拉或點擊更新|~	¥1850
-bricks.pull_refresh	Tauri	3	e63c82ca3ee8657e	3aa6ef875862d1ad	3e3723a76678371d	922c3da5494346b8	下拉或點擊更新|~	¥1850
-bricks.swipe_cell	Egui	3	7a59ce446d18d6cb	70cbbebf5227df2f	4a3ff5559e0f7675	6cf6a9c42784ce6a	京都 · 嵐山	取消
-bricks.swipe_cell	Gtk4	3	7a59ce446d18d6cb	70cbbebf5227df2f	4a3ff5559e0f7675	6cf6a9c42784ce6a	京都 · 嵐山	取消
-bricks.swipe_cell	Iced	3	7a59ce446d18d6cb	70cbbebf5227df2f	4a3ff5559e0f7675	6cf6a9c42784ce6a	京都 · 嵐山	取消
-bricks.swipe_cell	Gpui	3	7a59ce446d18d6cb	70cbbebf5227df2f	4a3ff5559e0f7675	6cf6a9c42784ce6a	京都 · 嵐山	取消
-bricks.swipe_cell	Tauri	3	7a59ce446d18d6cb	70cbbebf5227df2f	4a3ff5559e0f7675	6cf6a9c42784ce6a	京都 · 嵐山	取消
-bricks.infinite_scroll	Egui	2	a75644adf9130d06	13b4b5148d23b475	981f1fbeddffcda9	176e2fe4c5106a71	%	重新載入
-bricks.infinite_scroll	Gtk4	2	a75644adf9130d06	13b4b5148d23b475	981f1fbeddffcda9	176e2fe4c5106a71	%	重新載入
-bricks.infinite_scroll	Iced	2	a75644adf9130d06	13b4b5148d23b475	981f1fbeddffcda9	176e2fe4c5106a71	%	重新載入
-bricks.infinite_scroll	Gpui	2	a75644adf9130d06	13b4b5148d23b475	981f1fbeddffcda9	176e2fe4c5106a71	%	重新載入
-bricks.infinite_scroll	Tauri	2	a75644adf9130d06	13b4b5148d23b475	981f1fbeddffcda9	176e2fe4c5106a71	%	重新載入
-bricks.date_picker	Egui	3	b98d250eba7e121c	d347691011f230df	538a2f9f7fd938c5	829d452bed71f187	@152,190	出發日 12 月 1 日
-bricks.date_picker	Gtk4	3	b98d250eba7e121c	d347691011f230df	538a2f9f7fd938c5	829d452bed71f187	@152,190	出發日 12 月 1 日
-bricks.date_picker	Iced	3	b98d250eba7e121c	d347691011f230df	538a2f9f7fd938c5	829d452bed71f187	@152,190	出發日 12 月 1 日
-bricks.date_picker	Gpui	3	b98d250eba7e121c	d347691011f230df	538a2f9f7fd938c5	829d452bed71f187	@152,190	出發日 12 月 1 日
-bricks.date_picker	Tauri	3	b98d250eba7e121c	d347691011f230df	538a2f9f7fd938c5	829d452bed71f187	@152,190	出發日 12 月 1 日
-bricks.date_range_picker	Egui	6	02af203c36d371c8	b51533b78be860d0	4556fe667554dfa7	7e4a1f91af2a0924	@152,190|@342,190	往返 12/1 – 12/4
-bricks.date_range_picker	Gtk4	6	02af203c36d371c8	b51533b78be860d0	4556fe667554dfa7	7e4a1f91af2a0924	@152,190|@342,190	往返 12/1 – 12/4
-bricks.date_range_picker	Iced	6	02af203c36d371c8	b51533b78be860d0	4556fe667554dfa7	7e4a1f91af2a0924	@152,190|@342,190	往返 12/1 – 12/4
-bricks.date_range_picker	Gpui	6	02af203c36d371c8	b51533b78be860d0	4556fe667554dfa7	7e4a1f91af2a0924	@152,190|@342,190	往返 12/1 – 12/4
-bricks.date_range_picker	Tauri	6	02af203c36d371c8	b51533b78be860d0	4556fe667554dfa7	7e4a1f91af2a0924	@152,190|@342,190	往返 12/1 – 12/4
-bricks.time_picker	Egui	3	28d0ae92f02b0253	361ce2d576bf879e	17ed64ceeef7d189	d670a1919c773ac7	增加小時	17:30
-bricks.time_picker	Gtk4	3	28d0ae92f02b0253	361ce2d576bf879e	17ed64ceeef7d189	d670a1919c773ac7	增加小時	17:30
-bricks.time_picker	Iced	3	28d0ae92f02b0253	361ce2d576bf879e	17ed64ceeef7d189	d670a1919c773ac7	增加小時	17:30
-bricks.time_picker	Gpui	3	28d0ae92f02b0253	361ce2d576bf879e	17ed64ceeef7d189	d670a1919c773ac7	增加小時	17:30
-bricks.time_picker	Tauri	3	28d0ae92f02b0253	361ce2d576bf879e	17ed64ceeef7d189	d670a1919c773ac7	增加小時	17:30
-bricks.card	Egui	3	4ad0ec0d288ee11f	53a2d2357726006a	be33caa897607b3d	a3b50a3edfb6dd39	增加同行人數	¥3848
-bricks.card	Gtk4	3	4ad0ec0d288ee11f	53a2d2357726006a	be33caa897607b3d	a3b50a3edfb6dd39	增加同行人數	¥3848
-bricks.card	Iced	3	4ad0ec0d288ee11f	53a2d2357726006a	be33caa897607b3d	a3b50a3edfb6dd39	增加同行人數	¥3848
-bricks.card	Gpui	3	4ad0ec0d288ee11f	53a2d2357726006a	be33caa897607b3d	a3b50a3edfb6dd39	增加同行人數	¥3848
-bricks.card	Tauri	3	4ad0ec0d288ee11f	53a2d2357726006a	be33caa897607b3d	a3b50a3edfb6dd39	增加同行人數	¥3848
-bricks.divider	Egui	3	a7c82349267a7ecf	52d2e75e5ce1fe4c	2e1c155c17480e1b	7b0a898fcbc82046	直飛優先	優先直飛班次
-bricks.divider	Gtk4	3	a7c82349267a7ecf	52d2e75e5ce1fe4c	2e1c155c17480e1b	7b0a898fcbc82046	直飛優先	優先直飛班次
-bricks.divider	Iced	3	a7c82349267a7ecf	52d2e75e5ce1fe4c	2e1c155c17480e1b	7b0a898fcbc82046	直飛優先	優先直飛班次
-bricks.divider	Gpui	3	a7c82349267a7ecf	52d2e75e5ce1fe4c	2e1c155c17480e1b	7b0a898fcbc82046	直飛優先	優先直飛班次
-bricks.divider	Tauri	3	a7c82349267a7ecf	52d2e75e5ce1fe4c	2e1c155c17480e1b	7b0a898fcbc82046	直飛優先	優先直飛班次
-bricks.scroll_area	Egui	2	5734e1b2a97855b3	c46e28c8e24f5783	589803d5f545b10f	aac49700dd97da0a	%	第 14 天&!第 1 天
-bricks.scroll_area	Gtk4	2	5734e1b2a97855b3	c46e28c8e24f5783	589803d5f545b10f	aac49700dd97da0a	%	第 14 天&!第 1 天
-bricks.scroll_area	Iced	2	5734e1b2a97855b3	c46e28c8e24f5783	589803d5f545b10f	aac49700dd97da0a	%	第 14 天&!第 1 天
-bricks.scroll_area	Gpui	2	5734e1b2a97855b3	c46e28c8e24f5783	589803d5f545b10f	aac49700dd97da0a	%	第 14 天&!第 1 天
-bricks.scroll_area	Tauri	2	5734e1b2a97855b3	c46e28c8e24f5783	589803d5f545b10f	aac49700dd97da0a	%	第 14 天&!第 1 天
-bricks.color_picker	Egui	3	8460c2ce7c7ac8d8	918027ddd69cde9d	b887b4a5bec9de60	712f69497384a370	底色 · 松林	#13745F
-bricks.color_picker	Gtk4	3	8460c2ce7c7ac8d8	918027ddd69cde9d	b887b4a5bec9de60	712f69497384a370	底色 · 松林	#13745F
-bricks.color_picker	Iced	3	8460c2ce7c7ac8d8	918027ddd69cde9d	b887b4a5bec9de60	712f69497384a370	底色 · 松林	#13745F
-bricks.color_picker	Gpui	3	8460c2ce7c7ac8d8	918027ddd69cde9d	b887b4a5bec9de60	712f69497384a370	底色 · 松林	#13745F
-bricks.color_picker	Tauri	3	8460c2ce7c7ac8d8	918027ddd69cde9d	b887b4a5bec9de60	712f69497384a370	底色 · 松林	#13745F
-bricks.background_editor	Egui	3	400939cc78f75305	86b9f4b7cb515c8b	8f533cca5b408c47	70b0424d365e825b	純色	!第二色
-bricks.background_editor	Gtk4	3	400939cc78f75305	86b9f4b7cb515c8b	8f533cca5b408c47	70b0424d365e825b	純色	!第二色
-bricks.background_editor	Iced	3	400939cc78f75305	86b9f4b7cb515c8b	8f533cca5b408c47	70b0424d365e825b	純色	!第二色
-bricks.background_editor	Gpui	3	400939cc78f75305	86b9f4b7cb515c8b	8f533cca5b408c47	70b0424d365e825b	純色	!第二色
-bricks.background_editor	Tauri	3	400939cc78f75305	86b9f4b7cb515c8b	8f533cca5b408c47	70b0424d365e825b	純色	!第二色
-bricks.image_frame	Egui	3	eac0354655b574db	3ab99c059a1edafe	48452bd091acc911	ef9d2ab30c7e617f	@455,170	水平焦點　88
-bricks.image_frame	Gtk4	3	eac0354655b574db	3ab99c059a1edafe	48452bd091acc911	ef9d2ab30c7e617f	@455,170	水平焦點　88
-bricks.image_frame	Iced	3	eac0354655b574db	3ab99c059a1edafe	48452bd091acc911	ef9d2ab30c7e617f	@455,170	水平焦點　88
-bricks.image_frame	Gpui	3	eac0354655b574db	3ab99c059a1edafe	48452bd091acc911	ef9d2ab30c7e617f	@455,170	水平焦點　88
-bricks.image_frame	Tauri	3	eac0354655b574db	3ab99c059a1edafe	48452bd091acc911	ef9d2ab30c7e617f	@455,170	水平焦點　88
-bricks.zone_container	Egui	3	992cda653d6bac1e	75a2f8cf71a5b210	ea520b96eabe491c	279773499a5a107e	深空	深空已同步
-bricks.zone_container	Gtk4	3	992cda653d6bac1e	75a2f8cf71a5b210	ea520b96eabe491c	279773499a5a107e	深空	深空已同步
-bricks.zone_container	Iced	3	992cda653d6bac1e	75a2f8cf71a5b210	ea520b96eabe491c	279773499a5a107e	深空	深空已同步
-bricks.zone_container	Gpui	3	992cda653d6bac1e	75a2f8cf71a5b210	ea520b96eabe491c	279773499a5a107e	深空	深空已同步
-bricks.zone_container	Tauri	3	992cda653d6bac1e	75a2f8cf71a5b210	ea520b96eabe491c	279773499a5a107e	深空	深空已同步
-bricks.block_widget	Egui	3	1c28e54f3566cf6a	14353323f8c1f353	21ecde6bef4402b3	545953cd6abd29e2	置頂 我的里程	^我的里程<今日票價
-bricks.block_widget	Gtk4	3	1c28e54f3566cf6a	14353323f8c1f353	21ecde6bef4402b3	545953cd6abd29e2	置頂 我的里程	^我的里程<今日票價
-bricks.block_widget	Iced	3	1c28e54f3566cf6a	14353323f8c1f353	21ecde6bef4402b3	545953cd6abd29e2	置頂 我的里程	^我的里程<今日票價
-bricks.block_widget	Gpui	3	1c28e54f3566cf6a	14353323f8c1f353	21ecde6bef4402b3	545953cd6abd29e2	置頂 我的里程	^我的里程<今日票價
-bricks.block_widget	Tauri	3	1c28e54f3566cf6a	14353323f8c1f353	21ecde6bef4402b3	545953cd6abd29e2	置頂 我的里程	^我的里程<今日票價
-bricks.hud_bar	Egui	3	f3e6febdc457b28a	78166e19a9fc12a4	daec36e1392db45a	c88c076506b82dc2	@72,527	5 / 100
-bricks.hud_bar	Gtk4	3	f3e6febdc457b28a	78166e19a9fc12a4	daec36e1392db45a	c88c076506b82dc2	@72,527	5 / 100
-bricks.hud_bar	Iced	3	f3e6febdc457b28a	78166e19a9fc12a4	daec36e1392db45a	c88c076506b82dc2	@72,527	5 / 100
-bricks.hud_bar	Gpui	3	f3e6febdc457b28a	78166e19a9fc12a4	daec36e1392db45a	c88c076506b82dc2	@72,527	5 / 100
-bricks.hud_bar	Tauri	3	f3e6febdc457b28a	78166e19a9fc12a4	daec36e1392db45a	c88c076506b82dc2	@72,527	5 / 100
-bricks.minimap_radar	Egui	3	faf66d3aedb7980c	c58da0ce99d39ff9	5802ca5777dbc399	83bc77ff36b9fb16	@425,118	291°
-bricks.minimap_radar	Gtk4	3	faf66d3aedb7980c	c58da0ce99d39ff9	5802ca5777dbc399	83bc77ff36b9fb16	@425,118	291°
-bricks.minimap_radar	Iced	3	faf66d3aedb7980c	c58da0ce99d39ff9	5802ca5777dbc399	83bc77ff36b9fb16	@425,118	291°
-bricks.minimap_radar	Gpui	3	faf66d3aedb7980c	c58da0ce99d39ff9	5802ca5777dbc399	83bc77ff36b9fb16	@425,118	291°
-bricks.minimap_radar	Tauri	3	faf66d3aedb7980c	c58da0ce99d39ff9	5802ca5777dbc399	83bc77ff36b9fb16	@425,118	291°
-bricks.inventory_slot	Egui	6	edee44f601365174	4aefee7b99aa79f4	a2e388f35d11c734	f943e29ea42e5fdc	@280,101|@443,154	目前技能 · 滑翔
-bricks.inventory_slot	Gtk4	6	edee44f601365174	4aefee7b99aa79f4	a2e388f35d11c734	f943e29ea42e5fdc	@280,101|@443,154	目前技能 · 滑翔
-bricks.inventory_slot	Iced	6	edee44f601365174	4aefee7b99aa79f4	a2e388f35d11c734	f943e29ea42e5fdc	@280,101|@443,154	目前技能 · 滑翔
-bricks.inventory_slot	Gpui	6	edee44f601365174	4aefee7b99aa79f4	a2e388f35d11c734	f943e29ea42e5fdc	@280,101|@443,154	目前技能 · 滑翔
-bricks.inventory_slot	Tauri	6	edee44f601365174	4aefee7b99aa79f4	a2e388f35d11c734	f943e29ea42e5fdc	@280,101|@443,154	目前技能 · 滑翔
-bricks.quest_tracker	Egui	3	d5581df9141593ca	aba46f9edb588aa0	8b460ce41aaf9623	701911cc2ed109db	取得地圖	1 / 2
-bricks.quest_tracker	Gtk4	3	d5581df9141593ca	aba46f9edb588aa0	8b460ce41aaf9623	701911cc2ed109db	取得地圖	1 / 2
-bricks.quest_tracker	Iced	3	d5581df9141593ca	aba46f9edb588aa0	8b460ce41aaf9623	701911cc2ed109db	取得地圖	1 / 2
-bricks.quest_tracker	Gpui	3	d5581df9141593ca	aba46f9edb588aa0	8b460ce41aaf9623	701911cc2ed109db	取得地圖	1 / 2
-bricks.quest_tracker	Tauri	3	d5581df9141593ca	aba46f9edb588aa0	8b460ce41aaf9623	701911cc2ed109db	取得地圖	1 / 2
-bricks.dialogue_box	Egui	3	8e5fd84bd7f9bbb4	5d20b937290cbccb	a0feeed37f089363	e8fbf7861fbb8b5d	海岸	白色的燈塔
-bricks.dialogue_box	Gtk4	3	8e5fd84bd7f9bbb4	5d20b937290cbccb	a0feeed37f089363	e8fbf7861fbb8b5d	海岸	白色的燈塔
-bricks.dialogue_box	Iced	3	8e5fd84bd7f9bbb4	5d20b937290cbccb	a0feeed37f089363	e8fbf7861fbb8b5d	海岸	白色的燈塔
-bricks.dialogue_box	Gpui	3	8e5fd84bd7f9bbb4	5d20b937290cbccb	a0feeed37f089363	e8fbf7861fbb8b5d	海岸	白色的燈塔
-bricks.dialogue_box	Tauri	3	8e5fd84bd7f9bbb4	5d20b937290cbccb	a0feeed37f089363	e8fbf7861fbb8b5d	海岸	白色的燈塔
-bricks.skill_hotbar	Egui	3	a65597b056a9d5d2	b1c2e4d896144b96	36611e08f6404ec6	ba2cdcda7b4db428	2  攀登	目前技能 · 攀登
-bricks.skill_hotbar	Gtk4	3	a65597b056a9d5d2	b1c2e4d896144b96	36611e08f6404ec6	ba2cdcda7b4db428	2  攀登	目前技能 · 攀登
-bricks.skill_hotbar	Iced	3	a65597b056a9d5d2	b1c2e4d896144b96	36611e08f6404ec6	ba2cdcda7b4db428	2  攀登	目前技能 · 攀登
-bricks.skill_hotbar	Gpui	3	a65597b056a9d5d2	b1c2e4d896144b96	36611e08f6404ec6	ba2cdcda7b4db428	2  攀登	目前技能 · 攀登
-bricks.skill_hotbar	Tauri	3	a65597b056a9d5d2	b1c2e4d896144b96	36611e08f6404ec6	ba2cdcda7b4db428	2  攀登	目前技能 · 攀登
-bricks.leaderboard	Egui	3	1dd68e26827f1f14	ddecaad58ab06663	674b8cf251d5a3c7	7a06a51a3bfd3a7b	@280,231	關注第 3 名
-bricks.leaderboard	Gtk4	3	1dd68e26827f1f14	ddecaad58ab06663	674b8cf251d5a3c7	7a06a51a3bfd3a7b	@280,231	關注第 3 名
-bricks.leaderboard	Iced	3	1dd68e26827f1f14	ddecaad58ab06663	674b8cf251d5a3c7	7a06a51a3bfd3a7b	@280,231	關注第 3 名
-bricks.leaderboard	Gpui	3	1dd68e26827f1f14	ddecaad58ab06663	674b8cf251d5a3c7	7a06a51a3bfd3a7b	@280,231	關注第 3 名
-bricks.leaderboard	Tauri	3	1dd68e26827f1f14	ddecaad58ab06663	674b8cf251d5a3c7	7a06a51a3bfd3a7b	@280,231	關注第 3 名
-bricks.achievement_toast	Egui	6	6f0be9dde7e5aebd	a334c631e9fdf6da	ac088c8a0d280ba3	360c6db1d5934ca1	取得地圖|找到北方燈塔	晨霧領航
-bricks.achievement_toast	Gtk4	6	6f0be9dde7e5aebd	a334c631e9fdf6da	ac088c8a0d280ba3	360c6db1d5934ca1	取得地圖|找到北方燈塔	晨霧領航
-bricks.achievement_toast	Iced	6	6f0be9dde7e5aebd	a334c631e9fdf6da	ac088c8a0d280ba3	360c6db1d5934ca1	取得地圖|找到北方燈塔	晨霧領航
-bricks.achievement_toast	Gpui	6	6f0be9dde7e5aebd	a334c631e9fdf6da	ac088c8a0d280ba3	360c6db1d5934ca1	取得地圖|找到北方燈塔	晨霧領航
-bricks.achievement_toast	Tauri	6	6f0be9dde7e5aebd	a334c631e9fdf6da	ac088c8a0d280ba3	360c6db1d5934ca1	取得地圖|找到北方燈塔	晨霧領航
-bricks.comic_panel	Egui	3	0efa4a730dad8b67	3cef352b6a5bebec	3affc5faeee88ef5	960e096f4cd8def7	入夜	極光出現在山脊上
-bricks.comic_panel	Gtk4	3	0efa4a730dad8b67	3cef352b6a5bebec	3affc5faeee88ef5	960e096f4cd8def7	入夜	極光出現在山脊上
-bricks.comic_panel	Iced	3	0efa4a730dad8b67	3cef352b6a5bebec	3affc5faeee88ef5	960e096f4cd8def7	入夜	極光出現在山脊上
-bricks.comic_panel	Gpui	3	0efa4a730dad8b67	3cef352b6a5bebec	3affc5faeee88ef5	960e096f4cd8def7	入夜	極光出現在山脊上
-bricks.comic_panel	Tauri	3	0efa4a730dad8b67	3cef352b6a5bebec	3affc5faeee88ef5	960e096f4cd8def7	入夜	極光出現在山脊上
-bricks.speech_bubble	Egui	3	cef5bbb0272f7976	daac17d14b018bbd	414e0ba805300187	32bb91f8ee75acfd	入夜	快看北邊
-bricks.speech_bubble	Gtk4	3	cef5bbb0272f7976	daac17d14b018bbd	414e0ba805300187	32bb91f8ee75acfd	入夜	快看北邊
-bricks.speech_bubble	Iced	3	cef5bbb0272f7976	daac17d14b018bbd	414e0ba805300187	32bb91f8ee75acfd	入夜	快看北邊
-bricks.speech_bubble	Gpui	3	cef5bbb0272f7976	daac17d14b018bbd	414e0ba805300187	32bb91f8ee75acfd	入夜	快看北邊
-bricks.speech_bubble	Tauri	3	cef5bbb0272f7976	daac17d14b018bbd	414e0ba805300187	32bb91f8ee75acfd	入夜	快看北邊
-bricks.character_card	Egui	3	2bfd17aa8896bb53	b9b0771be476dbff	83897b305a90eecb	49f78fef1241b1e3	星澤	##星澤
-bricks.character_card	Gtk4	3	2bfd17aa8896bb53	b9b0771be476dbff	83897b305a90eecb	49f78fef1241b1e3	星澤	##星澤
-bricks.character_card	Iced	3	2bfd17aa8896bb53	b9b0771be476dbff	83897b305a90eecb	49f78fef1241b1e3	星澤	##星澤
-bricks.character_card	Gpui	3	2bfd17aa8896bb53	b9b0771be476dbff	83897b305a90eecb	49f78fef1241b1e3	星澤	##星澤
-bricks.character_card	Tauri	3	2bfd17aa8896bb53	b9b0771be476dbff	83897b305a90eecb	49f78fef1241b1e3	星澤	##星澤
+bricks.button	Egui	3	5ef1526736c35b9c	d48e1b5f35a73158	7fd4e095cc8328a2	8b32f9601462bdde	收藏雪山行程	取消收藏
+bricks.button	Gtk4	3	5ef1526736c35b9c	d48e1b5f35a73158	7fd4e095cc8328a2	8b32f9601462bdde	收藏雪山行程	取消收藏
+bricks.button	Iced	3	5ef1526736c35b9c	d48e1b5f35a73158	7fd4e095cc8328a2	8b32f9601462bdde	收藏雪山行程	取消收藏
+bricks.button	Gpui	3	5ef1526736c35b9c	d48e1b5f35a73158	7fd4e095cc8328a2	8b32f9601462bdde	收藏雪山行程	取消收藏
+bricks.button	Tauri	3	5ef1526736c35b9c	d48e1b5f35a73158	7fd4e095cc8328a2	8b32f9601462bdde	收藏雪山行程	取消收藏
+bricks.button_group	Egui	3	2a17d89f9791fb6c	b7c09752f2bb16c7	1e9d1de0582d6f1b	8449399228314da4	依時長	目前依時長排序
+bricks.button_group	Gtk4	3	2a17d89f9791fb6c	b7c09752f2bb16c7	1e9d1de0582d6f1b	8449399228314da4	依時長	目前依時長排序
+bricks.button_group	Iced	3	2a17d89f9791fb6c	b7c09752f2bb16c7	1e9d1de0582d6f1b	8449399228314da4	依時長	目前依時長排序
+bricks.button_group	Gpui	3	2a17d89f9791fb6c	b7c09752f2bb16c7	1e9d1de0582d6f1b	8449399228314da4	依時長	目前依時長排序
+bricks.button_group	Tauri	3	2a17d89f9791fb6c	b7c09752f2bb16c7	1e9d1de0582d6f1b	8449399228314da4	依時長	目前依時長排序
+bricks.copy_button	Egui	3	4286cd6231b78c5c	65d7cd0488bec8af	99cf7536857a627c	01834f2124bbf94b	複製編號	已送出複製要求
+bricks.copy_button	Gtk4	3	4286cd6231b78c5c	65d7cd0488bec8af	99cf7536857a627c	01834f2124bbf94b	複製編號	已送出複製要求
+bricks.copy_button	Iced	3	4286cd6231b78c5c	65d7cd0488bec8af	99cf7536857a627c	01834f2124bbf94b	複製編號	已送出複製要求
+bricks.copy_button	Gpui	3	4286cd6231b78c5c	65d7cd0488bec8af	99cf7536857a627c	01834f2124bbf94b	複製編號	已送出複製要求
+bricks.copy_button	Tauri	3	4286cd6231b78c5c	65d7cd0488bec8af	99cf7536857a627c	01834f2124bbf94b	複製編號	已送出複製要求
+bricks.link	Egui	3	094dd0c45851e4d4	b037dd1e21929fff	e933031db5c4382e	c46aa20b2193bc14	查看快捷鍵	收起快捷鍵
+bricks.link	Gtk4	3	094dd0c45851e4d4	b037dd1e21929fff	e933031db5c4382e	c46aa20b2193bc14	查看快捷鍵	收起快捷鍵
+bricks.link	Iced	3	094dd0c45851e4d4	b037dd1e21929fff	e933031db5c4382e	c46aa20b2193bc14	查看快捷鍵	收起快捷鍵
+bricks.link	Gpui	3	094dd0c45851e4d4	b037dd1e21929fff	e933031db5c4382e	c46aa20b2193bc14	查看快捷鍵	收起快捷鍵
+bricks.link	Tauri	3	094dd0c45851e4d4	b037dd1e21929fff	e933031db5c4382e	c46aa20b2193bc14	查看快捷鍵	收起快捷鍵
+bricks.segmented_control	Egui	3	3137403e846b4f0b	1fe02c779fad671d	6dd5f7b3089b52ac	087348354b3bb3d1	單程	¥2500
+bricks.segmented_control	Gtk4	3	3137403e846b4f0b	1fe02c779fad671d	6dd5f7b3089b52ac	087348354b3bb3d1	單程	¥2500
+bricks.segmented_control	Iced	3	3137403e846b4f0b	1fe02c779fad671d	6dd5f7b3089b52ac	087348354b3bb3d1	單程	¥2500
+bricks.segmented_control	Gpui	3	3137403e846b4f0b	1fe02c779fad671d	6dd5f7b3089b52ac	087348354b3bb3d1	單程	¥2500
+bricks.segmented_control	Tauri	3	3137403e846b4f0b	1fe02c779fad671d	6dd5f7b3089b52ac	087348354b3bb3d1	單程	¥2500
+bricks.filter_chip	Egui	3	d273efeadd46d561	70193fff9f06c48b	89c0c2a4ccaef202	8d2bbe61ee71865f	白天出發	符合條件 · 2 班
+bricks.filter_chip	Gtk4	3	d273efeadd46d561	70193fff9f06c48b	89c0c2a4ccaef202	8d2bbe61ee71865f	白天出發	符合條件 · 2 班
+bricks.filter_chip	Iced	3	d273efeadd46d561	70193fff9f06c48b	89c0c2a4ccaef202	8d2bbe61ee71865f	白天出發	符合條件 · 2 班
+bricks.filter_chip	Gpui	3	d273efeadd46d561	70193fff9f06c48b	89c0c2a4ccaef202	8d2bbe61ee71865f	白天出發	符合條件 · 2 班
+bricks.filter_chip	Tauri	3	d273efeadd46d561	70193fff9f06c48b	89c0c2a4ccaef202	8d2bbe61ee71865f	白天出發	符合條件 · 2 班
+bricks.kbd	Egui	3	1275294dd483e9e5	837f2a019d35ae72	a2573c0f61cdddb4	6e92b7d9203c7ab2	查看快捷鍵	複製文字&C&⌘
+bricks.kbd	Gtk4	3	1275294dd483e9e5	837f2a019d35ae72	a2573c0f61cdddb4	6e92b7d9203c7ab2	查看快捷鍵	複製文字&C&⌘
+bricks.kbd	Iced	3	1275294dd483e9e5	837f2a019d35ae72	a2573c0f61cdddb4	6e92b7d9203c7ab2	查看快捷鍵	複製文字&C&⌘
+bricks.kbd	Gpui	3	1275294dd483e9e5	837f2a019d35ae72	a2573c0f61cdddb4	6e92b7d9203c7ab2	查看快捷鍵	複製文字&C&⌘
+bricks.kbd	Tauri	3	1275294dd483e9e5	837f2a019d35ae72	a2573c0f61cdddb4	6e92b7d9203c7ab2	查看快捷鍵	複製文字&C&⌘
+bricks.text_field	Egui	4	8538f8a3ecb19604	2124e9743286fc76	1d8c7e34b4edd83b	f350875690fd5f66	輸入旅客姓名|=青禾	青禾
+bricks.text_field	Gtk4	4	8538f8a3ecb19604	2124e9743286fc76	1d8c7e34b4edd83b	f350875690fd5f66	輸入旅客姓名|=青禾	青禾
+bricks.text_field	Iced	4	8538f8a3ecb19604	2124e9743286fc76	1d8c7e34b4edd83b	f350875690fd5f66	輸入旅客姓名|=青禾	青禾
+bricks.text_field	Gpui	4	8538f8a3ecb19604	2124e9743286fc76	1d8c7e34b4edd83b	f350875690fd5f66	輸入旅客姓名|=青禾	青禾
+bricks.text_field	Tauri	4	8538f8a3ecb19604	2124e9743286fc76	1d8c7e34b4edd83b	f350875690fd5f66	輸入旅客姓名|=青禾	青禾
+bricks.textarea	Egui	4	66dbc15e25f80122	da50f4a59e51f834	825b8636c7f19f8d	dc8d7628c4cb39ac	旅程備註|=山景	2 / 120 字
+bricks.textarea	Gtk4	4	66dbc15e25f80122	da50f4a59e51f834	825b8636c7f19f8d	dc8d7628c4cb39ac	旅程備註|=山景	2 / 120 字
+bricks.textarea	Iced	4	66dbc15e25f80122	da50f4a59e51f834	825b8636c7f19f8d	dc8d7628c4cb39ac	旅程備註|=山景	2 / 120 字
+bricks.textarea	Gpui	4	66dbc15e25f80122	da50f4a59e51f834	825b8636c7f19f8d	dc8d7628c4cb39ac	旅程備註|=山景	2 / 120 字
+bricks.textarea	Tauri	4	66dbc15e25f80122	da50f4a59e51f834	825b8636c7f19f8d	dc8d7628c4cb39ac	旅程備註|=山景	2 / 120 字
+bricks.password	Egui	7	0677e74effed6ddf	383753a2ebf6f297	8b3273ae00add0aa	bf8057f847cd9c64	練習用通行碼|=test42|顯示密碼	test42
+bricks.password	Gtk4	7	0677e74effed6ddf	383753a2ebf6f297	8b3273ae00add0aa	bf8057f847cd9c64	練習用通行碼|=test42|顯示密碼	test42
+bricks.password	Iced	7	0677e74effed6ddf	383753a2ebf6f297	8b3273ae00add0aa	bf8057f847cd9c64	練習用通行碼|=test42|顯示密碼	test42
+bricks.password	Gpui	7	0677e74effed6ddf	383753a2ebf6f297	8b3273ae00add0aa	bf8057f847cd9c64	練習用通行碼|=test42|顯示密碼	test42
+bricks.password	Tauri	7	0677e74effed6ddf	383753a2ebf6f297	8b3273ae00add0aa	bf8057f847cd9c64	練習用通行碼|=test42|顯示密碼	test42
+bricks.number_stepper	Egui	3	a29b1c82112026e4	f9618c8c7c05a697	a7ba866e09f47578	a73ca0843ecb592d	@506,195	¥6372
+bricks.number_stepper	Gtk4	3	a29b1c82112026e4	f9618c8c7c05a697	a7ba866e09f47578	a73ca0843ecb592d	@506,195	¥6372
+bricks.number_stepper	Iced	3	a29b1c82112026e4	f9618c8c7c05a697	a7ba866e09f47578	a73ca0843ecb592d	@506,195	¥6372
+bricks.number_stepper	Gpui	3	a29b1c82112026e4	f9618c8c7c05a697	a7ba866e09f47578	a73ca0843ecb592d	@506,195	¥6372
+bricks.number_stepper	Tauri	3	a29b1c82112026e4	f9618c8c7c05a697	a7ba866e09f47578	a73ca0843ecb592d	@506,195	¥6372
+bricks.otp_input	Egui	4	22fad5cdefdeb24e	dad9ba7d27a801e4	64abed746025112f	700d2a88dce9afe8	@182,104|=12345	已輸入五位數
+bricks.otp_input	Gtk4	4	22fad5cdefdeb24e	dad9ba7d27a801e4	64abed746025112f	700d2a88dce9afe8	@182,104|=12345	已輸入五位數
+bricks.otp_input	Iced	4	22fad5cdefdeb24e	dad9ba7d27a801e4	64abed746025112f	700d2a88dce9afe8	@182,104|=12345	已輸入五位數
+bricks.otp_input	Gpui	4	22fad5cdefdeb24e	dad9ba7d27a801e4	64abed746025112f	700d2a88dce9afe8	@182,104|=12345	已輸入五位數
+bricks.otp_input	Tauri	4	22fad5cdefdeb24e	dad9ba7d27a801e4	64abed746025112f	700d2a88dce9afe8	@182,104|=12345	已輸入五位數
+bricks.switch	Egui	3	8d6d60ac0cdfdbfb	3f787efa4bcec749	f306bccebed20487	5fa1e299bb196641	只看直飛	¥3848
+bricks.switch	Gtk4	3	8d6d60ac0cdfdbfb	3f787efa4bcec749	f306bccebed20487	5fa1e299bb196641	只看直飛	¥3848
+bricks.switch	Iced	3	8d6d60ac0cdfdbfb	3f787efa4bcec749	f306bccebed20487	5fa1e299bb196641	只看直飛	¥3848
+bricks.switch	Gpui	3	8d6d60ac0cdfdbfb	3f787efa4bcec749	f306bccebed20487	5fa1e299bb196641	只看直飛	¥3848
+bricks.switch	Tauri	3	8d6d60ac0cdfdbfb	3f787efa4bcec749	f306bccebed20487	5fa1e299bb196641	只看直飛	¥3848
+bricks.checkbox	Egui	3	23a5e88f05e8603a	7c671f5077f98148	2cbec2eeada76a81	f2764761c6d3c0ad	全部通知	已開啟 2 項通知
+bricks.checkbox	Gtk4	3	23a5e88f05e8603a	7c671f5077f98148	2cbec2eeada76a81	f2764761c6d3c0ad	全部通知	已開啟 2 項通知
+bricks.checkbox	Iced	3	23a5e88f05e8603a	7c671f5077f98148	2cbec2eeada76a81	f2764761c6d3c0ad	全部通知	已開啟 2 項通知
+bricks.checkbox	Gpui	3	23a5e88f05e8603a	7c671f5077f98148	2cbec2eeada76a81	f2764761c6d3c0ad	全部通知	已開啟 2 項通知
+bricks.checkbox	Tauri	3	23a5e88f05e8603a	7c671f5077f98148	2cbec2eeada76a81	f2764761c6d3c0ad	全部通知	已開啟 2 項通知
+bricks.radio_group	Egui	3	256522b6a8240aa6	6c24b0805a864775	b81ee6859ac1709c	fdd5041ca0b3f50b	座位偏好 · 走道	座位 · 走道
+bricks.radio_group	Gtk4	3	256522b6a8240aa6	6c24b0805a864775	b81ee6859ac1709c	fdd5041ca0b3f50b	座位偏好 · 走道	座位 · 走道
+bricks.radio_group	Iced	3	256522b6a8240aa6	6c24b0805a864775	b81ee6859ac1709c	fdd5041ca0b3f50b	座位偏好 · 走道	座位 · 走道
+bricks.radio_group	Gpui	3	256522b6a8240aa6	6c24b0805a864775	b81ee6859ac1709c	fdd5041ca0b3f50b	座位偏好 · 走道	座位 · 走道
+bricks.radio_group	Tauri	3	256522b6a8240aa6	6c24b0805a864775	b81ee6859ac1709c	fdd5041ca0b3f50b	座位偏好 · 走道	座位 · 走道
+bricks.select	Egui	6	2489d85356d74892	c29f9d46d003f1e1	e33e745e03dba223	493c193146355e23	選擇目的地|@95,245	請選擇不同站點
+bricks.select	Gtk4	6	2489d85356d74892	c29f9d46d003f1e1	e33e745e03dba223	493c193146355e23	選擇目的地|@95,245	請選擇不同站點
+bricks.select	Iced	6	2489d85356d74892	c29f9d46d003f1e1	e33e745e03dba223	493c193146355e23	選擇目的地|@95,245	請選擇不同站點
+bricks.select	Gpui	6	2489d85356d74892	c29f9d46d003f1e1	e33e745e03dba223	493c193146355e23	選擇目的地|@95,245	請選擇不同站點
+bricks.select	Tauri	6	2489d85356d74892	c29f9d46d003f1e1	e33e745e03dba223	493c193146355e23	選擇目的地|@95,245	請選擇不同站點
+bricks.combobox	Egui	4	6ae0c5152a0d03f2	868e5cab8743d825	f7895c7db5e1f91e	90e0f3b14346d172	搜尋站名或地區|=港區	請選定站點
+bricks.combobox	Gtk4	4	6ae0c5152a0d03f2	868e5cab8743d825	f7895c7db5e1f91e	90e0f3b14346d172	搜尋站名或地區|=港區	請選定站點
+bricks.combobox	Iced	4	6ae0c5152a0d03f2	868e5cab8743d825	f7895c7db5e1f91e	90e0f3b14346d172	搜尋站名或地區|=港區	請選定站點
+bricks.combobox	Gpui	4	6ae0c5152a0d03f2	868e5cab8743d825	f7895c7db5e1f91e	90e0f3b14346d172	搜尋站名或地區|=港區	請選定站點
+bricks.combobox	Tauri	4	6ae0c5152a0d03f2	868e5cab8743d825	f7895c7db5e1f91e	90e0f3b14346d172	搜尋站名或地區|=港區	請選定站點
+bricks.slider	Egui	3	64493ab62ce3305b	5f8a9ec789e11681	dbca319877a14c28	bffc30ea7e32f10c	@517,117	9900&¥100
+bricks.slider	Gtk4	3	64493ab62ce3305b	5f8a9ec789e11681	dbca319877a14c28	bffc30ea7e32f10c	@517,117	9900&¥100
+bricks.slider	Iced	3	64493ab62ce3305b	5f8a9ec789e11681	dbca319877a14c28	bffc30ea7e32f10c	@517,117	9900&¥100
+bricks.slider	Gpui	3	64493ab62ce3305b	5f8a9ec789e11681	dbca319877a14c28	bffc30ea7e32f10c	@517,117	9900&¥100
+bricks.slider	Tauri	3	64493ab62ce3305b	5f8a9ec789e11681	dbca319877a14c28	bffc30ea7e32f10c	@517,117	9900&¥100
+bricks.range_slider	Egui	5	56a911c88d2f057d	6389322662f9cade	84b71da7693b2ec2	49b65b284843a061	@146,120>208,120	1700 – 3600
+bricks.range_slider	Gtk4	5	56a911c88d2f057d	6389322662f9cade	84b71da7693b2ec2	49b65b284843a061	@146,120>208,120	1700 – 3600
+bricks.range_slider	Iced	5	56a911c88d2f057d	6389322662f9cade	84b71da7693b2ec2	49b65b284843a061	@146,120>208,120	1700 – 3600
+bricks.range_slider	Gpui	5	56a911c88d2f057d	6389322662f9cade	84b71da7693b2ec2	49b65b284843a061	@146,120>208,120	1700 – 3600
+bricks.range_slider	Tauri	5	56a911c88d2f057d	6389322662f9cade	84b71da7693b2ec2	49b65b284843a061	@146,120>208,120	1700 – 3600
+bricks.rate	Egui	3	5258fb9349ef02fa	06ca8f792718ecfb	859fa2aa51f3ac2c	9386343835eee15f	@45,212	0.5 分以上
+bricks.rate	Gtk4	3	5258fb9349ef02fa	06ca8f792718ecfb	859fa2aa51f3ac2c	9386343835eee15f	@45,212	0.5 分以上
+bricks.rate	Iced	3	5258fb9349ef02fa	06ca8f792718ecfb	859fa2aa51f3ac2c	9386343835eee15f	@45,212	0.5 分以上
+bricks.rate	Gpui	3	5258fb9349ef02fa	06ca8f792718ecfb	859fa2aa51f3ac2c	9386343835eee15f	@45,212	0.5 分以上
+bricks.rate	Tauri	3	5258fb9349ef02fa	06ca8f792718ecfb	859fa2aa51f3ac2c	9386343835eee15f	@45,212	0.5 分以上
+bricks.tag_input	Egui	7	a4744974fc7db96f	37487d0a343f3fa1	8b7c33122b2ff825	e956e55401f3e1a8	新增偏好|=海景|加入標籤	2 / 4
+bricks.tag_input	Gtk4	7	a4744974fc7db96f	37487d0a343f3fa1	8b7c33122b2ff825	e956e55401f3e1a8	新增偏好|=海景|加入標籤	2 / 4
+bricks.tag_input	Iced	7	a4744974fc7db96f	37487d0a343f3fa1	8b7c33122b2ff825	e956e55401f3e1a8	新增偏好|=海景|加入標籤	2 / 4
+bricks.tag_input	Gpui	7	a4744974fc7db96f	37487d0a343f3fa1	8b7c33122b2ff825	e956e55401f3e1a8	新增偏好|=海景|加入標籤	2 / 4
+bricks.tag_input	Tauri	7	a4744974fc7db96f	37487d0a343f3fa1	8b7c33122b2ff825	e956e55401f3e1a8	新增偏好|=海景|加入標籤	2 / 4
+bricks.upload	Egui	10	0f8dbf14b602929e	05cddd6079e1e14b	5a34301e77628a04	b4d08c265daada66	加入附件|?無法讀取這份文件|貼上本機 PDF 或 PNG 路徑|=assets/logo/native/mark-app.png|加入附件	mark-app.png&!無法讀取這份文件
+bricks.upload	Gtk4	10	0f8dbf14b602929e	05cddd6079e1e14b	5a34301e77628a04	b4d08c265daada66	加入附件|?無法讀取這份文件|貼上本機 PDF 或 PNG 路徑|=assets/logo/native/mark-app.png|加入附件	mark-app.png&!無法讀取這份文件
+bricks.upload	Iced	10	0f8dbf14b602929e	05cddd6079e1e14b	5a34301e77628a04	b4d08c265daada66	加入附件|?無法讀取這份文件|貼上本機 PDF 或 PNG 路徑|=assets/logo/native/mark-app.png|加入附件	mark-app.png&!無法讀取這份文件
+bricks.upload	Gpui	10	0f8dbf14b602929e	05cddd6079e1e14b	5a34301e77628a04	b4d08c265daada66	加入附件|?無法讀取這份文件|貼上本機 PDF 或 PNG 路徑|=assets/logo/native/mark-app.png|加入附件	mark-app.png&!無法讀取這份文件
+bricks.upload	Tauri	10	0f8dbf14b602929e	05cddd6079e1e14b	5a34301e77628a04	b4d08c265daada66	加入附件|?無法讀取這份文件|貼上本機 PDF 或 PNG 路徑|=assets/logo/native/mark-app.png|加入附件	mark-app.png&!無法讀取這份文件
+bricks.dropzone	Egui	3	52e7fa5c2c966f50	bcb5fa0e0fdbbfbb	bb266a30ae44bb1f	d4b306782c031e91	拖入 PDF、PNG 或加入範例	行程單-1.pdf
+bricks.dropzone	Gtk4	3	52e7fa5c2c966f50	bcb5fa0e0fdbbfbb	bb266a30ae44bb1f	d4b306782c031e91	拖入 PDF、PNG 或加入範例	行程單-1.pdf
+bricks.dropzone	Iced	3	52e7fa5c2c966f50	bcb5fa0e0fdbbfbb	bb266a30ae44bb1f	d4b306782c031e91	拖入 PDF、PNG 或加入範例	行程單-1.pdf
+bricks.dropzone	Gpui	3	52e7fa5c2c966f50	bcb5fa0e0fdbbfbb	bb266a30ae44bb1f	d4b306782c031e91	拖入 PDF、PNG 或加入範例	行程單-1.pdf
+bricks.dropzone	Tauri	3	52e7fa5c2c966f50	bcb5fa0e0fdbbfbb	bb266a30ae44bb1f	d4b306782c031e91	拖入 PDF、PNG 或加入範例	行程單-1.pdf
+bricks.tabs	Egui	3	729e8962edc7d089	38b36f6c71981acc	6d2b4ad8f5708d7d	6de83162beca32ca	訂單	訂單 2414
+bricks.tabs	Gtk4	3	729e8962edc7d089	38b36f6c71981acc	6d2b4ad8f5708d7d	6de83162beca32ca	訂單	訂單 2414
+bricks.tabs	Iced	3	729e8962edc7d089	38b36f6c71981acc	6d2b4ad8f5708d7d	6de83162beca32ca	訂單	訂單 2414
+bricks.tabs	Gpui	3	729e8962edc7d089	38b36f6c71981acc	6d2b4ad8f5708d7d	6de83162beca32ca	訂單	訂單 2414
+bricks.tabs	Tauri	3	729e8962edc7d089	38b36f6c71981acc	6d2b4ad8f5708d7d	6de83162beca32ca	訂單	訂單 2414
+bricks.breadcrumb	Egui	6	2c41784dc56934d4	316c9a5aa87c2356	b0c681a04d81944b	1450036891035258	完成並繼續|?旅客 2 人|航班	台北 → 大阪
+bricks.breadcrumb	Gtk4	6	2c41784dc56934d4	316c9a5aa87c2356	b0c681a04d81944b	1450036891035258	完成並繼續|?旅客 2 人|航班	台北 → 大阪
+bricks.breadcrumb	Iced	6	2c41784dc56934d4	316c9a5aa87c2356	b0c681a04d81944b	1450036891035258	完成並繼續|?旅客 2 人|航班	台北 → 大阪
+bricks.breadcrumb	Gpui	6	2c41784dc56934d4	316c9a5aa87c2356	b0c681a04d81944b	1450036891035258	完成並繼續|?旅客 2 人|航班	台北 → 大阪
+bricks.breadcrumb	Tauri	6	2c41784dc56934d4	316c9a5aa87c2356	b0c681a04d81944b	1450036891035258	完成並繼續|?旅客 2 人|航班	台北 → 大阪
+bricks.pagination	Egui	3	39f2d287b7a7c9ab	1384ed540807c17b	229f1c13368567a4	30f473bb77f0c4f5	下一頁	第  2
+bricks.pagination	Gtk4	3	39f2d287b7a7c9ab	1384ed540807c17b	229f1c13368567a4	30f473bb77f0c4f5	下一頁	第  2
+bricks.pagination	Iced	3	39f2d287b7a7c9ab	1384ed540807c17b	229f1c13368567a4	30f473bb77f0c4f5	下一頁	第  2
+bricks.pagination	Gpui	3	39f2d287b7a7c9ab	1384ed540807c17b	229f1c13368567a4	30f473bb77f0c4f5	下一頁	第  2
+bricks.pagination	Tauri	3	39f2d287b7a7c9ab	1384ed540807c17b	229f1c13368567a4	30f473bb77f0c4f5	下一頁	第  2
+bricks.stepper	Egui	3	62f25a091b3680d0	b5e43d717c389e69	11e8f85d7a77d6da	8591ed4a4b56a7a8	完成並繼續	旅客 2 人
+bricks.stepper	Gtk4	3	62f25a091b3680d0	b5e43d717c389e69	11e8f85d7a77d6da	8591ed4a4b56a7a8	完成並繼續	旅客 2 人
+bricks.stepper	Iced	3	62f25a091b3680d0	b5e43d717c389e69	11e8f85d7a77d6da	8591ed4a4b56a7a8	完成並繼續	旅客 2 人
+bricks.stepper	Gpui	3	62f25a091b3680d0	b5e43d717c389e69	11e8f85d7a77d6da	8591ed4a4b56a7a8	完成並繼續	旅客 2 人
+bricks.stepper	Tauri	3	62f25a091b3680d0	b5e43d717c389e69	11e8f85d7a77d6da	8591ed4a4b56a7a8	完成並繼續	旅客 2 人
+bricks.accordion	Egui	3	c025ba5b4710bc9f	15a5b3d78f7e76dd	a223d418a98068a7	c71026c4132c567c	航班偏好	!直飛優先
+bricks.accordion	Gtk4	3	c025ba5b4710bc9f	15a5b3d78f7e76dd	a223d418a98068a7	c71026c4132c567c	航班偏好	!直飛優先
+bricks.accordion	Iced	3	c025ba5b4710bc9f	15a5b3d78f7e76dd	a223d418a98068a7	c71026c4132c567c	航班偏好	!直飛優先
+bricks.accordion	Gpui	3	c025ba5b4710bc9f	15a5b3d78f7e76dd	a223d418a98068a7	c71026c4132c567c	航班偏好	!直飛優先
+bricks.accordion	Tauri	3	c025ba5b4710bc9f	15a5b3d78f7e76dd	a223d418a98068a7	c71026c4132c567c	航班偏好	!直飛優先
+bricks.menu	Egui	3	a9751a27fc48002c	7e98e20428576279	3e5b517bee7472b7	435550fd62dda771	行程操作	建立副本
+bricks.menu	Gtk4	3	a9751a27fc48002c	7e98e20428576279	3e5b517bee7472b7	435550fd62dda771	行程操作	建立副本
+bricks.menu	Iced	3	a9751a27fc48002c	7e98e20428576279	3e5b517bee7472b7	435550fd62dda771	行程操作	建立副本
+bricks.menu	Gpui	3	a9751a27fc48002c	7e98e20428576279	3e5b517bee7472b7	435550fd62dda771	行程操作	建立副本
+bricks.menu	Tauri	3	a9751a27fc48002c	7e98e20428576279	3e5b517bee7472b7	435550fd62dda771	行程操作	建立副本
+bricks.context_menu	Egui	3	6f4edb7b2b9c2efe	698ba57fa3e01e5a	dbef663b0032a979	dbc3e2a1fc0f29c4	收藏行程	已收藏
+bricks.context_menu	Gtk4	3	6f4edb7b2b9c2efe	698ba57fa3e01e5a	dbef663b0032a979	dbc3e2a1fc0f29c4	收藏行程	已收藏
+bricks.context_menu	Iced	3	6f4edb7b2b9c2efe	698ba57fa3e01e5a	dbef663b0032a979	dbc3e2a1fc0f29c4	收藏行程	已收藏
+bricks.context_menu	Gpui	3	6f4edb7b2b9c2efe	698ba57fa3e01e5a	dbef663b0032a979	dbc3e2a1fc0f29c4	收藏行程	已收藏
+bricks.context_menu	Tauri	3	6f4edb7b2b9c2efe	698ba57fa3e01e5a	dbef663b0032a979	dbc3e2a1fc0f29c4	收藏行程	已收藏
+bricks.command_palette	Egui	3	2c848228afb76ae3	86e40ec233b67327	ba629ca3018321bd	bf2058012da851e1	搜尋目的地	沖繩
+bricks.command_palette	Gtk4	3	2c848228afb76ae3	86e40ec233b67327	ba629ca3018321bd	bf2058012da851e1	搜尋目的地	沖繩
+bricks.command_palette	Iced	3	2c848228afb76ae3	86e40ec233b67327	ba629ca3018321bd	bf2058012da851e1	搜尋目的地	沖繩
+bricks.command_palette	Gpui	3	2c848228afb76ae3	86e40ec233b67327	ba629ca3018321bd	bf2058012da851e1	搜尋目的地	沖繩
+bricks.command_palette	Tauri	3	2c848228afb76ae3	86e40ec233b67327	ba629ca3018321bd	bf2058012da851e1	搜尋目的地	沖繩
+bricks.tree	Egui	3	21285d16cb7ea578	bf9765d59079e296	d90ff9543b9aecc0	22f4f74fa5941356	東京	已選 1 個城市
+bricks.tree	Gtk4	3	21285d16cb7ea578	bf9765d59079e296	d90ff9543b9aecc0	22f4f74fa5941356	東京	已選 1 個城市
+bricks.tree	Iced	3	21285d16cb7ea578	bf9765d59079e296	d90ff9543b9aecc0	22f4f74fa5941356	東京	已選 1 個城市
+bricks.tree	Gpui	3	21285d16cb7ea578	bf9765d59079e296	d90ff9543b9aecc0	22f4f74fa5941356	東京	已選 1 個城市
+bricks.tree	Tauri	3	21285d16cb7ea578	bf9765d59079e296	d90ff9543b9aecc0	22f4f74fa5941356	東京	已選 1 個城市
+bricks.cascader	Egui	3	a06888ff598d917c	d4e86d3ba544d138	c548457e804a91fd	9aa1e90645a9e886	關西	大阪
+bricks.cascader	Gtk4	3	a06888ff598d917c	d4e86d3ba544d138	c548457e804a91fd	9aa1e90645a9e886	關西	大阪
+bricks.cascader	Iced	3	a06888ff598d917c	d4e86d3ba544d138	c548457e804a91fd	9aa1e90645a9e886	關西	大阪
+bricks.cascader	Gpui	3	a06888ff598d917c	d4e86d3ba544d138	c548457e804a91fd	9aa1e90645a9e886	關西	大阪
+bricks.cascader	Tauri	3	a06888ff598d917c	d4e86d3ba544d138	c548457e804a91fd	9aa1e90645a9e886	關西	大阪
+bricks.data_list	Egui	3	6261a1bd39667da6	122c1ccfedd25b1e	d728b49225a22e4f	8eddb61152956841	明細 · 冬季刊 · 海岸設計室 · 待取件	##冬季刊&!點選明細
+bricks.data_list	Gtk4	3	6261a1bd39667da6	122c1ccfedd25b1e	d728b49225a22e4f	8eddb61152956841	明細 · 冬季刊 · 海岸設計室 · 待取件	##冬季刊&!點選明細
+bricks.data_list	Iced	3	6261a1bd39667da6	122c1ccfedd25b1e	d728b49225a22e4f	8eddb61152956841	明細 · 冬季刊 · 海岸設計室 · 待取件	##冬季刊&!點選明細
+bricks.data_list	Gpui	3	6261a1bd39667da6	122c1ccfedd25b1e	d728b49225a22e4f	8eddb61152956841	明細 · 冬季刊 · 海岸設計室 · 待取件	##冬季刊&!點選明細
+bricks.data_list	Tauri	3	6261a1bd39667da6	122c1ccfedd25b1e	d728b49225a22e4f	8eddb61152956841	明細 · 冬季刊 · 海岸設計室 · 待取件	##冬季刊&!點選明細
+bricks.data_table	Egui	6	862baff41af548f2	2d6f1eff61a7ce9e	f306746ece51ccbe	506f582489e7575e	票價|票價	↓&^¥1240<¥1050&!京都
+bricks.data_table	Gtk4	6	862baff41af548f2	2d6f1eff61a7ce9e	f306746ece51ccbe	506f582489e7575e	票價|票價	↓&^¥1240<¥1050&!京都
+bricks.data_table	Iced	6	862baff41af548f2	2d6f1eff61a7ce9e	f306746ece51ccbe	506f582489e7575e	票價|票價	↓&^¥1240<¥1050&!京都
+bricks.data_table	Gpui	6	862baff41af548f2	2d6f1eff61a7ce9e	f306746ece51ccbe	506f582489e7575e	票價|票價	↓&^¥1240<¥1050&!京都
+bricks.data_table	Tauri	6	862baff41af548f2	2d6f1eff61a7ce9e	f306746ece51ccbe	506f582489e7575e	票價|票價	↓&^¥1240<¥1050&!京都
+bricks.stat_card	Egui	3	b0a5c9664302a537	1a16948fc8cdf9b4	74adf82900b207bd	29bf149fda330b56	增加同行人數	¥3848
+bricks.stat_card	Gtk4	3	b0a5c9664302a537	1a16948fc8cdf9b4	74adf82900b207bd	29bf149fda330b56	增加同行人數	¥3848
+bricks.stat_card	Iced	3	b0a5c9664302a537	1a16948fc8cdf9b4	74adf82900b207bd	29bf149fda330b56	增加同行人數	¥3848
+bricks.stat_card	Gpui	3	b0a5c9664302a537	1a16948fc8cdf9b4	74adf82900b207bd	29bf149fda330b56	增加同行人數	¥3848
+bricks.stat_card	Tauri	3	b0a5c9664302a537	1a16948fc8cdf9b4	74adf82900b207bd	29bf149fda330b56	增加同行人數	¥3848
+bricks.number_flow	Egui	3	f0c3ddf817be2f53	64c45a14928fcb86	e640e2390af765f4	c151a23b4b89a348	增加旅客|~	¥3,848
+bricks.number_flow	Gtk4	3	f0c3ddf817be2f53	64c45a14928fcb86	e640e2390af765f4	c151a23b4b89a348	增加旅客|~	¥3,848
+bricks.number_flow	Iced	3	f0c3ddf817be2f53	64c45a14928fcb86	e640e2390af765f4	c151a23b4b89a348	增加旅客|~	¥3,848
+bricks.number_flow	Gpui	3	f0c3ddf817be2f53	64c45a14928fcb86	e640e2390af765f4	c151a23b4b89a348	增加旅客|~	¥3,848
+bricks.number_flow	Tauri	3	f0c3ddf817be2f53	64c45a14928fcb86	e640e2390af765f4	c151a23b4b89a348	增加旅客|~	¥3,848
+bricks.price_trend_card	Egui	3	e860b24e9c76e39b	c133084e69ec6480	ba1cf194cc669140	6e76fa6ab01bf668	@88,182	12/18
+bricks.price_trend_card	Gtk4	3	e860b24e9c76e39b	c133084e69ec6480	ba1cf194cc669140	6e76fa6ab01bf668	@88,182	12/18
+bricks.price_trend_card	Iced	3	e860b24e9c76e39b	c133084e69ec6480	ba1cf194cc669140	6e76fa6ab01bf668	@88,182	12/18
+bricks.price_trend_card	Gpui	3	e860b24e9c76e39b	c133084e69ec6480	ba1cf194cc669140	6e76fa6ab01bf668	@88,182	12/18
+bricks.price_trend_card	Tauri	3	e860b24e9c76e39b	c133084e69ec6480	ba1cf194cc669140	6e76fa6ab01bf668	@88,182	12/18
+bricks.progress	Egui	3	ce4ea4e341eabb82	1ea1ad87a2ccc511	d2e9a08a058689c3	8523693c138fb4e2	@49,117	¥9800
+bricks.progress	Gtk4	3	ce4ea4e341eabb82	1ea1ad87a2ccc511	d2e9a08a058689c3	8523693c138fb4e2	@49,117	¥9800
+bricks.progress	Iced	3	ce4ea4e341eabb82	1ea1ad87a2ccc511	d2e9a08a058689c3	8523693c138fb4e2	@49,117	¥9800
+bricks.progress	Gpui	3	ce4ea4e341eabb82	1ea1ad87a2ccc511	d2e9a08a058689c3	8523693c138fb4e2	@49,117	¥9800
+bricks.progress	Tauri	3	ce4ea4e341eabb82	1ea1ad87a2ccc511	d2e9a08a058689c3	8523693c138fb4e2	@49,117	¥9800
+bricks.avatar	Egui	3	3adba69ac23f0d73	28271f8bfc58a73f	8222f185a29275a0	f6f4e157ad8a95c6	線上狀態	小澄 · 離線
+bricks.avatar	Gtk4	3	3adba69ac23f0d73	28271f8bfc58a73f	8222f185a29275a0	f6f4e157ad8a95c6	線上狀態	小澄 · 離線
+bricks.avatar	Iced	3	3adba69ac23f0d73	28271f8bfc58a73f	8222f185a29275a0	f6f4e157ad8a95c6	線上狀態	小澄 · 離線
+bricks.avatar	Gpui	3	3adba69ac23f0d73	28271f8bfc58a73f	8222f185a29275a0	f6f4e157ad8a95c6	線上狀態	小澄 · 離線
+bricks.avatar	Tauri	3	3adba69ac23f0d73	28271f8bfc58a73f	8222f185a29275a0	f6f4e157ad8a95c6	線上狀態	小澄 · 離線
+bricks.badge	Egui	3	b17377994fee9570	5a5b93b2c4e893fc	01bb362db1a93d5d	705bcbed2e99a669	收藏雪山行程	已加入行程
+bricks.badge	Gtk4	3	b17377994fee9570	5a5b93b2c4e893fc	01bb362db1a93d5d	705bcbed2e99a669	收藏雪山行程	已加入行程
+bricks.badge	Iced	3	b17377994fee9570	5a5b93b2c4e893fc	01bb362db1a93d5d	705bcbed2e99a669	收藏雪山行程	已加入行程
+bricks.badge	Gpui	3	b17377994fee9570	5a5b93b2c4e893fc	01bb362db1a93d5d	705bcbed2e99a669	收藏雪山行程	已加入行程
+bricks.badge	Tauri	3	b17377994fee9570	5a5b93b2c4e893fc	01bb362db1a93d5d	705bcbed2e99a669	收藏雪山行程	已加入行程
+bricks.tag	Egui	3	cf545bda41cf3254	2edce59e2b3d243d	ff04fe63dac3a5b4	c8b29f74fd3607e7	移除 近車站	加入近車站
+bricks.tag	Gtk4	3	cf545bda41cf3254	2edce59e2b3d243d	ff04fe63dac3a5b4	c8b29f74fd3607e7	移除 近車站	加入近車站
+bricks.tag	Iced	3	cf545bda41cf3254	2edce59e2b3d243d	ff04fe63dac3a5b4	c8b29f74fd3607e7	移除 近車站	加入近車站
+bricks.tag	Gpui	3	cf545bda41cf3254	2edce59e2b3d243d	ff04fe63dac3a5b4	c8b29f74fd3607e7	移除 近車站	加入近車站
+bricks.tag	Tauri	3	cf545bda41cf3254	2edce59e2b3d243d	ff04fe63dac3a5b4	c8b29f74fd3607e7	移除 近車站	加入近車站
+bricks.timeline	Egui	3	c9780ff9012a10f9	583b362e894213de	e82d6de192b292f7	ac36255b98dd0113	最新在前	^14:00<08:30
+bricks.timeline	Gtk4	3	c9780ff9012a10f9	583b362e894213de	e82d6de192b292f7	ac36255b98dd0113	最新在前	^14:00<08:30
+bricks.timeline	Iced	3	c9780ff9012a10f9	583b362e894213de	e82d6de192b292f7	ac36255b98dd0113	最新在前	^14:00<08:30
+bricks.timeline	Gpui	3	c9780ff9012a10f9	583b362e894213de	e82d6de192b292f7	ac36255b98dd0113	最新在前	^14:00<08:30
+bricks.timeline	Tauri	3	c9780ff9012a10f9	583b362e894213de	e82d6de192b292f7	ac36255b98dd0113	最新在前	^14:00<08:30
+bricks.skeleton	Egui	3	480c3745a2e17a0f	dd385313d99494f0	5fa4e0cb39ca4be5	269a92addbe4f83d	正在載入	大阪關西
+bricks.skeleton	Gtk4	3	480c3745a2e17a0f	dd385313d99494f0	5fa4e0cb39ca4be5	269a92addbe4f83d	正在載入	大阪關西
+bricks.skeleton	Iced	3	480c3745a2e17a0f	dd385313d99494f0	5fa4e0cb39ca4be5	269a92addbe4f83d	正在載入	大阪關西
+bricks.skeleton	Gpui	3	480c3745a2e17a0f	dd385313d99494f0	5fa4e0cb39ca4be5	269a92addbe4f83d	正在載入	大阪關西
+bricks.skeleton	Tauri	3	480c3745a2e17a0f	dd385313d99494f0	5fa4e0cb39ca4be5	269a92addbe4f83d	正在載入	大阪關西
+bricks.empty_state	Egui	3	e33a9219b32da4a7	07e9e0bc4ec6a7f7	3e0036a404e73dcf	a042968b0f286996	清除搜尋	雪山 · 6 天 5 晚
+bricks.empty_state	Gtk4	3	e33a9219b32da4a7	07e9e0bc4ec6a7f7	3e0036a404e73dcf	a042968b0f286996	清除搜尋	雪山 · 6 天 5 晚
+bricks.empty_state	Iced	3	e33a9219b32da4a7	07e9e0bc4ec6a7f7	3e0036a404e73dcf	a042968b0f286996	清除搜尋	雪山 · 6 天 5 晚
+bricks.empty_state	Gpui	3	e33a9219b32da4a7	07e9e0bc4ec6a7f7	3e0036a404e73dcf	a042968b0f286996	清除搜尋	雪山 · 6 天 5 晚
+bricks.empty_state	Tauri	3	e33a9219b32da4a7	07e9e0bc4ec6a7f7	3e0036a404e73dcf	a042968b0f286996	清除搜尋	雪山 · 6 天 5 晚
+bricks.weather_card	Egui	3	062e60941188f7c2	fcabda944cb0ba11	0bcc21dbd035ffb6	beb8f39f13f9b036	週五 雨 8°	已選 週五 · 8°
+bricks.weather_card	Gtk4	3	062e60941188f7c2	fcabda944cb0ba11	0bcc21dbd035ffb6	beb8f39f13f9b036	週五 雨 8°	已選 週五 · 8°
+bricks.weather_card	Iced	3	062e60941188f7c2	fcabda944cb0ba11	0bcc21dbd035ffb6	beb8f39f13f9b036	週五 雨 8°	已選 週五 · 8°
+bricks.weather_card	Gpui	3	062e60941188f7c2	fcabda944cb0ba11	0bcc21dbd035ffb6	beb8f39f13f9b036	週五 雨 8°	已選 週五 · 8°
+bricks.weather_card	Tauri	3	062e60941188f7c2	fcabda944cb0ba11	0bcc21dbd035ffb6	beb8f39f13f9b036	週五 雨 8°	已選 週五 · 8°
+bricks.currency_swap	Egui	3	8ff19970156953f5	c04287245ae300d9	a4ab214c97a87b8e	f982e4587d6df4aa	@280,120	^日元<人民幣
+bricks.currency_swap	Gtk4	3	8ff19970156953f5	c04287245ae300d9	a4ab214c97a87b8e	f982e4587d6df4aa	@280,120	^日元<人民幣
+bricks.currency_swap	Iced	3	8ff19970156953f5	c04287245ae300d9	a4ab214c97a87b8e	f982e4587d6df4aa	@280,120	^日元<人民幣
+bricks.currency_swap	Gpui	3	8ff19970156953f5	c04287245ae300d9	a4ab214c97a87b8e	f982e4587d6df4aa	@280,120	^日元<人民幣
+bricks.currency_swap	Tauri	3	8ff19970156953f5	c04287245ae300d9	a4ab214c97a87b8e	f982e4587d6df4aa	@280,120	^日元<人民幣
+bricks.dialog	Egui	3	b7ff068782367878	c6711f325845330e	48c5f1817ff9a082	75208de69fd1734a	編輯名稱	套用
+bricks.dialog	Gtk4	3	b7ff068782367878	c6711f325845330e	48c5f1817ff9a082	75208de69fd1734a	編輯名稱	套用
+bricks.dialog	Iced	3	b7ff068782367878	c6711f325845330e	48c5f1817ff9a082	75208de69fd1734a	編輯名稱	套用
+bricks.dialog	Gpui	3	b7ff068782367878	c6711f325845330e	48c5f1817ff9a082	75208de69fd1734a	編輯名稱	套用
+bricks.dialog	Tauri	3	b7ff068782367878	c6711f325845330e	48c5f1817ff9a082	75208de69fd1734a	編輯名稱	套用
+bricks.alert_dialog	Egui	3	1c1a77095e6f496f	3777d6acb01cc57c	80590904aff0581d	93398a4a763d30ee	移除行程	確認移除
+bricks.alert_dialog	Gtk4	3	1c1a77095e6f496f	3777d6acb01cc57c	80590904aff0581d	93398a4a763d30ee	移除行程	確認移除
+bricks.alert_dialog	Iced	3	1c1a77095e6f496f	3777d6acb01cc57c	80590904aff0581d	93398a4a763d30ee	移除行程	確認移除
+bricks.alert_dialog	Gpui	3	1c1a77095e6f496f	3777d6acb01cc57c	80590904aff0581d	93398a4a763d30ee	移除行程	確認移除
+bricks.alert_dialog	Tauri	3	1c1a77095e6f496f	3777d6acb01cc57c	80590904aff0581d	93398a4a763d30ee	移除行程	確認移除
+bricks.drawer	Egui	3	7fd531d9c29ce896	222e167487158813	30ade2c9328b8145	cdee8239247d4f33	側邊編輯	套用
+bricks.drawer	Gtk4	3	7fd531d9c29ce896	222e167487158813	30ade2c9328b8145	cdee8239247d4f33	側邊編輯	套用
+bricks.drawer	Iced	3	7fd531d9c29ce896	222e167487158813	30ade2c9328b8145	cdee8239247d4f33	側邊編輯	套用
+bricks.drawer	Gpui	3	7fd531d9c29ce896	222e167487158813	30ade2c9328b8145	cdee8239247d4f33	側邊編輯	套用
+bricks.drawer	Tauri	3	7fd531d9c29ce896	222e167487158813	30ade2c9328b8145	cdee8239247d4f33	側邊編輯	套用
+bricks.popover	Egui	3	fdf6b9e79f34e118	8ee01f2fc09197ed	ce9c340b49f0c617	d37b7caea85d0581	分享設定	包含
+bricks.popover	Gtk4	3	fdf6b9e79f34e118	8ee01f2fc09197ed	ce9c340b49f0c617	d37b7caea85d0581	分享設定	包含
+bricks.popover	Iced	3	fdf6b9e79f34e118	8ee01f2fc09197ed	ce9c340b49f0c617	d37b7caea85d0581	分享設定	包含
+bricks.popover	Gpui	3	fdf6b9e79f34e118	8ee01f2fc09197ed	ce9c340b49f0c617	d37b7caea85d0581	分享設定	包含
+bricks.popover	Tauri	3	fdf6b9e79f34e118	8ee01f2fc09197ed	ce9c340b49f0c617	d37b7caea85d0581	分享設定	包含
+bricks.tooltip	Egui	1	ca2b679ad46615e0	8b5c30405d84a98a	2d3dbb0ebd7918b2	c9a13ffed49c351c	~行李額度	7 公斤
+bricks.tooltip	Gtk4	1	ca2b679ad46615e0	8b5c30405d84a98a	2d3dbb0ebd7918b2	c9a13ffed49c351c	~行李額度	7 公斤
+bricks.tooltip	Iced	1	ca2b679ad46615e0	8b5c30405d84a98a	2d3dbb0ebd7918b2	c9a13ffed49c351c	~行李額度	7 公斤
+bricks.tooltip	Gpui	1	ca2b679ad46615e0	8b5c30405d84a98a	2d3dbb0ebd7918b2	c9a13ffed49c351c	~行李額度	7 公斤
+bricks.tooltip	Tauri	1	ca2b679ad46615e0	8b5c30405d84a98a	2d3dbb0ebd7918b2	c9a13ffed49c351c	~行李額度	7 公斤
+bricks.hover_card	Egui	1	e77c533da97d95af	48e16695833f7c2c	79d1df5c42d0bed7	e23f5b0dd65f7456	~旅程顧問	旅程規劃
+bricks.hover_card	Gtk4	1	e77c533da97d95af	48e16695833f7c2c	79d1df5c42d0bed7	e23f5b0dd65f7456	~旅程顧問	旅程規劃
+bricks.hover_card	Iced	1	e77c533da97d95af	48e16695833f7c2c	79d1df5c42d0bed7	e23f5b0dd65f7456	~旅程顧問	旅程規劃
+bricks.hover_card	Gpui	1	e77c533da97d95af	48e16695833f7c2c	79d1df5c42d0bed7	e23f5b0dd65f7456	~旅程顧問	旅程規劃
+bricks.hover_card	Tauri	1	e77c533da97d95af	48e16695833f7c2c	79d1df5c42d0bed7	e23f5b0dd65f7456	~旅程顧問	旅程規劃
+bricks.floating_arrow	Egui	4	eae9a1a6cd18fc69	94c58215a7baa87a	5f57199c36e58aab	f08f7f574f97b683	右側|~查看票價	箭頭偏移
+bricks.floating_arrow	Gtk4	4	eae9a1a6cd18fc69	94c58215a7baa87a	5f57199c36e58aab	f08f7f574f97b683	右側|~查看票價	箭頭偏移
+bricks.floating_arrow	Iced	4	eae9a1a6cd18fc69	94c58215a7baa87a	5f57199c36e58aab	f08f7f574f97b683	右側|~查看票價	箭頭偏移
+bricks.floating_arrow	Gpui	4	eae9a1a6cd18fc69	94c58215a7baa87a	5f57199c36e58aab	f08f7f574f97b683	右側|~查看票價	箭頭偏移
+bricks.floating_arrow	Tauri	4	eae9a1a6cd18fc69	94c58215a7baa87a	5f57199c36e58aab	f08f7f574f97b683	右側|~查看票價	箭頭偏移
+bricks.action_sheet	Egui	3	0387cba51c7550ad	b4bf24a81b3832b0	6b9dac1ec0008bde	60d32437ce9e88e1	分享對象	工作區成員
+bricks.action_sheet	Gtk4	3	0387cba51c7550ad	b4bf24a81b3832b0	6b9dac1ec0008bde	60d32437ce9e88e1	分享對象	工作區成員
+bricks.action_sheet	Iced	3	0387cba51c7550ad	b4bf24a81b3832b0	6b9dac1ec0008bde	60d32437ce9e88e1	分享對象	工作區成員
+bricks.action_sheet	Gpui	3	0387cba51c7550ad	b4bf24a81b3832b0	6b9dac1ec0008bde	60d32437ce9e88e1	分享對象	工作區成員
+bricks.action_sheet	Tauri	3	0387cba51c7550ad	b4bf24a81b3832b0	6b9dac1ec0008bde	60d32437ce9e88e1	分享對象	工作區成員
+bricks.callout	Egui	3	8dfc296c0556ea2e	0b9f86813ba26855	5a307130f466242b	3acb7db934a59ba6	關閉 出發時間異動	!航班提早
+bricks.callout	Gtk4	3	8dfc296c0556ea2e	0b9f86813ba26855	5a307130f466242b	3acb7db934a59ba6	關閉 出發時間異動	!航班提早
+bricks.callout	Iced	3	8dfc296c0556ea2e	0b9f86813ba26855	5a307130f466242b	3acb7db934a59ba6	關閉 出發時間異動	!航班提早
+bricks.callout	Gpui	3	8dfc296c0556ea2e	0b9f86813ba26855	5a307130f466242b	3acb7db934a59ba6	關閉 出發時間異動	!航班提早
+bricks.callout	Tauri	3	8dfc296c0556ea2e	0b9f86813ba26855	5a307130f466242b	3acb7db934a59ba6	關閉 出發時間異動	!航班提早
+bricks.toast	Egui	3	e55f4e120ccba0ec	e264d3117c3c13e2	80191a66fc0ceb6f	e9dd31f853cceda9	新增通知	已加入第 1 筆
+bricks.toast	Gtk4	3	e55f4e120ccba0ec	e264d3117c3c13e2	80191a66fc0ceb6f	e9dd31f853cceda9	新增通知	已加入第 1 筆
+bricks.toast	Iced	3	e55f4e120ccba0ec	e264d3117c3c13e2	80191a66fc0ceb6f	e9dd31f853cceda9	新增通知	已加入第 1 筆
+bricks.toast	Gpui	3	e55f4e120ccba0ec	e264d3117c3c13e2	80191a66fc0ceb6f	e9dd31f853cceda9	新增通知	已加入第 1 筆
+bricks.toast	Tauri	3	e55f4e120ccba0ec	e264d3117c3c13e2	80191a66fc0ceb6f	e9dd31f853cceda9	新增通知	已加入第 1 筆
+bricks.sonner_stack	Egui	9	5cb8ae4d0bfa4446	c988fdd77360a7f7	4f73827444d05ed3	c903cf77de091362	新增通知|新增通知|新增通知	第 1 筆&第 2 筆&第 3 筆
+bricks.sonner_stack	Gtk4	9	5cb8ae4d0bfa4446	c988fdd77360a7f7	4f73827444d05ed3	c903cf77de091362	新增通知|新增通知|新增通知	第 1 筆&第 2 筆&第 3 筆
+bricks.sonner_stack	Iced	9	5cb8ae4d0bfa4446	c988fdd77360a7f7	4f73827444d05ed3	c903cf77de091362	新增通知|新增通知|新增通知	第 1 筆&第 2 筆&第 3 筆
+bricks.sonner_stack	Gpui	9	5cb8ae4d0bfa4446	c988fdd77360a7f7	4f73827444d05ed3	c903cf77de091362	新增通知|新增通知|新增通知	第 1 筆&第 2 筆&第 3 筆
+bricks.sonner_stack	Tauri	9	5cb8ae4d0bfa4446	c988fdd77360a7f7	4f73827444d05ed3	c903cf77de091362	新增通知|新增通知|新增通知	第 1 筆&第 2 筆&第 3 筆
+bricks.result	Egui	3	2703a7002178d61f	399b09a3de064d16	0a483eeec9b38d8a	c7ae5ad5134fedcb	確認行程	返回編輯
+bricks.result	Gtk4	3	2703a7002178d61f	399b09a3de064d16	0a483eeec9b38d8a	c7ae5ad5134fedcb	確認行程	返回編輯
+bricks.result	Iced	3	2703a7002178d61f	399b09a3de064d16	0a483eeec9b38d8a	c7ae5ad5134fedcb	確認行程	返回編輯
+bricks.result	Gpui	3	2703a7002178d61f	399b09a3de064d16	0a483eeec9b38d8a	c7ae5ad5134fedcb	確認行程	返回編輯
+bricks.result	Tauri	3	2703a7002178d61f	399b09a3de064d16	0a483eeec9b38d8a	c7ae5ad5134fedcb	確認行程	返回編輯
+bricks.split_pane	Egui	5	e1c50217a0d3aa1d	5c477fedd8a14959	b7e79d97c056579b	cc4f277526512ab0	@234,131>325,131	>雪線上的日出
+bricks.split_pane	Gtk4	5	e1c50217a0d3aa1d	5c477fedd8a14959	b7e79d97c056579b	cc4f277526512ab0	@234,131>325,131	>雪線上的日出
+bricks.split_pane	Iced	5	e1c50217a0d3aa1d	5c477fedd8a14959	b7e79d97c056579b	cc4f277526512ab0	@234,131>325,131	>雪線上的日出
+bricks.split_pane	Gpui	5	e1c50217a0d3aa1d	5c477fedd8a14959	b7e79d97c056579b	cc4f277526512ab0	@234,131>325,131	>雪線上的日出
+bricks.split_pane	Tauri	5	e1c50217a0d3aa1d	5c477fedd8a14959	b7e79d97c056579b	cc4f277526512ab0	@234,131>325,131	>雪線上的日出
+bricks.sortable_list	Egui	5	788cda898e1355d2	210b1f873cab5216	16a110e98c5d75c6	4f50f095e641b4ba	@480,232>480,325	^美術館<老街早餐
+bricks.sortable_list	Gtk4	5	788cda898e1355d2	210b1f873cab5216	16a110e98c5d75c6	4f50f095e641b4ba	@480,232>480,325	^美術館<老街早餐
+bricks.sortable_list	Iced	5	788cda898e1355d2	210b1f873cab5216	16a110e98c5d75c6	4f50f095e641b4ba	@480,232>480,325	^美術館<老街早餐
+bricks.sortable_list	Gpui	5	788cda898e1355d2	210b1f873cab5216	16a110e98c5d75c6	4f50f095e641b4ba	@480,232>480,325	^美術館<老街早餐
+bricks.sortable_list	Tauri	5	788cda898e1355d2	210b1f873cab5216	16a110e98c5d75c6	4f50f095e641b4ba	@480,232>480,325	^美術館<老街早餐
+bricks.carousel	Egui	3	c84335ab3ef70f4e	47dc877240beb746	5dca8df1dd0e6262	3d127e7aefd86d72	下一張	第 2 張
+bricks.carousel	Gtk4	3	c84335ab3ef70f4e	47dc877240beb746	5dca8df1dd0e6262	3d127e7aefd86d72	下一張	第 2 張
+bricks.carousel	Iced	3	c84335ab3ef70f4e	47dc877240beb746	5dca8df1dd0e6262	3d127e7aefd86d72	下一張	第 2 張
+bricks.carousel	Gpui	3	c84335ab3ef70f4e	47dc877240beb746	5dca8df1dd0e6262	3d127e7aefd86d72	下一張	第 2 張
+bricks.carousel	Tauri	3	c84335ab3ef70f4e	47dc877240beb746	5dca8df1dd0e6262	3d127e7aefd86d72	下一張	第 2 張
+bricks.transfer	Egui	6	f408f65796d1c75d	67fac6c1569687e5	d6f048d877710163	de5624a5deaa881b	古街|加入	已加入 · 3
+bricks.transfer	Gtk4	6	f408f65796d1c75d	67fac6c1569687e5	d6f048d877710163	de5624a5deaa881b	古街|加入	已加入 · 3
+bricks.transfer	Iced	6	f408f65796d1c75d	67fac6c1569687e5	d6f048d877710163	de5624a5deaa881b	古街|加入	已加入 · 3
+bricks.transfer	Gpui	6	f408f65796d1c75d	67fac6c1569687e5	d6f048d877710163	de5624a5deaa881b	古街|加入	已加入 · 3
+bricks.transfer	Tauri	6	f408f65796d1c75d	67fac6c1569687e5	d6f048d877710163	de5624a5deaa881b	古街|加入	已加入 · 3
+bricks.seat_map	Egui	6	1a0bbf45688b468e	0b71685f99b0c8dc	32b4cdc89e38f0a6	169192e1f59248f2	11C|12B	已選 2 席
+bricks.seat_map	Gtk4	6	1a0bbf45688b468e	0b71685f99b0c8dc	32b4cdc89e38f0a6	169192e1f59248f2	11C|12B	已選 2 席
+bricks.seat_map	Iced	6	1a0bbf45688b468e	0b71685f99b0c8dc	32b4cdc89e38f0a6	169192e1f59248f2	11C|12B	已選 2 席
+bricks.seat_map	Gpui	6	1a0bbf45688b468e	0b71685f99b0c8dc	32b4cdc89e38f0a6	169192e1f59248f2	11C|12B	已選 2 席
+bricks.seat_map	Tauri	6	1a0bbf45688b468e	0b71685f99b0c8dc	32b4cdc89e38f0a6	169192e1f59248f2	11C|12B	已選 2 席
+bricks.pull_refresh	Egui	3	c7e8ee843f86b057	3e1c8ede25778f68	fbe5a199e5ddb5c3	4713f5b57238a4d2	下拉或點擊更新|~	¥1850
+bricks.pull_refresh	Gtk4	3	c7e8ee843f86b057	3e1c8ede25778f68	fbe5a199e5ddb5c3	4713f5b57238a4d2	下拉或點擊更新|~	¥1850
+bricks.pull_refresh	Iced	3	c7e8ee843f86b057	3e1c8ede25778f68	fbe5a199e5ddb5c3	4713f5b57238a4d2	下拉或點擊更新|~	¥1850
+bricks.pull_refresh	Gpui	3	c7e8ee843f86b057	3e1c8ede25778f68	fbe5a199e5ddb5c3	4713f5b57238a4d2	下拉或點擊更新|~	¥1850
+bricks.pull_refresh	Tauri	3	c7e8ee843f86b057	3e1c8ede25778f68	fbe5a199e5ddb5c3	4713f5b57238a4d2	下拉或點擊更新|~	¥1850
+bricks.swipe_cell	Egui	3	afea8d6d1403946d	abcf795be89d7d19	743764c75cd0d5bb	fdb07fdc687e4fec	京都 · 嵐山	取消
+bricks.swipe_cell	Gtk4	3	afea8d6d1403946d	abcf795be89d7d19	743764c75cd0d5bb	fdb07fdc687e4fec	京都 · 嵐山	取消
+bricks.swipe_cell	Iced	3	afea8d6d1403946d	abcf795be89d7d19	743764c75cd0d5bb	fdb07fdc687e4fec	京都 · 嵐山	取消
+bricks.swipe_cell	Gpui	3	afea8d6d1403946d	abcf795be89d7d19	743764c75cd0d5bb	fdb07fdc687e4fec	京都 · 嵐山	取消
+bricks.swipe_cell	Tauri	3	afea8d6d1403946d	abcf795be89d7d19	743764c75cd0d5bb	fdb07fdc687e4fec	京都 · 嵐山	取消
+bricks.infinite_scroll	Egui	2	225a9ed7fb0b9265	c79f35e4db30a46b	08163083fe8bc1b5	cfc2043d096891d5	%	重新載入
+bricks.infinite_scroll	Gtk4	2	225a9ed7fb0b9265	c79f35e4db30a46b	08163083fe8bc1b5	cfc2043d096891d5	%	重新載入
+bricks.infinite_scroll	Iced	2	225a9ed7fb0b9265	c79f35e4db30a46b	08163083fe8bc1b5	cfc2043d096891d5	%	重新載入
+bricks.infinite_scroll	Gpui	2	225a9ed7fb0b9265	c79f35e4db30a46b	08163083fe8bc1b5	cfc2043d096891d5	%	重新載入
+bricks.infinite_scroll	Tauri	2	225a9ed7fb0b9265	c79f35e4db30a46b	08163083fe8bc1b5	cfc2043d096891d5	%	重新載入
+bricks.date_picker	Egui	3	1f1e9de99e675dc4	4e84724d9acd4e4e	fea831782f8173ba	3502cd029eb813e4	@152,190	出發日 12 月 1 日
+bricks.date_picker	Gtk4	3	1f1e9de99e675dc4	4e84724d9acd4e4e	fea831782f8173ba	3502cd029eb813e4	@152,190	出發日 12 月 1 日
+bricks.date_picker	Iced	3	1f1e9de99e675dc4	4e84724d9acd4e4e	fea831782f8173ba	3502cd029eb813e4	@152,190	出發日 12 月 1 日
+bricks.date_picker	Gpui	3	1f1e9de99e675dc4	4e84724d9acd4e4e	fea831782f8173ba	3502cd029eb813e4	@152,190	出發日 12 月 1 日
+bricks.date_picker	Tauri	3	1f1e9de99e675dc4	4e84724d9acd4e4e	fea831782f8173ba	3502cd029eb813e4	@152,190	出發日 12 月 1 日
+bricks.date_range_picker	Egui	6	456189dec7cc463e	455ee834596fee55	30d64fcb2699c8ff	0fd70cffd580738a	@152,190|@342,190	往返 12/1 – 12/4
+bricks.date_range_picker	Gtk4	6	456189dec7cc463e	455ee834596fee55	30d64fcb2699c8ff	0fd70cffd580738a	@152,190|@342,190	往返 12/1 – 12/4
+bricks.date_range_picker	Iced	6	456189dec7cc463e	455ee834596fee55	30d64fcb2699c8ff	0fd70cffd580738a	@152,190|@342,190	往返 12/1 – 12/4
+bricks.date_range_picker	Gpui	6	456189dec7cc463e	455ee834596fee55	30d64fcb2699c8ff	0fd70cffd580738a	@152,190|@342,190	往返 12/1 – 12/4
+bricks.date_range_picker	Tauri	6	456189dec7cc463e	455ee834596fee55	30d64fcb2699c8ff	0fd70cffd580738a	@152,190|@342,190	往返 12/1 – 12/4
+bricks.time_picker	Egui	3	e85868054c2ae7eb	f4f2b45229bf7f22	e1d21cfa24426bba	5f527bcf3255812c	增加小時	17:30
+bricks.time_picker	Gtk4	3	e85868054c2ae7eb	f4f2b45229bf7f22	e1d21cfa24426bba	5f527bcf3255812c	增加小時	17:30
+bricks.time_picker	Iced	3	e85868054c2ae7eb	f4f2b45229bf7f22	e1d21cfa24426bba	5f527bcf3255812c	增加小時	17:30
+bricks.time_picker	Gpui	3	e85868054c2ae7eb	f4f2b45229bf7f22	e1d21cfa24426bba	5f527bcf3255812c	增加小時	17:30
+bricks.time_picker	Tauri	3	e85868054c2ae7eb	f4f2b45229bf7f22	e1d21cfa24426bba	5f527bcf3255812c	增加小時	17:30
+bricks.card	Egui	3	9be052024e3311f5	0885e127083ec876	72007605b36998e5	0eb9591d191aa85e	增加同行人數	¥3848
+bricks.card	Gtk4	3	9be052024e3311f5	0885e127083ec876	72007605b36998e5	0eb9591d191aa85e	增加同行人數	¥3848
+bricks.card	Iced	3	9be052024e3311f5	0885e127083ec876	72007605b36998e5	0eb9591d191aa85e	增加同行人數	¥3848
+bricks.card	Gpui	3	9be052024e3311f5	0885e127083ec876	72007605b36998e5	0eb9591d191aa85e	增加同行人數	¥3848
+bricks.card	Tauri	3	9be052024e3311f5	0885e127083ec876	72007605b36998e5	0eb9591d191aa85e	增加同行人數	¥3848
+bricks.divider	Egui	3	97dc1514b677d27a	94b18b1457e995c8	66968efa03339e01	bfdc66da935855b1	直飛優先	優先直飛班次
+bricks.divider	Gtk4	3	97dc1514b677d27a	94b18b1457e995c8	66968efa03339e01	bfdc66da935855b1	直飛優先	優先直飛班次
+bricks.divider	Iced	3	97dc1514b677d27a	94b18b1457e995c8	66968efa03339e01	bfdc66da935855b1	直飛優先	優先直飛班次
+bricks.divider	Gpui	3	97dc1514b677d27a	94b18b1457e995c8	66968efa03339e01	bfdc66da935855b1	直飛優先	優先直飛班次
+bricks.divider	Tauri	3	97dc1514b677d27a	94b18b1457e995c8	66968efa03339e01	bfdc66da935855b1	直飛優先	優先直飛班次
+bricks.scroll_area	Egui	2	08e0174d26fc3726	80780c0aa943005a	6ee729da7e00708a	91e60b7277067267	%	第 14 天&!第 1 天
+bricks.scroll_area	Gtk4	2	08e0174d26fc3726	80780c0aa943005a	6ee729da7e00708a	91e60b7277067267	%	第 14 天&!第 1 天
+bricks.scroll_area	Iced	2	08e0174d26fc3726	80780c0aa943005a	6ee729da7e00708a	91e60b7277067267	%	第 14 天&!第 1 天
+bricks.scroll_area	Gpui	2	08e0174d26fc3726	80780c0aa943005a	6ee729da7e00708a	91e60b7277067267	%	第 14 天&!第 1 天
+bricks.scroll_area	Tauri	2	08e0174d26fc3726	80780c0aa943005a	6ee729da7e00708a	91e60b7277067267	%	第 14 天&!第 1 天
+bricks.color_picker	Egui	3	9720660bbff67938	86f79a60b18ea784	986e524df3791de5	a957837ac011e923	底色 · 松林	#13745F
+bricks.color_picker	Gtk4	3	9720660bbff67938	86f79a60b18ea784	986e524df3791de5	a957837ac011e923	底色 · 松林	#13745F
+bricks.color_picker	Iced	3	9720660bbff67938	86f79a60b18ea784	986e524df3791de5	a957837ac011e923	底色 · 松林	#13745F
+bricks.color_picker	Gpui	3	9720660bbff67938	86f79a60b18ea784	986e524df3791de5	a957837ac011e923	底色 · 松林	#13745F
+bricks.color_picker	Tauri	3	9720660bbff67938	86f79a60b18ea784	986e524df3791de5	a957837ac011e923	底色 · 松林	#13745F
+bricks.background_editor	Egui	3	99e451c940cad9ff	58ca2a94712875a6	6e48de349d13bc0d	5d8d5acefb7e4f8b	純色	!第二色
+bricks.background_editor	Gtk4	3	99e451c940cad9ff	58ca2a94712875a6	6e48de349d13bc0d	5d8d5acefb7e4f8b	純色	!第二色
+bricks.background_editor	Iced	3	99e451c940cad9ff	58ca2a94712875a6	6e48de349d13bc0d	5d8d5acefb7e4f8b	純色	!第二色
+bricks.background_editor	Gpui	3	99e451c940cad9ff	58ca2a94712875a6	6e48de349d13bc0d	5d8d5acefb7e4f8b	純色	!第二色
+bricks.background_editor	Tauri	3	99e451c940cad9ff	58ca2a94712875a6	6e48de349d13bc0d	5d8d5acefb7e4f8b	純色	!第二色
+bricks.image_frame	Egui	3	9770dd2fc7b09f4c	c2ec3eb659bce96c	37793b45bd8e7308	8f55236d4e910034	@461,169	水平焦點　88
+bricks.image_frame	Gtk4	3	9770dd2fc7b09f4c	c2ec3eb659bce96c	37793b45bd8e7308	8f55236d4e910034	@461,169	水平焦點　88
+bricks.image_frame	Iced	3	9770dd2fc7b09f4c	c2ec3eb659bce96c	37793b45bd8e7308	8f55236d4e910034	@461,169	水平焦點　88
+bricks.image_frame	Gpui	3	9770dd2fc7b09f4c	c2ec3eb659bce96c	37793b45bd8e7308	8f55236d4e910034	@461,169	水平焦點　88
+bricks.image_frame	Tauri	3	9770dd2fc7b09f4c	c2ec3eb659bce96c	37793b45bd8e7308	8f55236d4e910034	@461,169	水平焦點　88
+bricks.zone_container	Egui	3	1a324776ed87e537	9b1a9bf907e00899	6556fb8ceb6c2d2b	88c6c7cd979a41e1	深空	深空已同步
+bricks.zone_container	Gtk4	3	1a324776ed87e537	9b1a9bf907e00899	6556fb8ceb6c2d2b	88c6c7cd979a41e1	深空	深空已同步
+bricks.zone_container	Iced	3	1a324776ed87e537	9b1a9bf907e00899	6556fb8ceb6c2d2b	88c6c7cd979a41e1	深空	深空已同步
+bricks.zone_container	Gpui	3	1a324776ed87e537	9b1a9bf907e00899	6556fb8ceb6c2d2b	88c6c7cd979a41e1	深空	深空已同步
+bricks.zone_container	Tauri	3	1a324776ed87e537	9b1a9bf907e00899	6556fb8ceb6c2d2b	88c6c7cd979a41e1	深空	深空已同步
+bricks.block_widget	Egui	3	2e0248f5c243b95f	f1d22942f7b7d2e8	fce887ecf83cd4a8	ee9447c585a9fcdd	置頂 我的里程	^我的里程<今日票價
+bricks.block_widget	Gtk4	3	2e0248f5c243b95f	f1d22942f7b7d2e8	fce887ecf83cd4a8	ee9447c585a9fcdd	置頂 我的里程	^我的里程<今日票價
+bricks.block_widget	Iced	3	2e0248f5c243b95f	f1d22942f7b7d2e8	fce887ecf83cd4a8	ee9447c585a9fcdd	置頂 我的里程	^我的里程<今日票價
+bricks.block_widget	Gpui	3	2e0248f5c243b95f	f1d22942f7b7d2e8	fce887ecf83cd4a8	ee9447c585a9fcdd	置頂 我的里程	^我的里程<今日票價
+bricks.block_widget	Tauri	3	2e0248f5c243b95f	f1d22942f7b7d2e8	fce887ecf83cd4a8	ee9447c585a9fcdd	置頂 我的里程	^我的里程<今日票價
+bricks.hud_bar	Egui	3	229bac459fd7a800	4973f1e5909d313c	5cec7035dc7d9ad8	7ab407d5ed0e211c	@65,538	5 / 100
+bricks.hud_bar	Gtk4	3	229bac459fd7a800	4973f1e5909d313c	5cec7035dc7d9ad8	7ab407d5ed0e211c	@65,538	5 / 100
+bricks.hud_bar	Iced	3	229bac459fd7a800	4973f1e5909d313c	5cec7035dc7d9ad8	7ab407d5ed0e211c	@65,538	5 / 100
+bricks.hud_bar	Gpui	3	229bac459fd7a800	4973f1e5909d313c	5cec7035dc7d9ad8	7ab407d5ed0e211c	@65,538	5 / 100
+bricks.hud_bar	Tauri	3	229bac459fd7a800	4973f1e5909d313c	5cec7035dc7d9ad8	7ab407d5ed0e211c	@65,538	5 / 100
+bricks.minimap_radar	Egui	3	0d28940242465a7f	6ad930a8da10ca03	da14c4595b839c83	85b020a8be63a83a	@430,117	291°
+bricks.minimap_radar	Gtk4	3	0d28940242465a7f	6ad930a8da10ca03	da14c4595b839c83	85b020a8be63a83a	@430,117	291°
+bricks.minimap_radar	Iced	3	0d28940242465a7f	6ad930a8da10ca03	da14c4595b839c83	85b020a8be63a83a	@430,117	291°
+bricks.minimap_radar	Gpui	3	0d28940242465a7f	6ad930a8da10ca03	da14c4595b839c83	85b020a8be63a83a	@430,117	291°
+bricks.minimap_radar	Tauri	3	0d28940242465a7f	6ad930a8da10ca03	da14c4595b839c83	85b020a8be63a83a	@430,117	291°
+bricks.inventory_slot	Egui	6	f551839a4f123b90	e2c5e93fad60986c	42c044d9520538fb	fee11808c1827393	@280,101|@443,154	目前技能 · 滑翔
+bricks.inventory_slot	Gtk4	6	f551839a4f123b90	e2c5e93fad60986c	42c044d9520538fb	fee11808c1827393	@280,101|@443,154	目前技能 · 滑翔
+bricks.inventory_slot	Iced	6	f551839a4f123b90	e2c5e93fad60986c	42c044d9520538fb	fee11808c1827393	@280,101|@443,154	目前技能 · 滑翔
+bricks.inventory_slot	Gpui	6	f551839a4f123b90	e2c5e93fad60986c	42c044d9520538fb	fee11808c1827393	@280,101|@443,154	目前技能 · 滑翔
+bricks.inventory_slot	Tauri	6	f551839a4f123b90	e2c5e93fad60986c	42c044d9520538fb	fee11808c1827393	@280,101|@443,154	目前技能 · 滑翔
+bricks.quest_tracker	Egui	3	73c28eaa56d7033e	8aa8b40ffe0e8c48	08e140f21d20297e	107095849a945fa7	取得地圖	1 / 2
+bricks.quest_tracker	Gtk4	3	73c28eaa56d7033e	8aa8b40ffe0e8c48	08e140f21d20297e	107095849a945fa7	取得地圖	1 / 2
+bricks.quest_tracker	Iced	3	73c28eaa56d7033e	8aa8b40ffe0e8c48	08e140f21d20297e	107095849a945fa7	取得地圖	1 / 2
+bricks.quest_tracker	Gpui	3	73c28eaa56d7033e	8aa8b40ffe0e8c48	08e140f21d20297e	107095849a945fa7	取得地圖	1 / 2
+bricks.quest_tracker	Tauri	3	73c28eaa56d7033e	8aa8b40ffe0e8c48	08e140f21d20297e	107095849a945fa7	取得地圖	1 / 2
+bricks.dialogue_box	Egui	3	4b75803fc2fcfc4f	6ca528aa8c2b247c	acee19587fa1c27b	c58360cec0c809fd	海岸	白色的燈塔
+bricks.dialogue_box	Gtk4	3	4b75803fc2fcfc4f	6ca528aa8c2b247c	acee19587fa1c27b	c58360cec0c809fd	海岸	白色的燈塔
+bricks.dialogue_box	Iced	3	4b75803fc2fcfc4f	6ca528aa8c2b247c	acee19587fa1c27b	c58360cec0c809fd	海岸	白色的燈塔
+bricks.dialogue_box	Gpui	3	4b75803fc2fcfc4f	6ca528aa8c2b247c	acee19587fa1c27b	c58360cec0c809fd	海岸	白色的燈塔
+bricks.dialogue_box	Tauri	3	4b75803fc2fcfc4f	6ca528aa8c2b247c	acee19587fa1c27b	c58360cec0c809fd	海岸	白色的燈塔
+bricks.skill_hotbar	Egui	3	0fef5706f1e11620	080bb79dddf95a88	268c419554176d33	86189391c0ec2623	2  攀登	目前技能 · 攀登
+bricks.skill_hotbar	Gtk4	3	0fef5706f1e11620	080bb79dddf95a88	268c419554176d33	86189391c0ec2623	2  攀登	目前技能 · 攀登
+bricks.skill_hotbar	Iced	3	0fef5706f1e11620	080bb79dddf95a88	268c419554176d33	86189391c0ec2623	2  攀登	目前技能 · 攀登
+bricks.skill_hotbar	Gpui	3	0fef5706f1e11620	080bb79dddf95a88	268c419554176d33	86189391c0ec2623	2  攀登	目前技能 · 攀登
+bricks.skill_hotbar	Tauri	3	0fef5706f1e11620	080bb79dddf95a88	268c419554176d33	86189391c0ec2623	2  攀登	目前技能 · 攀登
+bricks.leaderboard	Egui	3	7bab1c4b01d41902	a533fc7372683bdf	6f63b5ca0a381fbe	d5164533506a32b3	@280,231	關注第 3 名
+bricks.leaderboard	Gtk4	3	7bab1c4b01d41902	a533fc7372683bdf	6f63b5ca0a381fbe	d5164533506a32b3	@280,231	關注第 3 名
+bricks.leaderboard	Iced	3	7bab1c4b01d41902	a533fc7372683bdf	6f63b5ca0a381fbe	d5164533506a32b3	@280,231	關注第 3 名
+bricks.leaderboard	Gpui	3	7bab1c4b01d41902	a533fc7372683bdf	6f63b5ca0a381fbe	d5164533506a32b3	@280,231	關注第 3 名
+bricks.leaderboard	Tauri	3	7bab1c4b01d41902	a533fc7372683bdf	6f63b5ca0a381fbe	d5164533506a32b3	@280,231	關注第 3 名
+bricks.achievement_toast	Egui	6	3fb9abc6144d229e	97b19625ee766999	ec8084290bd27307	02edff7791029db7	取得地圖|找到北方燈塔	晨霧領航
+bricks.achievement_toast	Gtk4	6	3fb9abc6144d229e	97b19625ee766999	ec8084290bd27307	02edff7791029db7	取得地圖|找到北方燈塔	晨霧領航
+bricks.achievement_toast	Iced	6	3fb9abc6144d229e	97b19625ee766999	ec8084290bd27307	02edff7791029db7	取得地圖|找到北方燈塔	晨霧領航
+bricks.achievement_toast	Gpui	6	3fb9abc6144d229e	97b19625ee766999	ec8084290bd27307	02edff7791029db7	取得地圖|找到北方燈塔	晨霧領航
+bricks.achievement_toast	Tauri	6	3fb9abc6144d229e	97b19625ee766999	ec8084290bd27307	02edff7791029db7	取得地圖|找到北方燈塔	晨霧領航
+bricks.comic_panel	Egui	3	a1d6d08305946c52	814dc76fe161a38e	3cacd6f6a2069146	0ec258e6c1c4e6f4	入夜	極光出現在山脊上
+bricks.comic_panel	Gtk4	3	a1d6d08305946c52	814dc76fe161a38e	3cacd6f6a2069146	0ec258e6c1c4e6f4	入夜	極光出現在山脊上
+bricks.comic_panel	Iced	3	a1d6d08305946c52	814dc76fe161a38e	3cacd6f6a2069146	0ec258e6c1c4e6f4	入夜	極光出現在山脊上
+bricks.comic_panel	Gpui	3	a1d6d08305946c52	814dc76fe161a38e	3cacd6f6a2069146	0ec258e6c1c4e6f4	入夜	極光出現在山脊上
+bricks.comic_panel	Tauri	3	a1d6d08305946c52	814dc76fe161a38e	3cacd6f6a2069146	0ec258e6c1c4e6f4	入夜	極光出現在山脊上
+bricks.speech_bubble	Egui	3	35525c3a865a2cbe	a4dc1391053c76b2	5efbbd85f522dca1	b2691cc908ec2853	入夜	快看北邊
+bricks.speech_bubble	Gtk4	3	35525c3a865a2cbe	a4dc1391053c76b2	5efbbd85f522dca1	b2691cc908ec2853	入夜	快看北邊
+bricks.speech_bubble	Iced	3	35525c3a865a2cbe	a4dc1391053c76b2	5efbbd85f522dca1	b2691cc908ec2853	入夜	快看北邊
+bricks.speech_bubble	Gpui	3	35525c3a865a2cbe	a4dc1391053c76b2	5efbbd85f522dca1	b2691cc908ec2853	入夜	快看北邊
+bricks.speech_bubble	Tauri	3	35525c3a865a2cbe	a4dc1391053c76b2	5efbbd85f522dca1	b2691cc908ec2853	入夜	快看北邊
+bricks.character_card	Egui	3	6759f6e1f75dd164	2019200040ba13ca	87226e195a634f04	150b017b53bb3f21	星澤	##星澤
+bricks.character_card	Gtk4	3	6759f6e1f75dd164	2019200040ba13ca	87226e195a634f04	150b017b53bb3f21	星澤	##星澤
+bricks.character_card	Iced	3	6759f6e1f75dd164	2019200040ba13ca	87226e195a634f04	150b017b53bb3f21	星澤	##星澤
+bricks.character_card	Gpui	3	6759f6e1f75dd164	2019200040ba13ca	87226e195a634f04	150b017b53bb3f21	星澤	##星澤
+bricks.character_card	Tauri	3	6759f6e1f75dd164	2019200040ba13ca	87226e195a634f04	150b017b53bb3f21	星澤	##星澤

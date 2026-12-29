@@ -1,4 +1,6 @@
 //! 原生元件圖鑑可單獨啟動，不需要設定工作台。
+#[path = "review/geometry.rs"]
+mod geometry;
 // 命令列工具直接使用元件庫的圖鑑實作，關閉預設功能時也能建立完整專案。
 #[path = "../src/catalog.rs"]
 pub mod catalog_ui;
@@ -6,6 +8,8 @@ pub mod catalog_ui;
 mod check;
 #[path = "catalog_ui/project.rs"]
 mod project;
+#[path = "catalog_ui/search_previews.rs"]
+mod search_previews;
 use catalog_ui::Catalog;
 use rust_ui_bricks::prelude::*;
 
@@ -31,6 +35,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if flag == "--check" && args.len() == 0 {
             return check::verify();
         }
+        if flag == "--search-previews" && args.len() == 1 {
+            let dir = std::path::PathBuf::from(args.next().ok_or("請指定新目錄")?);
+            return search_previews::render(&dir);
+        }
         let id = if flag == "--export" && args.len() == 1 {
             let path = std::path::PathBuf::from(args.next().ok_or("請指定新路徑")?);
             return Ok(catalog_ui::export(&path)?);
@@ -41,7 +49,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             args.next()
         } else {
             return Err(
-                "請使用 --new 範本 新目錄、--check、--export 目錄、--open 元件鍵 或 --capture 圖片路徑 [元件鍵]"
+                "請使用 --new 範本 新目錄、--check、--export 目錄、--open 元件鍵、--search-previews 新目錄 或 --capture 圖片路徑 [元件鍵]"
                     .into(),
             );
         };
@@ -132,6 +140,7 @@ fn project_is_standalone() -> Result<(), Box<dyn std::error::Error>> {
         "quick-start",
         "dates",
         "preferences",
+        "remote",
         "bento-start",
         "settings",
         "records",
@@ -155,8 +164,30 @@ fn project_is_standalone() -> Result<(), Box<dyn std::error::Error>> {
             manifest.contains("default-features = false"),
             matches!(
                 template,
-                "quick-start" | "dates" | "preferences" | "bento-start"
+                "quick-start" | "dates" | "preferences" | "remote" | "bento-start"
             )
+        );
+    }
+    // 同一個目錄名搭配不同的單件或組合鍵，產生的套件名稱都必須合法且唯一。
+    for entry in catalog_ui::entries() {
+        let parent = tmp.path().join(entry.id);
+        std::fs::create_dir(&parent)?;
+        let app = parent.join("my-app");
+        project::create(entry.id, &app)?;
+        let manifest = std::fs::read_to_string(app.join("Cargo.toml"))?;
+        let package = manifest
+            .lines()
+            .find_map(|line| line.strip_prefix("name = "))
+            .ok_or("缺少元件套件名稱")?;
+        let name = package.trim_matches('"');
+        assert!(name.starts_with("bricks-") && name.ends_with("-my-app"));
+        assert!(
+            name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'),
+            "{name}"
+        );
+        assert!(
+            packages.insert(package.to_owned()),
+            "元件輸出檔名重複 {name}"
         );
     }
     // 同一範本建立多份中文目錄時也必須保留各自的輸出。

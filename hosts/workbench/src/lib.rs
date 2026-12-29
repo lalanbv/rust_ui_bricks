@@ -3,7 +3,7 @@ mod choice;
 mod detail;
 pub use detail::{CopyResult, Detail, DetailId, RecordWalk, RowEvent, RowIntent, RowKey};
 mod filters;
-pub use filters::RecordStationEvent;
+pub use filters::{RecordRefinement, RecordStationEvent};
 mod lifetime;
 mod page_size;
 pub use page_size::{NumberStep, PageSizeChange, PageSizeControl, PageSizeWalk};

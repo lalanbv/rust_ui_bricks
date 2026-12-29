@@ -67,21 +67,30 @@ impl SettingsCenter {
     }
     /// <summary>設定頁的導覽與內容同步預覽。返回後才採用成功寫入的版本。</summary>
     pub fn preview_palette(&self) -> Colors {
-        let d = self.draft();
-        Colors::brand(d.brand, d.mode).with_surface(d.surface, d.radius, d.density)
+        colors(self.draft())
     }
     /// <summary>將已保存的明暗模式、品牌色、材質與版面帶回一般元件。</summary>
     pub fn palette(&self) -> Colors {
-        let saved = self.saved();
-        Colors::brand(saved.brand, saved.mode).with_surface(
-            saved.surface,
-            saved.radius,
-            saved.density,
-        )
+        colors(self.saved())
     }
 }
 
+/// <summary>草稿和已儲存的版本沿用相同的參數投影。切換到其他材質時先保留玻璃值。</summary>
+fn colors(d: &WorkspaceSettings) -> Colors {
+    let mut t = Colors::brand(d.brand, d.mode).with_surface(d.surface, d.radius, d.density);
+    t.glass = d.glass;
+    t
+}
+
+#[derive(Default)]
+pub(super) struct Lookup {
+    pub query: String,
+    scope: usize,
+}
+
 pub(super) struct Page<'a> {
+    pub lookup: &'a mut Lookup,
+    pub lookup_id: Id,
     pub data: &'a Workbench,
     pub view: &'a BricksUi<'a>,
     pub embedded: bool,
@@ -94,6 +103,7 @@ pub(super) struct Page<'a> {
 }
 #[derive(Default)]
 pub(super) struct Events {
+    pub glass: Option<crate::GlassStyle>,
     pub command: Option<Action>,
     pub commands: bool,
     pub back: bool,
@@ -101,6 +111,7 @@ pub(super) struct Events {
     pub focus: Option<Id>,
     pub trigger: Option<(MountId, Response)>,
     pub field: Option<Response>,
+    pub lookup: Option<Response>,
     pub station: Option<Response>,
 }
 
@@ -246,7 +257,7 @@ fn sample(ui: &mut View<'_>, page: &Page<'_>, content: &SettingsPage) {
     let font = sized(ui.ui, 13., true);
     // 使用正式卡片元件，讓草稿依照同一個材質輪廓、陰影及密度繪製。
     ui.styled(t, |ui| {
-        ui.card("surface-preview", |sample| {
+        let contents = |sample: &mut View<'_>| {
             let ui = sample.native();
             ui.set_min_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
@@ -268,8 +279,136 @@ fn sample(ui: &mut View<'_>, page: &Page<'_>, content: &SettingsPage) {
                     }
                 });
             });
-        })
+        };
+        if t.cards.material == bricks_tokens::SurfaceStyle::Glass {
+            ui.glass_panel("surface-preview", draft.glass, None, contents);
+        } else {
+            ui.card("surface-preview", contents);
+        }
     });
+}
+
+/// <summary>依實際選項、欄位名稱和常用關鍵字篩出可編輯分區。站名搜尋不受下方站點編輯器的暫時結果限制。</summary>
+fn find_sections(
+    body: &mut View<'_>,
+    page: &mut Page<'_>,
+    content: &SettingsPage,
+    out: &mut Events,
+) -> [bool; 5] {
+    use bricks_components::{SearchAction, SearchCounts, apps::STATIONS};
+    let id = page.lookup_id;
+    let lookup = &mut page.lookup;
+    let ctx = body.ui.ctx().clone();
+    if !page.data.overlay_open()
+        && !page.data.settings.form.is_composing()
+        && ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::F))
+    {
+        ctx.memory_mut(|m| m.request_focus(id));
+    }
+    let scopes = ["全部", "工作區", "外觀", "版面"];
+    let mut visible = [false; 5];
+    let bar = body;
+    let width = bar.ui.available_width();
+    let wide = width >= 565.;
+    let field_width = if wide { width - 310. } else { width };
+    bar.ui.horizontal_wrapped(|row| {
+        row.spacing_mut().item_spacing = vec2(8., 6.);
+        let reserve = if lookup.query.is_empty() { 0. } else { 90. };
+        row.allocate_ui_with_layout(
+            vec2(field_width - reserve, 40.),
+            egui::Layout::top_down(egui::Align::Min),
+            |slot| {
+                let mut editor = View::using(slot, bar.theme, bar.t);
+                let input = page.composition.edit(&ctx, id, &mut lookup.query, |text| {
+                    editor.input_response(id, "搜尋設定、選項或關鍵字", text, false)
+                });
+                ctx.accesskit_node_builder(id, |node| node.set_label("搜尋設定"));
+                if input.gained_focus() {
+                    input.scroll_to_me(Some(egui::Align::Min));
+                }
+                out.lookup = Some(input);
+            },
+        );
+        if reserve > 0.
+            && View::using(row, bar.theme, bar.t)
+                .toolbar_button("清空欄位", 82., false, true)
+                .clicked()
+        {
+            page.composition.cancel();
+            lookup.query.clear();
+            ctx.memory_mut(|m| m.request_focus(id));
+        }
+        row.allocate_ui_with_layout(
+            vec2(if wide { 290. } else { width }, 40.),
+            egui::Layout::top_down(egui::Align::Min),
+            |slot| {
+                View::using(slot, bar.theme, bar.t).segments(&scopes, &mut lookup.scope);
+            },
+        );
+    });
+    let mut counts = SearchCounts::<1>::default();
+    let includes = |group: &Group, word: &str| {
+        group.title.contains(word) || group.controls.iter().any(|c| c.label.contains(word))
+    };
+    for (index, scope) in [1, 3, 2, 2, 2].into_iter().enumerate() {
+        let found = lookup.query.split_whitespace().all(|term| match index {
+            0 => {
+                "工作區 名稱 取件站 地區".contains(term)
+                    || STATIONS
+                        .iter()
+                        .any(|s| s.label.contains(term) || s.secondary.contains(term))
+            }
+            1 => {
+                "版面細節 圓角 間距 密度".contains(term)
+                    || includes(&content.radius, term)
+                    || includes(&content.spacing, term)
+            }
+            2 => {
+                "外觀 品牌 主題 明暗 深色 淺色".contains(term)
+                    || includes(&content.brands, term)
+                    || content.mode.label.contains(term)
+            }
+            3 => "外觀 卡片 材質 預覽 液態玻璃 霧面 清透 不透明度 減少透明度 背景模糊 邊緣折射 品牌染色 高光強度".contains(term) || includes(&content.materials, term),
+            _ => "外觀 程式與元件配色 色票 色碼 複製".contains(term),
+        });
+        visible[index] = counts.record(found, [lookup.scope == 0 || lookup.scope == scope]);
+    }
+    if counts.visible() == 0 {
+        if let Some(action) = bar.card("settings-empty", |ui| {
+            ui.recovery_labels(id, "沒有相符設定", &counts, "區", |_| {
+                "搜尋全部設定".into()
+            })
+        }) {
+            if action != SearchAction::ClearQuery {
+                lookup.scope = 0;
+            }
+            if matches!(action, SearchAction::ClearQuery | SearchAction::Reset) {
+                page.composition.cancel();
+                lookup.query.clear();
+            }
+        }
+    } else if counts.visible() < visible.len() {
+        let mut message = format!("找到 {} 個設定區塊", counts.visible());
+        let word = lookup.query.trim();
+        if !word.is_empty() {
+            for (i, group) in [
+                (0, &content.stations),
+                (2, &content.brands),
+                (3, &content.materials),
+            ] {
+                if visible[i] {
+                    for option in &group.controls {
+                        if option.label.contains(word) {
+                            message.push_str("  ·  ");
+                            message.push_str(&option.label);
+                        }
+                    }
+                }
+            }
+        }
+        bar.note(&message);
+    }
+    visible
 }
 
 /// <summary>工作區、外觀、材質和幾何選項共用展廳的自動分欄與卡片。每幀只送出一次操作。</summary>
@@ -286,15 +425,7 @@ pub(super) fn draw(
     let material = &content.materials;
     let dark = page.data.settings.draft.mode == ThemeMode::Dark;
     let mut theme = if dark { Theme::Midnight } else { Theme::Frost };
-    let t = Colors::brand(
-        page.data.settings.draft.brand,
-        page.data.settings.draft.mode,
-    )
-    .with_surface(
-        page.data.settings.draft.surface,
-        page.data.settings.draft.radius,
-        page.data.settings.draft.density,
-    );
+    let t = colors(&page.data.settings.draft);
     let inset = if ctx.content_rect().width() < 500. {
         12
     } else {
@@ -316,134 +447,166 @@ pub(super) fn draw(
             row.ui.spacing_mut().item_spacing.y = 6.;
             header(&mut row, &page, &content, &mut out);
         });
-    egui::CentralPanel::default()
-        .frame(Frame::NONE.fill(t.bg).inner_margin(inset))
-        .show(ctx, |ui| {
-            if locked {
-                ui.disable();
-            }
-            let parent_width = ui.available_width();
-            egui::ScrollArea::vertical()
-                .id_salt("settings-content")
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    let mut body = View::using(ui, &mut theme, t);
-                    if !page.data.notice.is_empty() && page.data.notice != error {
-                        let ink = if page.data.error { t.danger } else { t.ok };
-                        body.typography(&page.data.notice, 13., true, ink);
+    t.central_panel(ctx, inset, |ui| {
+        if locked {
+            ui.disable();
+        }
+        let parent_width = ui.available_width();
+        egui::ScrollArea::vertical()
+            .id_salt("settings-content")
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                let mut body = View::using(ui, &mut theme, t);
+                if !page.data.notice.is_empty() && page.data.notice != error {
+                    let ink = if page.data.error { t.danger } else { t.ok };
+                    body.typography(&page.data.notice, 13., true, ink);
+                }
+                let visible = find_sections(&mut body, &mut page, &content, &mut out);
+                if !visible[0] && !error.is_empty() {
+                    // 篩選可能隱藏無效的欄位，仍應解釋為何不能儲存，並提供返回入口。
+                    body.typography(error, 13., true, t.danger);
+                    if body
+                        .toolbar_button("返回工作區修正", 138., false, true)
+                        .clicked()
+                    {
+                        *page.lookup = Lookup::default();
+                        ctx.memory_mut(|m| m.request_focus(page.main_id));
+                        ctx.request_repaint();
                     }
-                    // 並排時配色跟在材質後方，收成一欄時讓材質維持在捲動底部。
+                }
+                // 並排時配色跟在材質後方，收成一欄時讓材質維持在捲動底部。
+                let mut sections = |index: usize, columns: usize, col: &mut View<'_>| {
+                    let palette_column = usize::from(columns > 1);
+                    if index == 0 {
+                        if visible[0] {
+                            col.card("workspace", |ui| {
+                                ui.section(Icon::Office, SettingsPage::WORKSPACE);
+                                ui.ui.spacing_mut().item_spacing.y = 8.;
+                                out.field = Some(page.composition.edit(
+                                    ctx,
+                                    page.main_id,
+                                    page.name,
+                                    |v| {
+                                        ui.validated_input(
+                                            page.main_id,
+                                            page.data.field_label(),
+                                            "輸入工作區名稱",
+                                            v,
+                                            crate::FieldFeedback {
+                                                required,
+                                                warning,
+                                                error,
+                                                announce: page.data.error && !error.is_empty(),
+                                                ..Default::default()
+                                            },
+                                        )
+                                    },
+                                ));
+                                out.station = Some(page.composition.edit(
+                                    ctx,
+                                    page.station_id,
+                                    page.station,
+                                    |v| {
+                                        field(
+                                            ui,
+                                            page.station_id,
+                                            SettingsPage::SEARCH,
+                                            SettingsPage::HINT,
+                                            v,
+                                            false,
+                                        )
+                                    },
+                                ));
+                                ui.typography(&stations.title, 13., true, t.dim);
+                                tiles(ui, &page, stations, 1, &mut out);
+                            });
+                        }
+                        if visible[1] {
+                            col.card("geometry", |ui| {
+                                ui.section(Icon::Settings, SettingsPage::GEOMETRY);
+                                ui.ui.spacing_mut().item_spacing.y = 6.;
+                                for group in [&content.radius, &content.spacing] {
+                                    ui.note(&group.title);
+                                    choices(ui, &mut page, &group.controls, &mut out);
+                                }
+                            });
+                        }
+                    } else {
+                        if visible[2] {
+                            col.card("brand", |ui| {
+                                let w = (ui.ui.available_width() - 120.).max(105.);
+                                ui.ui.horizontal_wrapped(|row| {
+                                    let mut fitting = View {
+                                        ui: row,
+                                        theme: ui.theme,
+                                        t,
+                                    };
+                                    fitting.ui.allocate_ui_with_layout(
+                                        vec2(w, 26.),
+                                        egui::Layout::top_down(egui::Align::Min),
+                                        |slot| {
+                                            View {
+                                                ui: slot,
+                                                theme: fitting.theme,
+                                                t,
+                                            }
+                                            .section(Icon::Tiles, &brand.title);
+                                        },
+                                    );
+                                    choices(
+                                        &mut fitting,
+                                        &mut page,
+                                        std::slice::from_ref(&content.mode),
+                                        &mut out,
+                                    );
+                                });
+                                tiles(ui, &page, brand, 4, &mut out);
+                            });
+                        }
+                        if visible[3] {
+                            col.card("surface", |ui| {
+                                ui.section(Icon::Layout, &material.title);
+                                tiles(ui, &page, material, 4, &mut out);
+                                sample(ui, &page, &content);
+                                if t.cards.material == bricks_tokens::SurfaceStyle::Glass {
+                                    let mut glass = t.glass;
+                                    if ui.glass_editor(&mut glass) {
+                                        out.glass = Some(glass);
+                                    }
+                                }
+                            });
+                        }
+                    }
+                    if index == palette_column && visible[4] {
+                        col.card("palette", |ui| {
+                            ui.ui.spacing_mut().item_spacing.y = 8.;
+                            ui.toolbar(|bar| {
+                                bar.typography("程式與元件配色", 16., true, t.text);
+                                bar.copy_button(
+                                    "複製配色程式碼",
+                                    &format!("let palette = {};", t.preset_code()),
+                                );
+                            });
+                            ui.note("點色票複製色碼。儲存設定後，所有頁面會套用這組配色。");
+                            ui.palette_strip();
+                        });
+                    }
+                };
+                if visible.iter().all(|v| *v) {
                     body.weighted_grid_in(
                         "preferences",
                         &SettingsPage::WEIGHTS,
                         280,
                         parent_width,
                         grid,
-                        |index, columns, col| {
-                            let palette_column = usize::from(columns > 1);
-                            if index == 0 {
-                                col.card("workspace", |ui| {
-                                    ui.section(Icon::Office, SettingsPage::WORKSPACE);
-                                    ui.ui.spacing_mut().item_spacing.y = 8.;
-                                    out.field = Some(page.composition.edit(
-                                        ctx,
-                                        page.main_id,
-                                        page.name,
-                                        |v| {
-                                            ui.validated_input(
-                                                page.main_id,
-                                                page.data.field_label(),
-                                                "輸入工作區名稱",
-                                                v,
-                                                crate::FieldFeedback {
-                                                    required,
-                                                    warning,
-                                                    error,
-                                                    announce: page.data.error && !error.is_empty(),
-                                                    ..Default::default()
-                                                },
-                                            )
-                                        },
-                                    ));
-                                    out.station = Some(page.composition.edit(
-                                        ctx,
-                                        page.station_id,
-                                        page.station,
-                                        |v| {
-                                            field(
-                                                ui,
-                                                page.station_id,
-                                                SettingsPage::SEARCH,
-                                                SettingsPage::HINT,
-                                                v,
-                                                false,
-                                            )
-                                        },
-                                    ));
-                                    ui.typography(&stations.title, 13., true, t.dim);
-                                    tiles(ui, &page, stations, 1, &mut out);
-                                });
-                                col.card("geometry", |ui| {
-                                    ui.section(Icon::Settings, SettingsPage::GEOMETRY);
-                                    ui.ui.spacing_mut().item_spacing.y = 6.;
-                                    for group in [&content.radius, &content.spacing] {
-                                        ui.note(&group.title);
-                                        choices(ui, &mut page, &group.controls, &mut out);
-                                    }
-                                });
-                            } else {
-                                col.card("brand", |ui| {
-                                    let w = (ui.ui.available_width() - 120.).max(105.);
-                                    ui.ui.horizontal_wrapped(|row| {
-                                        let mut fitting = View {
-                                            ui: row,
-                                            theme: ui.theme,
-                                            t,
-                                        };
-                                        fitting.ui.allocate_ui_with_layout(
-                                            vec2(w, 26.),
-                                            egui::Layout::top_down(egui::Align::Min),
-                                            |slot| {
-                                                View {
-                                                    ui: slot,
-                                                    theme: fitting.theme,
-                                                    t,
-                                                }
-                                                .section(Icon::Tiles, &brand.title);
-                                            },
-                                        );
-                                        choices(
-                                            &mut fitting,
-                                            &mut page,
-                                            std::slice::from_ref(&content.mode),
-                                            &mut out,
-                                        );
-                                    });
-                                    tiles(ui, &page, brand, 4, &mut out);
-                                });
-                                col.card("surface", |ui| {
-                                    ui.section(Icon::Layout, &material.title);
-                                    tiles(ui, &page, material, 4, &mut out);
-                                    sample(ui, &page, &content);
-                                });
-                            }
-                            if index == palette_column {
-                                col.card("palette", |ui| {
-                                    ui.ui.spacing_mut().item_spacing.y = 8.;
-                                    ui.toolbar(|bar| {
-                                        bar.typography("程式與元件配色", 16., true, t.text);
-                                        bar.copy_button(
-                                            "複製配色程式碼",
-                                            &format!("let palette = {};", t.preset_code()),
-                                        );
-                                    });
-                                    ui.note("點色票複製色碼。儲存設定後，所有頁面會套用這組配色。");
-                                    ui.palette_strip();
-                                });
-                            }
-                        },
+                        sections,
                     );
-                });
-        });
+                } else {
+                    // 只有一類命中時不保留空白欄。仍使用相同控制項和草稿。
+                    sections(0, 2, &mut body);
+                    sections(1, 2, &mut body);
+                }
+            });
+    });
     out
 }

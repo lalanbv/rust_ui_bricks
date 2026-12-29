@@ -12,7 +12,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / "target" / "rust-ui-bricks"
-NAME = "rust-ui-bricks-0.1.0-macos-arm64"
+NAME = "rust-ui-bricks-0.2.0-macos-arm64"
 TITLE = "Rust UI Bricks（鏽磚）"
 BINARY = "rust-ui-bricks"
 
@@ -58,7 +58,7 @@ def bundle(stage, title):
         "CFBundleName": title, "CFBundleDisplayName": title,
         "CFBundleExecutable": binary, "CFBundleIconFile": "RustUIBricks.icns",
         "CFBundleIdentifier": "dev.rust-ui-bricks.desktop",
-        "CFBundleVersion": "1", "CFBundleShortVersionString": "0.1.0",
+        "CFBundleVersion": "2", "CFBundleShortVersionString": "0.2.0",
         "CFBundlePackageType": "APPL", "NSHighResolutionCapable": True,
         "CFBundleDevelopmentRegion": "zh-Hant",
     }
@@ -100,6 +100,7 @@ def main():
             "上下鍵選取命令。Tab 在搜尋、目前可用的結果與關閉之間循環，Shift+Tab 反向切換。\n"
             "工作台可拖曳卡片，也可聚焦標題後用空白鍵取放、方向鍵移動。按 ⌘S 才會儲存。\n"
             "設定和工作台沿用 ~/.rust-ui-bricks 內的 settings.json 和 board-journey.json。\n"
+            "搜尋「液態玻璃」可試調五項參數。在設定中心的表面材質選擇玻璃並儲存，即可套用到工作區。\n"
             "在圖鑑搜尋資料表、分頁或工作區入口即可個別取用。\n"
             "在元件圖鑑搜尋元件並複製完整程式碼。在範例工作台試用空間預約、旅程偏好、日期和材質。\n"
             "機票、附件與預約只作本機示範。程式使用 egui 0.33.3，只有本機臨時簽章，未經 Apple 公證。\n"
@@ -116,7 +117,7 @@ def main():
             # 除了畫面尺寸，逐頁對比解壓後的實際畫面，防止所有路徑誤開同一頁。
             for narrow in (False, True):
                 seen = set()
-                for page in ("home","board","bricks.data_table","bricks.combobox","settings","catalog","vector","bricks.account","bricks.combo.flight","dashboard","preferences","dates","surfaces","bricks.seat_map"):
+                for page in ("home","board","records","remote","bricks.glass","bricks.data_table","bricks.combobox","settings","catalog","vector","bricks.account","bricks.combo.flight","dashboard","preferences","dates","surfaces","bricks.seat_map"):
                     shot = Path(extracted) / (page + ".png")
                     flag = "--capture-narrow" if narrow else "--capture-page"
                     subprocess.run([executable,flag,page,shot],check=True,timeout=30)

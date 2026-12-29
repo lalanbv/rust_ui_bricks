@@ -152,12 +152,37 @@ impl View<'_> {
     }
     /// <summary>帶圖示的區段小標題，和導覽列採用同一組圖示。</summary>
     pub fn section(&mut self, icon: crate::Icon, label: &str) {
-        self.block("section", 0., 26., |s, w| {
-            icon.draw(s, 9, 13, s.t.blue);
-            s.leading((26, 0, w - 26, 26), label, 16., true, s.t.text);
+        // 先用實際字型和可用欄寬量測。排序摘要、已選條件及大字模式都可自然增高。
+        let font = sized(self.ui, 16.5 * self.control_appearance().scale, true);
+        let width = (self.ui.available_width().floor() - 37.).max(1.);
+        let ink = self.t.text;
+        let mut text = self
+            .ui
+            .painter()
+            .layout(label.to_owned(), font.clone(), ink, width);
+        // 摘要過長時優先保留完整的日期、時段和人數，避免把「3 人」的單位擠到下一行。
+        if text.rows.len() > 1
+            && let Some((title, details)) = label.split_once(" · ")
+        {
+            text = self
+                .ui
+                .painter()
+                .layout(format!("{title}\n{details}"), font, ink, width);
+        }
+        let height = text.size().y.max(30.);
+        self.block("section", 0., height, |s, _| {
+            s.tile(
+                (0, 1, 28, 28),
+                s.t.cards.control_radius(8),
+                s.t.chosen,
+                CLEAR,
+            );
+            icon.draw(s, 14, 15, s.t.marked);
+            let y = (height - text.size().y) * 0.5;
+            s.ui.painter().galley(s.origin + vec2(37., y), text, ink);
         });
     }
-    /// <summary>工具列中的標題、狀態點與可選返回操作。預留右側按鈕空間，窄版先收起狀態文字。</summary>
+    /// <summary>工具列中的標題、狀態點與可選返回操作。預留右側按鈕空間，窄版讓狀態文字排到次行。</summary>
     pub fn page_title(
         &mut self,
         width: f32,
@@ -178,7 +203,8 @@ impl View<'_> {
         };
         let w = w.floor() as i32;
         if embedded {
-            s.path(&[(17, 11), (10, 18), (17, 25)], 1.9, t.blue);
+            s.tile((0, 3, 30, 30), t.cards.control_radius(9), t.chosen, CLEAR);
+            s.path(&[(18, 11), (11, 18), (18, 25)], 1.9, t.marked);
         } else {
             crate::Icon::Layers.draw(s, 14, 18, t.blue);
         }
@@ -186,10 +212,30 @@ impl View<'_> {
         let end = (46 + title.chars().count() as i32 * 20)
             .clamp(126, 236)
             .min(w);
-        s.leading((36, 0, (end - 33).max(1), 36), title, 19., true, t.text);
-        if w > end + 85 && !status.is_empty() {
-            s.dot(end + 9, 18, 3., if dirty { t.blue } else { t.ok });
-            s.leading((end + 18, 0, w - end - 18, 36), status, 12., false, t.dim);
+        // 兩個欄位放不下時，把狀態移到標題下方，不能只留下帳戶名稱後的分隔符。
+        let status_width =
+            s.ui.painter()
+                .layout_no_wrap(status.to_owned(), sized(s.ui, 12., false), t.dim)
+                .size()
+                .x
+                .ceil() as i32;
+        let stacked = !status.is_empty() && w < end + 20 + status_width;
+        let dot = if dirty { t.blue } else { t.ok };
+        if stacked {
+            s.leading((36, 0, (w - 36).max(1), 20), title, 16., true, t.text);
+            s.dot(40, 28, 2.5, dot);
+            s.leading((48, 20, (w - 48).max(1), 16), status, 12., false, t.dim);
+            // 自訂工作區名稱長於第二行時，指標也能查閱完整名稱。
+            if status_width > w - 48 {
+                s.ui.interact(rect, s.ui.id().with("page-status"), Sense::hover())
+                    .on_hover_text(status);
+            }
+        } else {
+            s.leading((36, 0, (end - 33).max(1), 36), title, 19., true, t.text);
+            if !status.is_empty() {
+                s.dot(end + 9, 18, 3., dot);
+                s.leading((end + 18, 0, w - end - 18, 36), status, 12., false, t.dim);
+            }
         }
         embedded && s.click((0, 0, end, 36), "返回上一頁")
     }
@@ -202,16 +248,59 @@ impl View<'_> {
         enabled: bool,
     ) -> Response {
         let t = self.t;
-        let color = if primary { t.on } else { t.text };
+        let color = if !enabled {
+            t.dim
+        } else if primary {
+            t.on
+        } else {
+            t.text
+        };
         let font = sized(self.ui, 13., true);
         let button = egui::Button::new(egui::RichText::new(label).font(font).color(color))
             .min_size(vec2(width, 34.))
             .corner_radius(t.cards.control_radius(12))
-            .fill(if primary { t.blue } else { t.faint })
-            .stroke(Stroke::new(1_f32, if primary { t.blue } else { t.border }));
-        self.ui.add_enabled(enabled, |ui: &mut egui::Ui| {
+            .fill(if !enabled {
+                t.neutral
+            } else if primary {
+                t.blue
+            } else {
+                t.paper
+            })
+            .stroke(Stroke::new(
+                1_f32,
+                if !enabled {
+                    t.line
+                } else if primary {
+                    t.blue
+                } else {
+                    t.border
+                },
+            ));
+        let response = self.ui.add_enabled(enabled, |ui: &mut egui::Ui| {
             ui.add_sized(vec2(width, 34.), button)
-        })
+        });
+        // 原生按鈕指定底色後要自行補足懸停、按下和鍵盤焦點，保持按鈕尺寸不變。
+        if response.enabled() && (response.hovered() || response.is_pointer_button_down_on()) {
+            let opacity = if response.is_pointer_button_down_on() {
+                0.16
+            } else {
+                0.07
+            };
+            self.ui.painter().rect_filled(
+                response.rect,
+                t.cards.control_radius(12),
+                if primary { t.on } else { t.blue }.gamma_multiply(opacity),
+            );
+        }
+        if response.has_focus() {
+            self.ui.painter().rect_stroke(
+                response.rect.expand(2.),
+                t.cards.control_radius(12) + 2,
+                Stroke::new(2_f32, t.focus_ink()),
+                StrokeKind::Outside,
+            );
+        }
+        response
     }
 }
 

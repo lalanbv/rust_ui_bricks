@@ -1,5 +1,9 @@
 # Rust UI Bricks（鏽磚）桌面工作區
 
+執行 `BRICKS_LAYOUT_TRACE=1 hosts/run.zsh appearance target/my-points checkpoints` 可擷取十組臨界尺寸的明暗畫面與邏輯座標。
+
+從專案根目錄執行 `hosts/run.zsh appearance target/my-views` 擷取目前畫面，或執行 `hosts/run.zsh appearance target/my-widths audit` 檢查換窗邊界。請各用一個新目錄。
+
 執行 `hosts/run.zsh` 開啟元件圖鑑。主導覽包含元件圖鑑、元件展廳、範例工作台和設定中心。分框架的設定和紀錄視窗僅供開發診斷。新專案從 [rust-ui-bricks（鏽磚元件庫）](原生元件入門.md) 開始。
 
 執行 `hosts/run.zsh pairs` 逐一開啟五種驗收宿主，核對 89 種元件的明暗事件與畫布。參見[驗收記錄](驗收記錄.md)及[原始配對結果](evidence/bricks-pairs.tsv)。
@@ -24,7 +28,7 @@
 
 要直接從完整展廳開發，在工程根目錄執行 `hosts/run.zsh catalog --new bento target/my-gallery`，再執行 `cargo run --manifest-path target/my-gallery/Cargo.toml`。可從 `src/bento/content.rs` 修改品牌、目的地及行程。把 `bento` 換成 `catalog` 可建立只內嵌圖鑑的應用。兩個專案都只有一個直接相依，圖鑑透過套件的選用功能提供。
 
-`hosts/run.zsh kit` 會同時產生開發包及 `target/rust-ui-bricks/rust-ui-bricks-0.1.0-starter.zip`。後者已包含一個整合應用及其引用的元件庫，解壓後可依根目錄說明直接開發。
+`hosts/run.zsh kit` 會同時產生開發包及 `target/rust-ui-bricks/rust-ui-bricks-0.2.0-starter.zip`。後者已包含一個整合應用及其引用的元件庫，解壓後可依根目錄說明直接開發。
 
 建包時會逐檔比對原始碼、起始工程與精簡包。若在編譯期間發生版本變動，會列出差異並保留舊包。之後可在工程根目錄執行 `python3 -B hosts/verify_distribution.py` 重查。已另行產生完整源碼包、按需開發包或單一應用包時，可分別加上 `--source`、`--portable` 或 `--mac`。最後一項核對應用內只有一個主執行檔。
 
@@ -37,11 +41,15 @@ hosts/run.zsh catalog --new preferences target/my-app
 cargo run --manifest-path target/my-app/Cargo.toml
 ```
 
-從展廳的「元件圖鑑」或 `hosts/run.zsh catalog` 開啟[原生圖鑑](evidence/egui/bricks-catalog-1180.png)。可以按元件名稱、分類或方法搜尋，試用後按「複製程式碼」就能取得完整的 `src/main.rs`。95 個單件與 23 組搭配各有一份可執行程式，共 [118 份程式](rust-ui-bricks/examples/catalog_ui/samples/)。可同時按元件層級與功能分類篩選，用 `hosts/run.zsh catalog --open bricks.tree` 直接試用三態樹狀清單。全部範例只需 `rust-ui-bricks` 一個直接相依。需要一次取出全部範例時，執行 `hosts/run.zsh catalog --export target/catalog-src`，請使用尚未建立的輸出目錄。
+從展廳的「元件圖鑑」或 `hosts/run.zsh catalog` 開啟[原生圖鑑](evidence/egui/bricks-catalog-1180.png)。可以按元件名稱、分類或方法搜尋，試用後按「複製程式碼」就能取得完整的 `src/main.rs`。96 個單件與 23 組搭配各有一份可執行程式，共 [119 份程式](rust-ui-bricks/examples/catalog_ui/samples/)。可同時按元件層級與功能分類篩選，用 `hosts/run.zsh catalog --open bricks.tree` 直接試用三態樹狀清單。全部範例只需 `rust-ui-bricks` 一個直接相依。需要一次取出全部範例時，執行 `hosts/run.zsh catalog --export target/catalog-src`，請使用尚未建立的輸出目錄。
+
+用 `hosts/run.zsh catalog --open bricks.glass` 試用[液態玻璃面板](rust-ui-bricks/README.md#可調式液態玻璃)。可微調不透明度、背景模糊、邊緣折射、品牌染色和高光強度。若要套用至工作區，請到「設定中心 → 表面材質 → 玻璃」調整並儲存。
 
 `hosts/run.zsh dashboard --check` 依次重播排版、座位與預約。`hosts/run.zsh bento --capture target/gallery.png` 可在有圖形桌面的機器擷取完整長頁。目標必須是未使用的 PNG（點陣圖）檔名。一般模式沒有自動擷取。
 
-圖鑑可直接取用資料表、清單和分頁。`hosts/run.zsh records` 會定位[資料表](evidence/egui/bricks-records-1180.png)。使用 `hosts/run.zsh egui records` 仍可單獨試用列表和[深色卡片](evidence/egui/cards-760.png)。[工作區](rust-ui-bricks/examples/workspace.rs)可按需用 `.with_records()?` 掛載同一頁。主頁、設定和紀錄共用儲存後的外觀，返回時保留搜尋和勾選。要顯示自己的資料，可直接用 [ListRow（資料列）](rust-ui-bricks/README.md#使用自己的資料列)，無須開啟示範頁。
+用 `hosts/run.zsh settings` 搜尋設定，或從範例工作台切到「遠端預約」。`hosts/run.zsh remote` 直接開啟可測試斷線、重試及確認的本機示範服務。執行 `hosts/run.zsh scenes target/my-scenes` 可在新目錄重建 11 張原生畫面。
+
+圖鑑可直接取用資料表、清單和分頁。`hosts/run.zsh records` 開啟完整紀錄瀏覽器。單獨查看資料表可用 `hosts/run.zsh app --page bricks.data_table`。使用 `hosts/run.zsh egui records` 仍可單獨試用列表和[深色卡片](evidence/egui/cards-760.png)。[工作區](rust-ui-bricks/examples/workspace.rs)可按需用 `.with_records()?` 掛載同一頁。主頁、設定和紀錄共用儲存後的外觀，返回時保留搜尋和勾選。要顯示自己的資料，可直接用 [ListRow（資料列）](rust-ui-bricks/README.md#使用自己的資料列)，無須開啟示範頁。
 
 執行 `hosts/run.zsh workspace` 開啟[含設定頁的工作區](rust-ui-bricks/examples/workspace.rs)，試改外觀後儲存並返回。重開視窗會套用已存設定。用 `hosts/run.zsh surfaces` 比較[十二種材質](evidence/egui/surfaces-1120.png)。兩個範本都能直接作為獨立專案的入口。
 
@@ -335,10 +343,10 @@ cargo test --locked --offline -p bricks-testkit --test presentation -- --nocaptu
 
 | 命令 | 輸出與驗證 |
 |---|---|
-| `hosts/run.zsh kit` | [精簡封裝器](kit.py)產生 `rust-ui-bricks-0.1.0-kit.zip`。從解壓副本建置範例與獨立使用端，依指南在旁邊另建一個專案執行編譯檢查 |
-| `hosts/run.zsh package` | [源碼封裝器](package.py)產生 `rust-ui-bricks-0.1.0-source.zip`。核心測試及設定範例使用空白套件快取。紀錄範例與五個獨立依賴圖使用本機已有的套件登錄資料，缺少時請先依鎖檔取得依賴。封裝器會離線重跑，核對逐檔雜湊、排除旁帶宿主並比較兩次封裝結果 |
+| `hosts/run.zsh kit` | [精簡封裝器](kit.py)產生 `rust-ui-bricks-0.2.0-kit.zip`。從解壓副本建置範例與獨立使用端，依指南在旁邊另建一個專案執行編譯檢查 |
+| `hosts/run.zsh package` | [源碼封裝器](package.py)產生 `rust-ui-bricks-0.2.0-source.zip`。核心測試及設定範例使用空白套件快取。紀錄範例與五個獨立依賴圖使用本機已有的套件登錄資料，缺少時請先依鎖檔取得依賴。封裝器會離線重跑，核對逐檔雜湊、排除旁帶宿主並比較兩次封裝結果 |
 | `hosts/run.zsh pairs` | 五種宿主依序執行明暗驗收，所有輸入和畫布核對成功後才更新兩張對照表 |
-| `hosts/run.zsh mac-preview` | [封裝器](mac_preview.py)只產生含一個應用的 `rust-ui-bricks-0.1.0-macos-arm64.zip`，解壓後檢查簽章及 11 個入口的寬窄畫面。舊指令 `mac-kit` 指向相同輸出，僅本機簽章 |
+| `hosts/run.zsh mac-preview` | [封裝器](mac_preview.py)只產生含一個應用的 `rust-ui-bricks-0.2.0-macos-arm64.zip`，解壓後檢查簽章及 17 個入口的寬窄畫面。舊指令 `mac-kit` 指向相同輸出，僅本機簽章 |
 
 [設定範例](consumers/settings/Cargo.toml)和[紀錄範例](consumers/records/Cargo.toml)各有自己的工作區及鎖檔。源碼包含 `SHA256SUMS`，可在解壓後的根目錄執行 `shasum -a 256 -c SHA256SUMS`。檔案清單用來檢查內容一致性，無法證明發行者身分。
 

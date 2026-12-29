@@ -217,7 +217,18 @@ impl Sheet<'_> {
             WHITE,
             R,
         );
-        self.click(b, slide.title)
+        // 篩選後同一格可能已由另一個目的地取代，舊按壓不能套用到新標題。
+        let id = self.ui.id().with((self.key, x, y, slide.title));
+        let response = self.hit_with_id(b, slide.title, Sense::click(), id);
+        if !slide.caption.is_empty() {
+            self.ui.ctx().accesskit_node_builder(id, |node| {
+                node.set_description(slide.caption);
+            });
+        }
+        if response.hovered() {
+            self.tile(b, 9, self.t.blue.gamma_multiply(0.07), CLEAR);
+        }
+        response.clicked()
     }
 }
 

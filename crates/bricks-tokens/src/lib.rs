@@ -33,6 +33,6 @@ pub use palette::{
     SemanticTone, SpacingTokens, SurfaceStyle, ThemeMode, TypographyRole, TypographySpec,
 };
 pub use visual::{
-    BorderSpec, FocusRingSpec, IconChoice, IconDirectionRule, IconSize, MotionCurve, MotionPreset,
-    MotionSpec, SemanticIcon, ShadowSpec, TextResourceState, TextRoleSpec,
+    BorderSpec, FocusRingSpec, GlassStyle, IconChoice, IconDirectionRule, IconSize, MotionCurve,
+    MotionPreset, MotionSpec, SemanticIcon, ShadowSpec, TextResourceState, TextRoleSpec,
 };

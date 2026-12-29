@@ -20,6 +20,12 @@
 
 建立一次 `SegmentState::from_labels` 和 `NumberState::from_range`，繪製時分別交給 `View::segmented_control` 和 `View::number_stepper`。改變主題或縮窄視窗不會重設已選航程和人數。
 
+頁面導覽可使用 `View::segments`。若切換內容會重建控制項，請用 `View::segments_with_id`，傳入在該視窗內唯一且跨頁不變的 `egui::Id`。換行後，左右鍵依序選取，上下鍵在列間移動，Home（首項鍵）與 End（末項鍵）可跳到兩端。單選值仍由呼叫端保存。
+
+## 查看實際畫面
+
+從套件目錄執行 `cargo run --locked --features catalog --example appearance_review -- my-views flights`，會用原生繪製邏輯輸出航班的寬窄窗及深淺色畫面。省略 `flights` 可擷取全部頁面與圖鑑範例。換成 `audit` 可逐一測試 15 個寬度，將控制項邊界寫入 `index.tsv`。每次使用新目錄，擷取會另建示範設定。
+
 ## 單日與往返月曆
 
 在套件目錄執行 `cargo run --locked --example dates`，或用 `cargo run --locked --example catalog -- --new dates target/my-dates` 建立獨立專案。[日期範例](examples/dates.rs)只在初次建立時分配 `DateState` 及 `DateRangeState`，分別交給 `View::date_picker` 和 `View::date_range_picker`。切換主題不會撤銷待選日期。用 `confirmed()` 取得可提交的值，僅選到起點時仍保留上一次確認的區間。
@@ -30,7 +36,7 @@
 
 ```toml
 [dependencies]
-rust-ui-bricks = { path = "../rust-ui-bricks-0.1.0-kit" }
+rust-ui-bricks = { path = "../rust-ui-bricks-0.2.0-kit" }
 ```
 
 使用整個工程時，路徑指向 `rust_ui_bricks/hosts/rust-ui-bricks`。工程內的核心與桌面工作區各自管理本機套件，因此單獨複製這一層會遺失相依。精簡包已經將相關本機套件移到同一根目錄。
@@ -42,29 +48,46 @@ rust-ui-bricks = { path = "../rust-ui-bricks-0.1.0-kit" }
 use rust_ui_bricks::prelude::*;
 
 /// <summary>讓應用保留表單狀態，按鈕和通知與展廳共用同一份實作。</summary>
-fn main() -> AppResult {
+pub(crate) fn content() -> impl FnMut(&mut View<'_>) + 'static {
     let mut reminder = true;
     let mut guests = 3;
     let mut notices = Notices::default();
-    run("空間預約", move |page| {
-        page.heading("空間預約");
-        page.themes();
-        page.card("booking", |ui| {
-            ui.title("雪山廳");
-            ui.stepper("出席人數", &mut guests, 1..=12);
-            ui.switch("會前提醒", &mut reminder);
-            if ui.button("確認人數") {
-                notices.push(format!("已選 {guests} 人"));
-            }
+    move |page: &mut View<'_>| {
+        page.centered_column(516., |page| {
+            page.intro(
+                "會議室",
+                "空間預約",
+                "設定出席人數與提醒，確認後會顯示本次選擇。",
+            );
+            page.card("booking", |ui| {
+                ui.section(Icon::Office, "雪山廳");
+                ui.stepper("出席人數", &mut guests, 1..=12);
+                ui.switch("會前提醒", &mut reminder);
+                if ui.button("確認人數") {
+                    let state = if reminder {
+                        "已開啟提醒"
+                    } else {
+                        "未開啟提醒"
+                    };
+                    notices.push(format!("已選 {guests} 人 · {state}"));
+                }
+            });
+            page.note("切換頁面配色");
+            page.themes();
         });
         page.notices(&mut notices);
-    })
+    }
+}
+
+/// <summary>視窗和外觀比對共用同一份頁面，範本可單獨執行。</summary>
+fn main() -> AppResult {
+    run("空間預約", content())
 }
 ```
 
 ## 即時搜尋
 
-圖鑑使用 `View::search_input`（即時搜尋欄）。每個搜尋區各自持有一份 `Composition`（組字狀態）。候選字只顯示在欄內，程式可以用 `changed()`（正式內容變更）決定何時更新結果。清除條件或離開頁面時呼叫 `cancel()`（取消組字），阻止舊輸入法稍後送來的確認覆寫新內容。
+圖鑑使用 `View::clearable_search`（可清除的搜尋欄），沿用 `View::search_input`（即時搜尋欄）的輸入處理。每個搜尋區各自持有一份 `Composition`（組字狀態）和固定識別。候選字只顯示在欄內，程式可以用 `changed()`（正式內容變更）決定何時更新結果。按欄旁的 × 只會清除文字並回到原欄位。從其他位置清除條件或離開頁面時呼叫 `cancel()`（取消組字），阻止舊輸入法稍後送來的確認覆寫新內容。
 
 ```rust
 use rust_ui_bricks::{controls::Composition, prelude::*};
@@ -76,7 +99,7 @@ fn main() -> AppResult {
     let mut count = 3;
     run("鏽磚搜尋", move |ui| {
         let id = ui.native().make_persistent_id("search");
-        let input = ui.search_input(id, "搜尋元件", &mut query, &mut composition);
+        let input = ui.clearable_search(id, "搜尋元件", "輸入名稱", &mut query, &mut composition);
         if input.changed() {
             count = ["按鈕", "向量圖片", "行程卡"].iter()
                 .filter(|name| name.contains(query.trim())).count();
@@ -86,7 +109,17 @@ fn main() -> AppResult {
 }
 ```
 
-系統輔助工具可對可用的搜尋欄整欄改值，組字期間保留原輸入。搜尋不會自動增刪底線。圖鑑僅保留最新一組查詢、層級和分類的結果。首次篩選、文字編輯、建立輔助節點和繪製會使用記憶體。
+系統輔助工具可對可用的搜尋欄整欄改值，組字期間保留原輸入。搜尋不會自動增刪底線。圖鑑以空白分隔關鍵字，所有詞都須命中，可分別出現在元件名稱、方法或分類。固定索引只含範例資料。各圖鑑僅保留最新一組查詢、層級和分類的結果。建立索引、篩選、文字編輯、輔助節點和繪製會使用記憶體。
+
+### 查無結果時保留搜尋範圍
+
+用 `cargo run --locked --example catalog -- --open bricks.combo.labels` 開啟[航班篩選與標籤](examples/catalog_ui/samples/labels.rs)。先選札幌，再搜尋清邁，按「移除『只看直飛』」即可看到一班轉機航班。已選航班與偏好標籤不參與這兩個條件的計算。
+
+1. 每次資料或條件改變，建立一份 `SearchCounts::<N>::default()`（N 組條件的計數器）。遍歷可查詢的完整資料，每筆呼叫 `record(文字是否相符, 各組是否通過)`。未啟用的組傳 `true`。回傳真值的列才要顯示。
+2. `visible()` 是結果總數，`in_scope()` 是保留篩選、忽略文字的總數。沒有結果時，將同一個搜尋識別、標題、計數器和同序的條件名稱交給 `View::search_recovery`（放寬建議）。應用依回傳的 `SearchAction`（搜尋動作）取消組字並修改指定條件。
+3. 如果只有分頁資料，請使用服務端提供的完整統計，或直接顯示不帶筆數的 `View::empty_state`（空狀態）。載入、錯誤和無權查看由應用分開呈現。
+
+執行 `cargo run --locked --example catalog -- --search-previews target/search-demo` 可把五張原生畫面輸出到新目錄。若要取用完整範例，改用 `--new bricks.combo.labels target/flight-demo`。
 
 ## 區域減少動效
 
@@ -239,9 +272,9 @@ fn main() -> Result<(), BricksError> {
 2. 想加到自己的頁面，可取出 `demo()`。在視窗建立時呼叫一次，保留回傳的閉包，在頁面或卡片中逐幀呼叫。每次建立新閉包都會重設示範資料。
 3. 要一次取得全部程式，可在解壓目錄執行 `cargo run --locked --example catalog -- --export ../catalog-src`。父目錄必須存在。工具只建立新目錄，重複執行時會保留已編輯的檔案。
 
-[登記清單](examples/catalog_ui/samples/mod.rs)涵蓋 89 個原有登錄元件、6 個新增小元件和 23 組搭配，共 118 份程式。例如 [flight.rs](examples/catalog_ui/samples/flight.rs) 同時展示分段控制、開關與人數步進。展廳預覽和複製使用相同來源，程式內的票價、行程、通知及附件都作本機示範。
+[登記清單](examples/catalog_ui/samples/mod.rs)涵蓋 89 個原有登錄元件、7 個新增單件和 23 組搭配，共 119 份程式。例如 [flight.rs](examples/catalog_ui/samples/flight.rs) 同時展示分段控制、開關與人數步進。展廳預覽和複製使用相同來源，程式內的票價、行程、通知及附件都作本機示範。
 
-選擇「航班偏好與報價」後，可從「拆開使用」直接取出分段控制器、開關或數字步進器。由單件按「查看組合」可返回整個範例。搜尋「海岸設計室」可取得工作區入口。舊的 `studio`、`templates` 和 `records` 啟動參數分別定位向量預覽、範例工作台和資料表。
+選擇「航班偏好與報價」後，可從「拆開使用」直接取出分段控制器、開關或數字步進器。由單件按「查看組合」可返回整個範例。搜尋「海岸設計室」可取得工作區入口。`studio`、`templates`、`records` 和 `remote` 啟動參數分別開啟向量預覽、範例工作台、紀錄瀏覽器和遠端預約。單獨查看圖鑑的資料表可用 `bricks.data_table`。
 
 新增自己的文件或設定面板時，可用 `toolbar` 排放按鈕、`accordion` 收合一組內容、`scroll_area` 控制捲動範圍、`divider` 畫分隔線。`empty_state` 會回傳使用者是否啟動建議動作。`source_code` 和 `copy_button` 將原文交給宿主，複製結果不受畫面裁切影響。已有事件迴圈可用 `show_styled` 套用工作區色盤，用 `Option<Theme>` 保留暫時配色，設為 `None` 還原。
 
@@ -400,9 +433,21 @@ cargo run --manifest-path ../my-saved-board/Cargo.toml
 
 [單件範例](examples/catalog_ui/samples/combo.rs)使用 `View::combobox_editor`（受控搜尋欄），與紀錄瀏覽器的站點篩選共用外觀和鍵盤操作。控制項借用目錄和目前狀態，回傳當次編輯、焦點回應與組字狀態。應用可自行審核提議。多視窗或非同步操作應為每次掛載分配不同識別，先確認組字完畢再交付。
 
+## 設定搜尋與遠端預約
+
+[設定中心](src/desktop/settings.rs)支援快捷鍵 ⌘F 或 Ctrl+F（搜尋設定），搜尋詞可用空白分隔。分類可縮小範圍。若「工作區」內找不到「玻璃」，按「搜尋全部設定」即可直接編輯材質。搜尋不會提交外觀草稿，按「儲存設定」後才影響其他頁。
+
+[遠端預約範本](examples/remote.rs)可用 `cargo run --locked --no-default-features --example remote` 獨立執行。用 `cargo run --locked --example catalog -- --new remote target/my-room` 建立只依賴本套件的專案。範例使用本機示範日曆，預約不會保存到磁碟。
+
+每個視窗只建立一次 [`RemoteBooking`（預約頁）](src/remote.rs)。使用 `RemoteBooking::default()` 可試用[回環服務](src/remote_demo.rs)。若要接上自己的服務，實作 `BookingService`（預約服務介面）並交給 `RemoteBooking::with_service(service)`，再於每輪呼叫 `booking.show(page)`。
+
+- `submit`（提交）和 `poll`（取回回覆）都應立即返回，等待期間回傳 `Ok(None)`。按請求編號回覆。查詢分配唯一的時段識別，供確認時比對。
+- `Request.id`（請求編號）每次遞增。`Operation::Reserve.key`（同一預約的識別碼）跨重試保持不變。外部服務須把識別碼限定在獨立工作階段，核對授權、時段、容量和重複提交。示範沒有實作跨機同步或持久收據。
+- `cargo run --locked --example scene_previews -- target/preview` 在全新目錄重建設定、紀錄和預約的 11 張預覽。預覽不讀取個人工作區，需要系統中文字型和本機回環連線。
+
 ## 整合紀錄瀏覽器
 
-[工作區範例](examples/workspace.rs)預設只包含主頁及設定中心。若需要獨立紀錄應用，可在 `Workspace::new(center)` 後加上 `.with_records()?`。整合應用中請從圖鑑取用資料表、清單與分頁，或搜尋「航班比較」跳到展廳表格。
+[工作區範例](examples/workspace.rs)預設只包含主頁及設定中心。若需要獨立紀錄應用，可在 `Workspace::new(center)` 後加上 `.with_records()?`。整合應用中可從範例工作台按「開啟紀錄瀏覽器」，或用快速命令搜尋「紀錄瀏覽器」。在篩選面板指定取件日期或進度後，若搜不到編號，會提供依全體 14 筆資料計算的放寬建議。
 
 - 想單獨開窗可以直接用 [`run_records()`](examples/records.rs)。內建資料為 14 筆本機印件，列表、卡片、表格共用搜尋、排序、選取與翻頁狀態。取消的印件可查看明細。只有確認匯出才會在資料目錄建立檔案。
 - 自有視窗安裝字型後，建立並保留 `RecordBrowser::from_settings(&center)?`。再次切入前以 `browser.sync_settings(&center)?` 同步同一目錄的正式設定。每幀呼叫 `browser.show(ctx)`，回傳 `true` 時下幀再畫自己的主頁。獨立載入也可以使用 `RecordBrowser::at(directory)?`。
@@ -586,7 +631,43 @@ page.styled(style, |area| {
 });
 ```
 
-`styled` 的作用範圍只到閉包結束。一般卡片會調整內距與分欄，三階欄距分別是 12、16、20 點。固定座標展廳保留參考欄寬並調整卡片縱向間距。核心圓角規則會讓像素材質維持直角、漫畫保留 4 點圓角、圓角卡片至少保留 16 點。玻璃使用半透明色和高光。自行填寫 `Palette` 結構時需提供新增的 `cards` 欄位，亦可使用 `..Theme::Frost.palette()` 保留其餘預設值。
+`styled` 的作用範圍只到閉包結束。一般卡片會調整內距與分欄，三階欄距分別是 12、16、20 點。固定座標展廳保留參考欄寬並調整卡片縱向間距。核心圓角規則會讓像素材質維持直角、漫畫保留 4 點圓角、圓角卡片至少保留 16 點。自行填寫 `Palette` 結構時需提供 `cards` 和 `glass` 欄位，亦可使用 `..Theme::Frost.palette()` 保留其餘預設值。
+
+## 可調式液態玻璃
+
+在套件目錄執行 `cargo run --locked --example catalog -- --open bricks.glass`，可試用[液態玻璃面板](examples/catalog_ui/samples/glass.rs)。選擇預設、拖動滑桿或用左右鍵微調，再按「複製玻璃設定」取得目前色盤與數值。圖鑑的修改只影響示範。要讓工作區沿用，請到「設定中心 → 表面材質 → 玻璃」調整，按「儲存設定」後再返回。
+
+| 預設 | 不透明度 | 背景模糊 | 邊緣折射 | 品牌染色 | 高光強度 | 建議用途 |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| 清透 `CLEAR` | 20 | 10 | 84 | 4 | 90 | 背景對比穩定的圖片與短操作列 |
+| 標準 `REGULAR` | 52 | 44 | 64 | 12 | 78 | 一般卡片與工具列，預設使用此款 |
+| 霧面 `FROSTED` | 76 | 88 | 32 | 20 | 56 | 文字較多或背景較複雜的面板 |
+
+五項強度都是 0 到 100。不透明度控制底色遮蓋量，品牌染色控制底色中的品牌色比例，底色完全透明時看不到染色。模糊依圖片短邊換算取樣半徑。折射只彎曲輪廓附近的背景，文字和控制項的位置保持不變。下例可以關閉套件預設功能獨立執行。
+
+```rust
+use rust_ui_bricks::prelude::*;
+
+/// <summary>借用同一份設定預覽與編輯，提醒開關的資料由應用持有。</summary>
+fn main() -> AppResult {
+    let mut glass = GlassStyle { blur: 60, ..GlassStyle::REGULAR };
+    let mut reminder = true;
+    run("行程提醒", move |ui| {
+        ui.glass_panel("trip", glass, None, |panel| {
+            panel.section(Icon::Calendar, "松山 → 羽田");
+            panel.switch("出發前提醒", &mut reminder);
+        });
+        ui.glass_editor(&mut glass);
+    })
+}
+```
+
+- **指定底圖**　以 `Some(image.clone())` 取代 `None`，其中 `image` 是跨幀共用的 `std::sync::Arc<rust_ui_bricks::egui::ColorImage>`。圖片依比例置中裁切，每邊上限為 4096 像素與裝置紋理上限的較小者。缺圖、尺寸或像素數不符時改用內建色帶。需要換圖時傳入新的共享圖片。離開畫面後會回收快取。
+- **整頁套用**　把 `Theme::Frost.palette().with_glass(glass)` 傳給 `run_styled` 或 `show_styled`，既有的 `card` 和 `Sheet::card` 會共用固定背景。自行整合繪製時可用 `Palette::central_panel`。單獨在無取樣來源的區域使用 `styled`，僅繪製底色、陰影和反光。
+- **可讀性**　強光或繁雜圖片上可提高不透明度，或開啟「減少透明度」保留原有參數並改用實色。系統減少動效時高光不跟隨指標。macOS 的降低透明度、提高對比，以及主題發布的強制色或高對比設定會優先使用實色，可用 `Palette::uses_opaque_glass()` 查詢。
+- **相容性**　舊版設定檔未提供 `glass` 時使用標準款。若在程式內直接列出 `WorkspaceSettings` 所有欄位，請補上 `glass: GlassStyle::default()`。切換到其他材質時仍保留自訂玻璃數值。
+
+設計參考 [Apple 的 Liquid Glass（液態玻璃）設計說明](https://developer.apple.com/videos/play/wwdc2025/219/)。這套 [egui（即時模式介面）實作](src/glass.rs)以應用底圖計算柔焦和邊緣折射，不呼叫蘋果系統玻璃材質，也不擷取其他控制項、視窗或桌面。
 
 ## 使用原生設定中心
 

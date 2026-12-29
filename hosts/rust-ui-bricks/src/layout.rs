@@ -110,6 +110,33 @@ impl View<'_> {
             egui::pos2(rect.right(), end + 8.),
         ));
     }
+    /// <summary>將表單、空狀態或單一預覽放在限寬欄內。欄寬跟隨父容器，換窗保留內部輸入與焦點。</summary>
+    pub fn centered_column<R>(
+        &mut self,
+        max_width: f32,
+        content: impl FnOnce(&mut View<'_>) -> R,
+    ) -> R {
+        let mut area = self.ui.available_rect_before_wrap();
+        // 在父欄內等量內縮，無須建立空白佔位元件或重新排列鍵盤焦點。
+        let inset = ((area.width() - max_width.max(1.)) * 0.5).max(0.).floor();
+        area.min.x += inset;
+        area.max.x -= inset;
+        self.ui
+            .scope_builder(
+                UiBuilder::new()
+                    .max_rect(area)
+                    .layout(egui::Layout::top_down(egui::Align::Min)),
+                |ui| {
+                    content(&mut View {
+                        ui,
+                        theme: self.theme,
+                        t: self.t,
+                    })
+                },
+            )
+            .inner
+    }
+
     /// <summary>展廳的三欄比例。在 1180 點的預設頁面中，三欄分別寬 270、411、427 點，間隔 16 點。</summary>
     pub fn bento(&mut self, id: impl Hash, item: impl FnMut(usize, &mut View<'_>)) {
         self.weighted_grid(id, &[270, 411, 427], 248, item);

@@ -57,6 +57,22 @@ impl Gallery {
 
     /// <summary>工作台和首頁直接共用模型。版面復原不覆寫已編輯的日期、預算、乘客或輪播狀態。</summary>
     pub fn workbench(&mut self, page: &mut View<'_>) {
+        let status = match &self.board_store {
+            Some(store) if store.changed(&self.board) => " · 未儲存",
+            None if self.settings.is_some() => " · 版面檔待修復",
+            _ => "",
+        };
+        let low = page.native().ctx().content_rect().height() < 480.;
+        let compact = page.native().available_width() < 500.;
+        page.intro(
+            "",
+            &format!("行程編排{status}"),
+            if low {
+                "拖曳標題或用空白鍵與方向鍵排列。"
+            } else {
+                "拖曳標題跨欄排列，或用空白鍵取放、方向鍵定位。儲存後下次開啟會沿用排列。"
+            },
+        );
         let tabs = [
             NavItem::new(Icon::Dashboard, "返回展廳"),
             NavItem::new(Icon::Layout, "行程工作台"),
@@ -92,7 +108,9 @@ impl Gallery {
                         .toolbar_button(
                             tab.label,
                             if tab.label.chars().count() > 2 {
-                                88.
+                                if compact { 76. } else { 88. }
+                            } else if compact {
+                                48.
                             } else {
                                 62.
                             },
@@ -104,8 +122,23 @@ impl Gallery {
                     action = Some(NavAction::Section(i));
                 }
             }
+            if bar
+                .toolbar_button(
+                    "開啟紀錄瀏覽器",
+                    if compact { 116. } else { 136. },
+                    false,
+                    true,
+                )
+                .clicked()
+            {
+                action = Some(NavAction::Section(8));
+            }
         });
         match action {
+            Some(NavAction::Section(8)) => {
+                self.navigate(Route::Records);
+                return;
+            }
             Some(action @ (NavAction::Home | NavAction::Section(0 | 2))) => {
                 self.route = Route::Home;
                 self.board.cancel();
@@ -132,13 +165,6 @@ impl Gallery {
             None if save && dirty && idle => self.save_board(&ctx),
             _ => {}
         }
-        let status = match &self.board_store {
-            Some(store) if store.changed(&self.board) => " · 未儲存",
-            None if self.settings.is_some() => " · 版面檔待修復",
-            _ => "",
-        };
-        page.heading(&format!("行程編排{status}"));
-        page.note("拖動標題跨欄排列，或用空白鍵取放、方向鍵定位。儲存版面後，下次開啟會沿用排列。");
         let total = self.total();
         let slides: [Slide; 4] =
             std::array::from_fn(|i| Slide::new(COVERS[i], PLACES[i].0, PLACES[i].1));

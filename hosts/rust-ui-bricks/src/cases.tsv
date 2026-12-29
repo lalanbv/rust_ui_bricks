@@ -15,9 +15,9 @@ checkbox	全部通知	已開啟 2 項通知
 radio_group	座位偏好 · 走道	座位 · 走道
 select	選擇目的地|@95,245	請選擇不同站點
 combobox	搜尋站名或地區|=港區	請選定站點
-slider	@510,118	9900&¥100
-range_slider	@150,121>210,121	1700 – 3600
-rate	@53,210	0.5 分以上
+slider	@517,117	9900&¥100
+range_slider	@146,120>208,120	1700 – 3600
+rate	@45,212	0.5 分以上
 tag_input	新增偏好|=海景|加入標籤	2 / 4
 upload	加入附件|?無法讀取這份文件|貼上本機 PDF 或 PNG 路徑|=assets/logo/native/mark-app.png|加入附件	mark-app.png&!無法讀取這份文件
 dropzone	拖入 PDF、PNG 或加入範例	行程單-1.pdf
@@ -36,7 +36,7 @@ data_table	票價|票價	↓&^¥1240<¥1050&!京都
 stat_card	增加同行人數	¥3848
 number_flow	增加旅客|~	¥3,848
 price_trend_card	@88,182	12/18
-progress	@57,118	¥9800
+progress	@49,117	¥9800
 avatar	線上狀態	小澄 · 離線
 badge	收藏雪山行程	已加入行程
 tag	移除 近車站	加入近車站
@@ -57,8 +57,8 @@ callout	關閉 出發時間異動	!航班提早
 toast	新增通知	已加入第 1 筆
 sonner_stack	新增通知|新增通知|新增通知	第 1 筆&第 2 筆&第 3 筆
 result	確認行程	返回編輯
-split_pane	@242,135>325,135	>雪線上的日出
-sortable_list	@472,236>472,325	^美術館<老街早餐
+split_pane	@234,131>325,131	>雪線上的日出
+sortable_list	@480,232>480,325	^美術館<老街早餐
 carousel	下一張	第 2 張
 transfer	古街|加入	已加入 · 3
 seat_map	11C|12B	已選 2 席
@@ -73,11 +73,11 @@ divider	直飛優先	優先直飛班次
 scroll_area	%	第 14 天&!第 1 天
 color_picker	底色 · 松林	#13745F
 background_editor	純色	!第二色
-image_frame	@455,170	水平焦點　88
+image_frame	@461,169	水平焦點　88
 zone_container	深空	深空已同步
 block_widget	置頂 我的里程	^我的里程<今日票價
-hud_bar	@72,527	5 / 100
-minimap_radar	@425,118	291°
+hud_bar	@65,538	5 / 100
+minimap_radar	@430,117	291°
 inventory_slot	@280,101|@443,154	目前技能 · 滑翔
 quest_tracker	取得地圖	1 / 2
 dialogue_box	海岸	白色的燈塔

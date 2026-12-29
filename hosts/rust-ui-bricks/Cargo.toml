@@ -57,6 +57,15 @@ required-features = ["settings"]
 test = true
 
 [[example]]
+name = "appearance_review"
+required-features = ["settings", "catalog"]
+
+[[example]]
+name = "scene_previews"
+required-features = ["settings"]
+test = true
+
+[[example]]
 name = "settings"
 required-features = ["settings"]
 

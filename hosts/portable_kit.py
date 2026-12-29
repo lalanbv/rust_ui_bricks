@@ -12,7 +12,7 @@ from portable_map import render
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "target/portable-kit"
-NAME = "rust-ui-bricks-0.1.0-portable.zip"
+NAME = "rust-ui-bricks-0.2.0-portable.zip"
 DIRECTORY = "rust_ui_bricks"
 
 

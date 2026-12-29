@@ -53,6 +53,137 @@ impl Tools {
     pub(super) fn columns(&mut self, ui: &mut egui::Ui) {
         self.table.columns(ui, &HEAD);
     }
+    /// <summary>將航班改為兩行，排序、隱藏、分頁沿用桌面表格，切換尺寸不建立另一份結果。</summary>
+    fn flight_list(&mut self, s: &Sheet<'_>, width: i32) {
+        use rust_ui_bricks::list::SortDirection;
+        let t = s.t;
+        let span = width - 38;
+        let mut visible = 0;
+        let mut changed = None;
+        for (i, label) in HEAD.iter().enumerate() {
+            if !self.table.column_visible(i) {
+                continue;
+            }
+            let col = visible % 3;
+            let line = visible / 3;
+            let r = (
+                19 + col * (span + 6) / 3,
+                123 + line * 40,
+                (span + 6) / 3 - 6,
+                34,
+            );
+            let response = s.hit(r, label, Sense::click());
+            let sort = self.table.sort_priority(i);
+            let hint = sort.map_or_else(String::new, |(rank, d)| {
+                let arrow = if d == SortDirection::Asc {
+                    "↑"
+                } else {
+                    "↓"
+                };
+                if rank == 1 {
+                    arrow.to_owned()
+                } else {
+                    format!("{arrow}{rank}")
+                }
+            });
+            let active = sort.is_some();
+            let hint = if !active && (response.hovered() || response.has_focus()) {
+                "↕"
+            } else {
+                &hint
+            };
+            s.tile(
+                r,
+                t.cards.control_radius(9),
+                if active { t.chosen } else { t.faint },
+                if response.hovered() { t.blue } else { t.line },
+            );
+            let name = ["航班", "航線", "航空", "耗時", "票價"][i];
+            s.fitted(
+                r,
+                &format!("{name}{hint}"),
+                13.,
+                true,
+                if active { t.marked } else { t.text },
+            );
+            s.ui.ctx().accesskit_node_builder(response.id, |node| {
+                if let Some((rank, dir)) = sort {
+                    let direction = if dir == SortDirection::Asc {
+                        "升冪"
+                    } else {
+                        "降冪"
+                    };
+                    node.set_description(format!("{direction}，第 {rank} 順位"));
+                }
+            });
+            if response.clicked() {
+                response.request_focus();
+                changed = Some(i);
+            }
+            visible += 1;
+        }
+        if let Some(i) = changed {
+            self.table.sort(i, s.ui.input(|i| i.modifiers.shift));
+        }
+        let indices = self.table.indices(&self.rows);
+        let page = self.table.pagination();
+        for (i, &index) in indices[page.start_row..page.end_row].iter().enumerate() {
+            let y = 208 + i as i32 * 70;
+            let row = &self.rows[index];
+            s.tile(
+                (19, y, span, 64),
+                t.cards.control_radius(10),
+                t.faint,
+                t.line,
+            );
+            let join = |fields: &[usize]| {
+                fields
+                    .iter()
+                    .filter(|&&j| self.table.column_visible(j))
+                    .map(|&j| {
+                        if j == 3 {
+                            format!("{} 分鐘", row[j].text)
+                        } else {
+                            row[j].text.to_string()
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join("  ·  ")
+            };
+            let fare = self.table.column_visible(4);
+            let available = if fare { span - 82 } else { span - 20 };
+            s.leading(
+                (29, y + 4, available, 28),
+                &join(&[0, 1]),
+                13.,
+                true,
+                t.text,
+            );
+            if fare {
+                s.text((width - 29, y + 18), R, &row[4].text, 14., true, t.marked);
+            }
+            s.leading(
+                (29, y + 31, span - 20, 26),
+                &join(&[2, 3]),
+                13.,
+                false,
+                t.dim,
+            );
+        }
+        if indices.is_empty() {
+            s.text((width / 2, 332), C, "沒有符合的資料", 14., true, t.dim);
+        }
+        let mut current = page.page_index;
+        if s.pagination(
+            (19, 500),
+            span,
+            page.total_rows,
+            page.page_size,
+            &mut current,
+        ) {
+            self.table.set_page(current);
+        }
+    }
     /// <summary>重播時讀取表格引擎套用搜尋與排序之後的實際資料。</summary>
     #[cfg(test)]
     pub(super) fn rows(&mut self) -> Vec<Row> {
@@ -65,9 +196,11 @@ impl Tools {
 }
 impl Gallery {
     /// <summary>資料表的輸入框保留框架原生選取、複製與輸入法處理，表頭可組合排序。</summary>
-    pub(super) fn flights(&mut self, s: &mut Sheet<'_>) {
+    pub(super) fn flights(&mut self, s: &mut Sheet<'_>, narrow: Option<i32>) {
         let t = s.t;
-        s.card((0, 0, 665, 448));
+        let width = narrow.unwrap_or(665);
+        let input = if narrow.is_some() { width - 128 } else { 210 };
+        s.card((0, 0, width, if narrow.is_some() { 552 } else { 448 }));
         s.text(
             (19, 30),
             L,
@@ -76,22 +209,26 @@ impl Gallery {
             true,
             t.text,
         );
-        s.note(19, 50, "點擊表頭單欄排序，按住");
-        s.tile((160, 42, 45, 19), 4, CLEAR, t.edge);
-        s.text((182, 51), C, "Shift", 11.5, false, t.dim);
-        s.note(
-            209,
-            50,
-            "支援多欄優先權排序，右側彈層以 Floating UI 箭頭精準定位。",
-        );
-        s.tile((19, 71, 210, 40), 14, CLEAR, t.edge);
-        let area = s.rect((32, 83, 186, 23));
+        if narrow.is_some() {
+            s.note(19, 50, "點欄名排序，按住 Shift 可加入多欄排序。");
+        } else {
+            s.note(19, 50, "點擊表頭單欄排序，按住");
+            s.tile((160, 42, 45, 19), 4, CLEAR, t.edge);
+            s.text((182, 51), C, "Shift", 11.5, false, t.dim);
+            s.note(
+                209,
+                50,
+                "支援多欄優先權排序，右側彈層以 Floating UI 箭頭精準定位。",
+            );
+        }
+        s.tile((19, 71, input, 40), 14, t.faint, t.border);
+        let area = s.rect((32, 83, input - 24, 23));
         let font = sized(s.ui, 13. * s.zoom, false);
         let r = s.ui.put(
             area,
             egui::TextEdit::singleline(&mut self.tools.search)
                 .id_salt("航班搜尋")
-                .hint_text(egui::RichText::new("篩選航班、航司或城市...").color(t.edge))
+                .hint_text(egui::RichText::new("篩選航班、航司或城市...").color(t.dim))
                 .font(font)
                 .margin(egui::Margin::ZERO)
                 .frame(false)
@@ -101,8 +238,17 @@ impl Gallery {
         if r.changed() {
             self.tools.table.filter(&self.tools.search);
         }
-        if s.button((19, 119, 86, 40), "欄位顯隱", false, 14) {
+        let button = if narrow.is_some() {
+            (width - 105, 71, 86, 40)
+        } else {
+            (19, 119, 86, 40)
+        };
+        if s.button(button, "欄位顯隱", false, 14) {
             self.open(Panel::Columns);
+        }
+        if narrow.is_some() {
+            self.tools.flight_list(s, width);
+            return;
         }
         s.table(
             (19, 171),

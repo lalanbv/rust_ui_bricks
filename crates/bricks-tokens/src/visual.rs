@@ -9,6 +9,71 @@
 use crate::color::Color;
 use crate::palette::{Direction, TypographyRole, TypographySpec};
 
+/// <summary>玻璃表面的五項光學強度均為 0 到 100。減少透明時保留數值供下次復原。</summary>
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct GlassStyle {
+    /// 材質底色的不透明度，零會露出完整背景。
+    pub opacity: u8,
+    /// 背景柔化強度，零直接取樣原圖。
+    pub blur: u8,
+    /// 輪廓附近的折射強度，不改變控制項位置。
+    pub refraction: u8,
+    /// 品牌色染色強度。
+    pub tint: u8,
+    /// 輪廓和指標反光強度。
+    pub highlight: u8,
+    pub reduce_transparency: bool,
+}
+
+impl GlassStyle {
+    /// 日常工具列與卡片。
+    pub const REGULAR: Self = Self {
+        opacity: 52,
+        blur: 44,
+        refraction: 64,
+        tint: 12,
+        highlight: 78,
+        reduce_transparency: false,
+    };
+    /// 圖片上的短標題及操作列。
+    pub const CLEAR: Self = Self {
+        opacity: 20,
+        blur: 10,
+        refraction: 84,
+        tint: 4,
+        highlight: 90,
+        reduce_transparency: false,
+    };
+    /// 承載較多文字的穩定底面。
+    pub const FROSTED: Self = Self {
+        opacity: 76,
+        blur: 88,
+        refraction: 32,
+        tint: 20,
+        highlight: 56,
+        reduce_transparency: false,
+    };
+
+    /// <summary>程式直接指定超過百分之百的值時飽和到上限，不溢位回捲。</summary>
+    pub fn normalized(self) -> Self {
+        Self {
+            opacity: self.opacity.min(100),
+            blur: self.blur.min(100),
+            refraction: self.refraction.min(100),
+            tint: self.tint.min(100),
+            highlight: self.highlight.min(100),
+            ..self
+        }
+    }
+}
+
+impl Default for GlassStyle {
+    /// <summary>既有玻璃材質和未寫入玻璃參數的工作區使用標準款。</summary>
+    fn default() -> Self {
+        Self::REGULAR
+    }
+}
+
 /// <summary>字型或圖示資源載入生命週期狀態（《視覺資源與動態契約》§6）。</summary>
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TextResourceState {

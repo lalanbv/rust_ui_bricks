@@ -4,7 +4,62 @@ use bricks_components::{AccordionSpec, FilterChipSpec, TagSpec};
 use bricks_resolve::ComponentVariant::{Primary, Secondary, Soft};
 use bricks_tokens::MountId;
 
+/// <summary>綁定畫面資料與輸入版本的條件候選。只有同一輪的正式查詢可接受此變更。</summary>
+pub struct RecordRefinement {
+    filters: RecordFilters,
+    clear_text: bool,
+    grid: u64,
+    search: u64,
+    input: InputStamp,
+}
+
 impl Workbench {
+    /// <summary>凍結目前輸入範圍，日期、進度與放寬建議共用此交付路徑。</summary>
+    pub fn refine_records(&self, filters: RecordFilters, clear_text: bool) -> RecordRefinement {
+        RecordRefinement {
+            filters,
+            clear_text,
+            grid: self.grid_revision,
+            search: self.search_revision,
+            input: self.input_stamp(),
+        }
+    }
+
+    /// <summary>先驗證版本並發布完整順序，再一起更新文字與條件。失敗不撤銷原有跨頁選取。</summary>
+    pub fn apply_refinement(&mut self, change: RecordRefinement) -> Result<(), BricksError> {
+        if self.screen != Screen::Records
+            || !self.accepts_input()
+            || self.overlay_open()
+            || self.settings.form.is_composing()
+            || change.input != self.input_stamp()
+            || change.grid != self.grid_revision
+            || change.search != self.search_revision
+        {
+            return Err(BricksError::stale("records.scope"));
+        }
+        let grid = self
+            .grid_revision
+            .checked_add(1)
+            .ok_or_else(|| BricksError::quota("records.revision"))?;
+        let search = self
+            .search_revision
+            .checked_add(u64::from(change.clear_text))
+            .ok_or_else(|| BricksError::quota("records.search_revision"))?;
+        self.records.apply_filters(
+            if change.clear_text { "" } else { &self.search },
+            change.filters,
+        )?;
+        if change.clear_text {
+            self.search.clear();
+        }
+        self.grid_revision = grid;
+        self.search_revision = search;
+        self.resume_input();
+        self.notice.clear();
+        self.report(Ok(()));
+        Ok(())
+    }
+
     /// <summary>標題的展開狀態只由手風琴引擎持有，收合不改變條件。</summary>
     pub fn filter_panel(&self) -> AccordionSpec<'static> {
         AccordionSpec {

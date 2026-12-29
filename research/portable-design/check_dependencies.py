@@ -55,7 +55,7 @@ def main():
         env.setdefault("CARGO_HOME", str(ROOT / "target/native-cache"))
     with tempfile.TemporaryDirectory(prefix="bricks-guide-") as tmp:
         folder = Path(tmp).resolve()
-        with ZipFile(OUT / "rust-ui-bricks-0.1.0-portable.zip") as archive:
+        with ZipFile(OUT / "rust-ui-bricks-0.2.0-portable.zip") as archive:
             archive.extractall(folder)
         project = folder / "sample"
         (project / "src").mkdir(parents=True)

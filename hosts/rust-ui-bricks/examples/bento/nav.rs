@@ -5,8 +5,15 @@ const MENU: [(Route, Icon, &str); 4] = [
     (Route::Board, Icon::Layout, "範例工作台"),
     (Route::Settings, Icon::Settings, "設定中心"),
 ];
-const EXAMPLES: [&str; 5] = ["行程編排", "空間預約", "旅程偏好", "選擇日期", "卡片材質"];
-const COMMANDS: [(&str, &str); 19] = [
+const EXAMPLES: [&str; 6] = [
+    "行程編排",
+    "空間預約",
+    "旅程偏好",
+    "選擇日期",
+    "卡片材質",
+    "遠端預約",
+];
+pub(super) const COMMANDS: [(&str, &str); 21] = [
     ("元件圖鑑", "catalog"),
     ("元件展廳", "home"),
     ("範例工作台", "templates"),
@@ -26,13 +33,14 @@ const COMMANDS: [(&str, &str); 19] = [
     (EXAMPLES[2], "preferences"),
     (EXAMPLES[3], "dates"),
     (EXAMPLES[4], "surfaces"),
+    (EXAMPLES[5], "remote"),
+    ("紀錄瀏覽器 · 搜尋與匯出", "records"),
 ];
 impl Gallery {
     /// <summary>啟動參數和導覽列經過相同切頁處理。未知元件鍵應回報錯誤，避免默默展示預設案例。</summary>
     pub fn start_at(&mut self, page: &str) -> Result<(), &'static str> {
-        // 保留舊命令的可用性，直接定位對應元件，無須再掛載印件應用或工坊。
+        // 保留工坊舊命令的可用性，直接定位向量元件。印件紀錄則有自己的應用頁。
         let page = match page {
-            "records" => "bricks.data_table",
             "studio" | "vector" => "bricks.vector_preview",
             other => other,
         };
@@ -42,14 +50,16 @@ impl Gallery {
                 Route::Home
             }
             "settings" => Route::Settings,
+            "records" => Route::Records,
             "catalog" => Route::Catalog,
             "workspace" | "templates" => Route::Board,
-            "board" | "dashboard" | "preferences" | "dates" | "surfaces" => {
+            "board" | "dashboard" | "preferences" | "dates" | "surfaces" | "remote" => {
                 self.example = match page {
                     "board" => 0,
                     "dashboard" => 1,
                     "preferences" => 2,
                     "dates" => 3,
+                    "remote" => 5,
                     _ => 4,
                 };
                 Route::Board
@@ -87,8 +97,8 @@ impl Gallery {
     }
 
     /// <summary>同一個導航入口供上方選單和搜尋結果呼叫。離開圖鑑時即釋放外部圖片。</summary>
-    fn navigate(&mut self, route: Route) {
-        if route == Route::Settings {
+    pub(super) fn navigate(&mut self, route: Route) {
+        if matches!(route, Route::Settings | Route::Records) {
             // 一般開窗已讀取正式設定。首次載入失敗時可從這裡重試，擷取不主動載入。
             if self.settings.is_none() {
                 self.restore(content::settings());
@@ -96,7 +106,23 @@ impl Gallery {
                     return;
                 }
             }
-            if self.route != Route::Settings {
+            if route == Route::Records {
+                let Some(center) = &self.settings else {
+                    return;
+                };
+                if let Some(browser) = &mut self.records {
+                    if browser.sync_settings(center).is_err() {
+                        return;
+                    }
+                } else if let Ok(browser) = rust_ui_bricks::RecordBrowser::from_settings(center) {
+                    self.records = Some(Box::new(browser));
+                } else {
+                    return;
+                }
+                if self.route != Route::Records && self.route != Route::Settings {
+                    self.before_records = self.route;
+                }
+            } else if self.route != Route::Settings {
                 self.before_settings = self.route;
             }
         }
@@ -113,7 +139,7 @@ impl Gallery {
     }
     /// <summary>只在前景接受一次新的快捷鍵。元件自有的對話框與選單優先於應用導覽。</summary>
     pub(super) fn command_shortcut(&mut self, ctx: &Context) {
-        if self.route == Route::Settings || self.modal.is_some() {
+        if matches!(self.route, Route::Settings | Route::Records) || self.modal.is_some() {
             return;
         }
         // 只查應用自己的 modal 會漏掉圖鑑中的元件彈層。攔截時保留原事件給擁有輸入的元件。
@@ -133,6 +159,12 @@ impl Gallery {
         {
             locked |= !page.can_leave();
             t = page.preview_palette();
+        }
+        if route == Route::Records
+            && let Some(page) = &self.records
+        {
+            locked |= !page.can_leave();
+            t = page.palette();
         }
         let width = ctx.content_rect().width();
         let (zoom, design, inset) = Self::header_geometry(width);
@@ -164,20 +196,33 @@ impl Gallery {
                 if let Some(center) = self.settings.as_mut()
                     && center.show(ctx)
                 {
-                    self.route = self.before_settings;
+                    self.navigate(self.before_settings);
+                }
+            }
+            Route::Records => {
+                if let Some(browser) = self.records.as_mut()
+                    && browser.show(ctx)
+                {
+                    self.navigate(self.before_records);
                 }
             }
             Route::Board => {
                 let key = EXAMPLES[self.example];
                 rust_ui_bricks::show_section(ctx, key, base, &mut None, |page| {
-                    if page.segments(&EXAMPLES, &mut self.example) {
+                    if page.segments_with_id(
+                        egui::Id::new("gallery-template-tabs"),
+                        &EXAMPLES,
+                        &mut self.example,
+                    ) {
                         self.board.cancel();
                         self.sort.cancel();
                         page.scroll_to_top();
                         ctx.request_repaint();
                         return;
                     }
-                    if self.example == 0 {
+                    if self.example == 5 {
+                        self.remote.show(page);
+                    } else if self.example == 0 {
                         self.workbench(page);
                     } else {
                         self.templates.draw_at(self.example - 1, page);
@@ -207,14 +252,11 @@ impl Gallery {
     }
     /// <summary>內容換欄時仍共用同一套導覽座標，切換頁面不會讓指標下方的入口跳動。</summary>
     pub(super) fn header_geometry(width: f32) -> (f32, f32, f32) {
+        if width < 760. {
+            return (1., width, 0.);
+        }
         let (zoom, _, _) = Self::layout(width);
-        let design = if width < 760. {
-            500.
-        } else if width < 1000. {
-            896.
-        } else {
-            1180.
-        };
+        let design = if width < 1000. { 896. } else { 1180. };
         (zoom, design, (width - design * zoom) / 2.)
     }
     /// <summary>固定導覽列。窄視窗保留品牌與命令入口，其他目的地可由命令選取。</summary>
@@ -223,9 +265,9 @@ impl Gallery {
         let active = MENU
             .iter()
             .position(|(route, _, _)| *route == self.route)
-            .unwrap_or(0);
+            .unwrap_or(2);
         let mut bar = NavBar::new(content::BRAND, &items, active);
-        if self.route != Route::Settings {
+        if !matches!(self.route, Route::Settings | Route::Records) {
             bar = bar.commands();
         }
         match s.navigation(w, bar) {
@@ -251,14 +293,23 @@ impl Gallery {
         s.text(
             (0, 95),
             L,
-            "試用日期、選座與即時報價。切到範例工作台可重排行程卡片。",
+            if w < 460 {
+                "選日期與座位，查看即時報價。"
+            } else {
+                "試用日期、選座與即時報價。切到範例工作台可重排行程卡片。"
+            },
             13.5,
             false,
             t.dim,
         );
         let (x, y) = if w < 760 { (0, 114) } else { (w - 350, 68) };
         s.switch((x, y, 172, 34), "票價數字平滑過渡", &mut self.motion);
-        if s.button((x + 195, y, 112, 34), "行程摘要", false, 13) {
+        if s.button(
+            (if w < 760 { w - 136 } else { x + 195 }, y, 112, 34),
+            "行程摘要",
+            true,
+            13,
+        ) {
             self.open(Panel::Summary);
         }
     }

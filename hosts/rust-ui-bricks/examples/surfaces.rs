@@ -10,7 +10,7 @@ fn note(style: SurfaceStyle) -> &'static str {
         SurfaceStyle::Pixel => "方形輪廓與像素硬陰影",
         SurfaceStyle::Elevated => "柔和陰影拉開卡片層次",
         SurfaceStyle::Flat => "純色底面，省去陰影",
-        SurfaceStyle::Glass => "半透明底色與高光邊線",
+        SurfaceStyle::Glass => "在設定中心調節模糊、折射與高光",
         SurfaceStyle::Neon => "沿品牌色描邊，向外發光",
         SurfaceStyle::Cel => "色塊陰影與頂部高光",
         SurfaceStyle::Comic => "粗墨線與偏移陰影",
@@ -46,11 +46,16 @@ pub(crate) fn catalog() -> impl FnMut(&mut View<'_>) {
                 let (key, material, name) = WORKSPACE_SURFACES[i];
                 let style = t.with_surface(material, t.cards.radius, density[spacing]);
                 slot.styled(style, |ui| {
-                    ui.card(key, |card| {
+                    let contents = |card: &mut View<'_>| {
                         card.section(Icon::Layers, name);
                         card.note(note(material));
                         card.switch("到期提醒", &mut enabled[i]);
-                    })
+                    };
+                    if material == SurfaceStyle::Glass {
+                        ui.glass_panel(key, style.glass, None, contents);
+                    } else {
+                        ui.card(key, contents);
+                    }
                 });
             });
         });

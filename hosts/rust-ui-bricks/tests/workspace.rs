@@ -64,7 +64,8 @@ impl App {
             .nodes
             .iter()
             .find_map(|(_, n)| {
-                if n.label() == Some(label) {
+                // 確認對話框可能與底下已停用的操作列同名，只點目前可用的節點。
+                if n.label() == Some(label) && !n.is_disabled() {
                     n.bounds()
                 } else {
                     None
@@ -143,6 +144,56 @@ fn saved_style_and_app_state_survive_navigation() -> Result<()> {
     );
     reopened.click("加入一筆")?;
     assert_eq!(reopened.count, 1);
+    Ok(())
+}
+
+/// <summary>玻璃只預覽草稿，儲存後主頁與紀錄重開一致。舊檔缺欄可讀，超出範圍則拒絕讀寫。</summary>
+#[test]
+fn glass_settings_round_trip() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let file = dir.path().join("settings.json");
+    let mut app = App::open(dir.path())?;
+    app.click("設定中心")?;
+    app.click("搜尋設定")?;
+    app.frame(vec![Event::Text("玻璃".into())]);
+    app.click("表面材質 · 玻璃")?;
+    app.click("儲存設定")?;
+    let old = fs::read_to_string(&file)?;
+    assert!(!old.contains("\"glass\":"));
+    assert_eq!(
+        SettingsCenter::at(dir.path())?.saved().glass,
+        GlassStyle::REGULAR
+    );
+    app.click("清透玻璃")?;
+    app.click("減少透明度")?;
+    let custom = GlassStyle {
+        reduce_transparency: true,
+        ..GlassStyle::CLEAR
+    };
+    assert_eq!(app.workspace.settings().preview_palette().glass, custom);
+    assert_eq!(
+        app.workspace.settings().palette().glass,
+        GlassStyle::REGULAR
+    );
+    assert_eq!(fs::read_to_string(&file)?, old);
+    app.click("儲存設定")?;
+    app.click("霧面玻璃")?;
+    assert_ne!(app.workspace.settings().draft().glass, custom);
+    app.click("放棄變更")?;
+    assert!(!app.workspace.settings().can_leave());
+    app.click("放棄變更")?;
+    assert!(app.workspace.settings().can_leave());
+    assert_eq!(app.workspace.settings().draft().glass, custom);
+    app.click("返回上一頁")?;
+    assert_eq!(app.page.ok_or("主頁")?.glass, custom);
+    assert_eq!(SettingsCenter::at(dir.path())?.saved().glass, custom);
+    assert_eq!(RecordBrowser::at(dir.path())?.palette().glass, custom);
+    let saved = fs::read_to_string(&file)?;
+    let broken = saved.replace("\"opacity\":20", "\"opacity\":101");
+    assert_ne!(broken, saved);
+    fs::write(&file, &broken)?;
+    assert!(SettingsCenter::at(dir.path()).is_err());
+    assert_eq!(fs::read_to_string(&file)?, broken);
     Ok(())
 }
 

@@ -67,6 +67,8 @@ fn horizontal_fit_for_both_apps() -> Result<(), Box<dyn Error>> {
             (Screen::Settings, 1) => {
                 app.data.dispatch(Action::Mode);
                 app.data
+                    .dispatch(Action::Surface(bricks_tokens::SurfaceStyle::Glass));
+                app.data
                     .dispatch(Action::Density(bricks_tokens::Density::Comfortable));
                 app.data.edit("杭州設計與印刷工作室");
                 app.buffer = app.data.text().to_owned();
@@ -92,6 +94,7 @@ fn horizontal_fit_for_both_apps() -> Result<(), Box<dyn Error>> {
                             | Role::CheckBox
                             | Role::RadioButton
                             | Role::Switch
+                            | Role::Slider
                             | Role::SpinButton
                             | Role::EditableComboBox
                             | Role::TextInput
@@ -155,7 +158,8 @@ fn horizontal_fit_for_both_apps() -> Result<(), Box<dyn Error>> {
                 }
                 for entry in out.shapes {
                     if let egui::Shape::Text(text) = &entry.shape {
-                        let r = egui::Rect::from_min_size(text.pos, text.galley.size());
+                        // 置中與靠右時錨點不在文字左上角，保留排版器算出的局部偏移。
+                        let r = text.galley.rect.translate(text.pos.to_vec2());
                         let clip = entry.clip_rect;
                         if r.left() < clip.left() - 1. || r.right() > clip.right() + 1. {
                             failures.push(format!(

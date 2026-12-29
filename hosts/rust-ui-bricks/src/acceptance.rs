@@ -93,7 +93,11 @@ impl Scene {
         let scene = catalog::entries()
             .iter()
             .find(|e| e.example.kinds.len() > 1 && e.example.kinds.contains(&entry.kind));
-        let example_id = scene.map_or(entry.id, |e| e.id);
+        // 航班篩選也會使用文字欄位、空結果和標籤。旅客姓名、清除搜尋與近車站標籤各有自己的單件劇本。
+        let example_id = match entry.id {
+            "bricks.text_field" | "bricks.empty_state" | "bricks.tag" => entry.id,
+            _ => scene.map_or(entry.id, |e| e.id),
+        };
         self.draw = Box::new(catalog::preview(example_id).ok_or("找不到元件")?);
         self.id = entry.id;
         self.title = entry.display_name;

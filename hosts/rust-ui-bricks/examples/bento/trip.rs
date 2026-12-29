@@ -38,21 +38,32 @@ impl Gallery {
         }
     }
     /// <summary>左欄的選項、天氣、匯率與旅程捷徑。</summary>
-    pub(super) fn preferences(&mut self, s: &mut Sheet<'_>) {
+    pub(super) fn preferences(&mut self, s: &mut Sheet<'_>, width: i32) {
         let t = s.t;
-        s.card((0, 0, 270, 285));
+        s.card((0, 0, width, 285));
+        // 驗證碼保留原按鍵大小，移動整組的原點並在排列下一個控制項前還原。
+        let start = s.origin;
+        s.origin.x += (width - 270) as f32 * s.zoom / 2.;
         self.digits(s);
-        s.segmented((19, 124, 232, 40), &ROUTES, &mut self.trip);
+        s.origin = start;
+        s.segmented((19, 124, width - 38, 40), &ROUTES, &mut self.trip);
         s.path(
             &[(31, 180), (21, 190), (29, 188), (23, 196)],
             1.2,
             hex(0xf59e0b),
         );
-        s.switch((42, 171, 209, 36), "只看直飛", &mut self.direct);
+        s.switch((42, 171, width - 61, 36), "只看直飛", &mut self.direct);
         s.note(19, 226, "預算上限");
-        s.number(251, 226, R, &amount(self.budget.into(), "¥"), 14., t.text);
+        s.number(
+            width - 19,
+            226,
+            R,
+            &amount(self.budget.into(), "¥"),
+            14.,
+            t.text,
+        );
         s.slider(
-            (19, 238, 232, 32),
+            (19, 238, width - 38, 32),
             "預算上限",
             &mut self.budget,
             1500..=12000,
@@ -75,16 +86,16 @@ impl Gallery {
             WeatherIcon::Snow,
             WeatherIcon::Sun,
         ];
-        if let Some(index) = s.weather_card((0, 301), 270, &weather, WeatherIcon::Sun, &icons) {
+        if let Some(index) = s.weather_card((0, 301), width, &weather, WeatherIcon::Sun, &icons) {
             let (day, temp) = weather.forecast_days[index];
             self.notify(s.ui.ctx(), format!("東京 · {day}　{temp}"));
         }
         next_gap(s);
-        s.currency_swap((0, 478), 270, &mut self.currency);
+        s.currency_swap((0, 478), width, &mut self.currency);
         next_gap(s);
         if let Some(i) = s.context_menu_card(
             (0, 579),
-            270,
+            width,
             &self.shortcuts,
             &[Icon::Ticket, Icon::Share, Icon::Calendar, Icon::Trash],
         ) {

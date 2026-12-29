@@ -221,8 +221,10 @@ impl Sheet<'_> {
         );
         for (i, (title, value)) in spec.sides().into_iter().enumerate() {
             let left = i == 0;
-            let start = if left { x + 19 } else { mid + 25 };
-            let span = w / 2 - 44;
+            // 窄卡保留中央 42 點切換區，讓貨幣名稱使用兩側剩餘空間。
+            let inset = if w < 270 { 12 } else { 19 };
+            let start = if left { x + inset } else { mid + 23 };
+            let span = w / 2 - 23 - inset;
             let hdr = (start, y + 16, span, 24);
             self.bounded(
                 hdr,
@@ -251,22 +253,48 @@ impl Sheet<'_> {
         let (x, y) = at;
         let t = self.t;
         self.card((x, y, w, 160));
-        let split = (w - 44) * 45 / 100;
-        self.leading((x + 19, y + 16, split, 28), spec.title, 12.3, false, t.dim);
+        // 價格需連同日期和末位數字一起閱讀。按字寬保留數值欄，兩欄放不下時改用三行表頭。
+        let measure = |label: &str, font| {
+            (self
+                .ui
+                .painter()
+                .layout_no_wrap(label.to_owned(), font, t.text)
+                .size()
+                .x
+                / self.zoom)
+                .ceil() as i32
+                + 2
+        };
+        let title_width = measure(spec.title, sized(self.ui, 12.3 * self.zoom, false));
+        let value_width = measure(spec.current_value, FontId::monospace(14. * self.zoom));
+        let stacked = !spec.points.is_empty() && title_width + value_width > w - 44;
+        let split = ((w - 44) * 45 / 100)
+            .min(w - 44 - value_width)
+            .max(title_width);
+        let title = if stacked {
+            (x + 19, y + 6, w - 38, 20)
+        } else {
+            (x + 19, y + 16, split.min(w - 38), 28)
+        };
+        self.leading(title, spec.title, 12.3, false, t.dim);
         if spec.points.is_empty() {
             self.fitted((x + 16, y + 52, w - 32, 72), "尚無資料", 13., false, t.dim);
             return None;
         }
         self.card_number(
-            (x + 25 + split, y + 15, w - 44 - split, 30),
-            R,
+            if stacked {
+                (x + 19, y + 25, w - 38, 21)
+            } else {
+                (x + 25 + split, y + 15, w - 44 - split, 30)
+            },
+            if stacked { L } else { R },
             spec.current_value,
             14.,
             t.blue,
         );
         if !spec.delta_label.is_empty() {
             self.leading(
-                (x + 19, y + 42, w - 38, 20),
+                (x + 19, y + if stacked { 46 } else { 42 }, w - 38, 20),
                 spec.delta_label,
                 11.5,
                 false,

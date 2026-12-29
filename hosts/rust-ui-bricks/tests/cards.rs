@@ -215,7 +215,9 @@ fn trend_responds_to_pointer_and_keyboard() -> Result<(), String> {
     assert_eq!(p.trend.highlight_index, 0);
     p.trend.points = &[7; 4096];
     p.frame(vec![]);
-    p.click(pos2(261., y));
+    // 從卡片右緣扣掉繪圖留白，精確點到 4096 筆資料中最後一個樣本。
+    let right = p.width - 12. - ((p.width - 24.) / 9.).floor();
+    p.click(pos2(right, y));
     assert_eq!(p.trend.highlight_index, 4095);
     let count = p.picked.len();
     p.trend.points = &[];

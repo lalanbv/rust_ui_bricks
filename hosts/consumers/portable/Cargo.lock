@@ -134,14 +134,14 @@ dependencies = [
 
 [[package]]
 name = "bricks-behavior"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-tokens",
 ]
 
 [[package]]
 name = "bricks-components"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-behavior",
  "bricks-resolve",
@@ -150,7 +150,7 @@ dependencies = [
 
 [[package]]
 name = "bricks-egui"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-components",
  "bricks-tokens",
@@ -159,7 +159,7 @@ dependencies = [
 
 [[package]]
 name = "bricks-iced"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-components",
  "bricks-tokens",
@@ -168,7 +168,7 @@ dependencies = [
 
 [[package]]
 name = "bricks-portable-consumer"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-components",
  "bricks-egui",
@@ -177,14 +177,14 @@ dependencies = [
 
 [[package]]
 name = "bricks-resolve"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-tokens",
 ]
 
 [[package]]
 name = "bricks-tokens"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "bumpalo"

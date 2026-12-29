@@ -3,11 +3,11 @@ resolver = "3"
 
 [package]
 name = "settings-consumer"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 publish = false
 
 [dependencies]
-bricks-components = { version = "=0.1.0", path = "../../../crates/bricks-components" }
-bricks-tokens = { version = "=0.1.0", path = "../../../crates/bricks-tokens" }
-bricks-resolve = { version = "=0.1.0", path = "../../../crates/bricks-resolve" }
+bricks-components = { version = "=0.2.0", path = "../../../crates/bricks-components" }
+bricks-tokens = { version = "=0.2.0", path = "../../../crates/bricks-tokens" }
+bricks-resolve = { version = "=0.2.0", path = "../../../crates/bricks-resolve" }

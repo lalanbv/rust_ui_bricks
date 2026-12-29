@@ -14,30 +14,116 @@ pub enum DateEvent {
 impl Sheet<'_> {
     /// <summary>按可用寬度等分當前列的選項。回傳是否發生實際變更。</summary>
     pub fn segmented(&self, b: Box2, labels: &[&str], current: &mut usize) -> bool {
+        let group = self.ui.id().with((self.key, "segments", b.0, b.1));
+        self.segmented_rows(b, labels, current, labels.len(), group)
+    }
+    /// <summary>分段控制項跨列仍是一組。橫向逐項移動，縱向依欄位移動，首尾鍵直達端點。</summary>
+    pub(crate) fn segmented_rows(
+        &self,
+        b: Box2,
+        labels: &[&str],
+        current: &mut usize,
+        per: usize,
+        group: egui::Id,
+    ) -> bool {
         let t = self.t;
-        if labels.is_empty() || b.2 < 8 || b.3 < 8 {
+        let n = labels.len();
+        if n == 0 || per == 0 || b.2 < 8 || b.3 < 8 {
             return false;
         }
         let before = *current;
-        self.tile(b, 12, t.neutral, CLEAR);
-        let count = labels.len() as i32;
-        for (i, label) in labels.iter().enumerate() {
-            let x = b.0 + 3 + (b.2 - 4) * i as i32 / count;
-            let r = (x, b.1 + 3, (b.2 - 4) / count - 3, b.3 - 6);
-            if *current == i {
-                self.shadow(r, 9, 2, 5, 28);
-                // 玻璃與深色卡片上的底色相近，以品牌輪廓和反白文字標出選中項目。
-                self.tile(r, 9, t.chosen, t.blue);
+        // 先處理鍵盤，再繪製整組，往前移動時也能於同一幀更新標記。
+        if self.ui.is_enabled()
+            && let Some(index) = self.ui.memory(|m| {
+                let focused = m.focused()?;
+                (0..n).find(|&i| focused == group.with(i))
+            })
+        {
+            let mut target = None;
+            let step = if per == n { 1 } else { per };
+            for (key, next) in [
+                (Key::ArrowRight, (index + 1) % n),
+                (Key::ArrowLeft, (index + n - 1) % n),
+                (Key::ArrowUp, index.saturating_sub(step)),
+                (Key::ArrowDown, (index + step).min(n - 1)),
+                (Key::Home, 0),
+                (Key::End, n - 1),
+            ] {
+                if self
+                    .ui
+                    .input_mut(|i| i.consume_key(egui::Modifiers::NONE, key))
+                {
+                    target = Some(next);
+                    break;
+                }
             }
-            self.fitted(
-                r,
-                label,
-                12.8,
-                true,
-                if *current == i { t.marked } else { t.dim },
+            if let Some(next) = target {
+                *current = next;
+                self.ui.memory_mut(|m| {
+                    m.request_focus(group.with(next));
+                });
+            }
+        }
+        for (row, chunk) in labels.chunks(per).enumerate() {
+            let y = b.1 + row as i32 * (b.3 + 4);
+            self.tile(
+                (b.0, y, b.2, b.3),
+                t.cards.control_radius(12),
+                t.neutral,
+                CLEAR,
             );
-            if self.click(r, label) {
-                *current = i;
+            let count = chunk.len() as i32;
+            for (col, label) in chunk.iter().enumerate() {
+                let index = row * per + col;
+                let left = b.0 + (b.2 - 2) * col as i32 / count;
+                let right = b.0 + (b.2 - 2) * (col as i32 + 1) / count;
+                let r = (left + 3, y + 3, (right - left - 4).max(1), b.3 - 6);
+                let response = self.hit_with_id(r, label, Sense::click(), group.with(index));
+                if response.clicked() {
+                    response.request_focus();
+                    *current = index;
+                }
+                // 設定焦點鎖後由分段群組處理方向鍵，避免宿主在下一幀又將焦點移到鄰近控制項。
+                if response.has_focus() {
+                    self.ui.memory_mut(|m| {
+                        m.set_focus_lock_filter(
+                            response.id,
+                            egui::EventFilter {
+                                horizontal_arrows: true,
+                                vertical_arrows: true,
+                                ..Default::default()
+                            },
+                        );
+                    });
+                }
+                let active = *current == index;
+                let radius = t.cards.control_radius(9);
+                if active {
+                    self.shadow(r, radius, 1, 3, 22);
+                    // 玻璃與深色卡片上的底色相近，以品牌輪廓和反白文字標出選中項目。
+                    self.tile(r, radius, t.paper, t.border);
+                    let length = (r.2 - 8).clamp(1, 26);
+                    self.tile(
+                        (r.0 + (r.2 - length) / 2, r.1 + r.3 - 4, length, 3),
+                        2,
+                        t.blue,
+                        CLEAR,
+                    );
+                }
+                if response.hovered() || response.is_pointer_button_down_on() {
+                    let alpha = if response.is_pointer_button_down_on() {
+                        0.16
+                    } else {
+                        0.07
+                    };
+                    self.tile(r, radius, t.blue.gamma_multiply(alpha), CLEAR);
+                }
+                self.fitted(r, label, 13., true, if active { t.marked } else { t.dim });
+                self.ui.ctx().accesskit_node_builder(response.id, |node| {
+                    node.set_selected(active);
+                    node.set_position_in_set(index + 1);
+                    node.set_size_of_set(n);
+                });
             }
         }
         before != *current
@@ -60,7 +146,15 @@ impl Sheet<'_> {
             11.,
             if *on { t.on } else { t.paper },
         );
-        let changed = self.click(b, label);
+        let response = self.hit(b, label, Sense::click());
+        if response.hovered() {
+            self.ring(if *on { x + 33 } else { x + 13 }, y, 14., 2., t.blue);
+        }
+        let changed = response.clicked();
+        self.ui.ctx().accesskit_node_builder(response.id, |node| {
+            node.set_role(egui::accesskit::Role::Switch);
+            node.set_toggled(egui::accesskit::Toggled::from(*on ^ changed));
+        });
         if changed {
             *on = !*on;
         }
@@ -109,7 +203,11 @@ impl Sheet<'_> {
             self.t.border,
         );
         self.tile((b.0 + 1, y - 4, x - b.0 - 1, 8), 4, self.t.blue, CLEAR);
-        self.dot(x, y, 7.5, self.t.blue);
+        if id.hovered() || id.has_focus() || id.dragged() {
+            self.dot(x, y, 14., self.t.blue.gamma_multiply(0.17));
+        }
+        self.dot(x, y, 8., self.t.blue);
+        self.dot(x, y, 4., self.t.on);
         if id.dragged() || id.clicked() || id.has_focus() {
             *value = (i64::from(min) + stop * step) as i32;
         }
@@ -131,17 +229,40 @@ impl Sheet<'_> {
         let y = b.1 + b.3 / 2;
         for (x, d, name) in [(b.0 + 15, -1, "減少"), (b.0 + b.2 - 15, 1, "增加")] {
             let area = (x - 15, y - 15, 30, 30);
-            self.tile(area, 9, t.neutral, CLEAR);
+            let enabled = if d < 0 {
+                *value > *range.start()
+            } else {
+                *value < *range.end()
+            };
+            self.tile(
+                area,
+                t.cards.control_radius(9),
+                if enabled { t.chosen } else { t.faint },
+                if enabled { CLEAR } else { t.line },
+            );
             self.text(
                 (x, y - 1),
                 C,
                 if d < 0 { "−" } else { "+" },
                 17.,
                 true,
-                t.text,
+                if enabled { t.marked } else { t.dim },
             );
-            if self.click(area, &format!("{name}{label}")) {
-                *value = value.saturating_add(d).clamp(*range.start(), *range.end());
+            let caption = format!("{name}{label}");
+            if enabled {
+                if self.click(area, &caption) {
+                    *value = value.saturating_add(d).clamp(*range.start(), *range.end());
+                }
+            } else {
+                // 邊界仍可被讀出，但不接收點擊或佔用鍵盤移動順序。
+                let id = self.ui.id().with((self.key, area.0, area.1));
+                let r = self.ui.interact(self.rect(area), id, Sense::hover());
+                r.widget_info(|| {
+                    egui::WidgetInfo::labeled(egui::WidgetType::Button, false, &caption)
+                });
+                self.ui.ctx().accesskit_node_builder(id, |n| {
+                    n.set_disabled();
+                });
             }
         }
         self.fitted(

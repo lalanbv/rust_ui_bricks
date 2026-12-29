@@ -47,12 +47,16 @@ enum Route {
     Home,
     Board,
     Settings,
+    Records,
     Catalog,
 }
 pub struct Gallery {
     route: Route,
     templates: crate::catalog_ui::Templates,
     settings: Option<Box<rust_ui_bricks::SettingsCenter>>,
+    records: Option<Box<rust_ui_bricks::RecordBrowser>>,
+    before_records: Route,
+    remote: rust_ui_bricks::remote::RemoteBooking,
     pub catalog: Option<crate::catalog_ui::Catalog>,
     board: board::TripBoard,
     board_store: Option<board::TripStore>,
@@ -118,6 +122,9 @@ impl Gallery {
             route: Route::Home,
             templates: Default::default(),
             settings: None,
+            records: None,
+            before_records: Route::Board,
+            remote: Default::default(),
             catalog: None,
             board: board::create().map_err(|_| "工作台版面無效")?,
             board_store: None,
@@ -235,19 +242,28 @@ impl Gallery {
                 ],
             )
         } else {
-            (
-                width / 500.,
-                3941.,
-                [
-                    (16, 65),
-                    (115, 227),
-                    (44, 1035),
-                    (36, 1951),
-                    (8, 2777),
-                    (20, 3169),
-                ],
-            )
+            (1., 0., [(0, 0); 6])
         }
+    }
+
+    /// <summary>直向展廳以每組自己的自然寬度換算高度，跳轉、捲動與命中皆使用量測後的座標。</summary>
+    fn column(width: f32, delta: i32, files: usize) -> (f32, [(i32, i32); 6], [f32; 6], i32) {
+        let room = (width as i32 - 24).clamp(270, 520);
+        let mut slots = [(0, 0); 6];
+        let mut scales = [1.; 6];
+        let mut top = 65;
+        let mut heights = [150, 792, 900, 812, 552, 645 + 50 * files as i32];
+        let gaps = [0, 3, 3, 2, 0, 1];
+        let gap = 16 + delta;
+        for (i, natural) in [room, room, 411, 427, room, 459].into_iter().enumerate() {
+            let scale = (room as f32 / natural as f32).min(1.14);
+            let span = (natural as f32 * scale).round() as i32;
+            scales[i] = scale;
+            heights[i] += gaps[i] * delta;
+            slots[i] = ((width as i32 - span) / 2, top);
+            top += (heights[i] as f32 * scale).ceil() as i32 + gap;
+        }
+        (top as f32 + 12., slots, scales, room)
     }
     /// <summary>導覽固定，內容以捲動視窗裁剪。重播時可指定捲動位置，不改動一般操作。</summary>
     pub fn draw(&mut self, ctx: &Context, capture: Option<f32>) -> f32 {
@@ -277,68 +293,68 @@ impl Gallery {
         let compact = width < 1000.;
         let narrow = width < 760.;
         let mut height = height + 50. * self.tools.extra_rows() as f32;
+        let mut scales = [z; 6];
+        let mut room = 270;
         if narrow {
-            height += 60.;
+            (height, slots, scales, room) = Self::column(width, delta, self.tools.extra_rows());
         }
-        let (_, design, base) = Self::header_geometry(width);
+        let (nav_zoom, design, base) = Self::header_geometry(width);
         self.command_shortcut(ctx);
         let mut offset = 0.;
-        egui::CentralPanel::default()
-            .frame(egui::Frame::NONE.fill(t.bg))
-            .show(ctx, |ui| {
-                ui.style_mut().visuals = t.visuals();
-                ui.spacing_mut().item_spacing = vec2(0., 0.);
-                let top = (65. * z).round();
-                let (header, _) = ui.allocate_exact_size(vec2(width, top), Sense::hover());
-                let mut nav = Sheet {
-                    ui,
-                    origin: header.min + vec2(base, 0.),
-                    zoom: z,
-                    t,
-                    key: "nav",
-                };
-                self.nav(&mut nav, design as i32);
-                let mut area = egui::ScrollArea::vertical()
-                    .auto_shrink([false, false])
-                    .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden);
-                if let Some(y) = capture.or_else(|| {
-                    self.jump
-                        .take()
-                        .map(|i| (slots[i].1 - 85).max(0) as f32 * z)
-                }) {
-                    area = area.vertical_scroll_offset(
-                        y.min((height * z - ctx.content_rect().height()).max(0.)),
-                    );
-                }
-                area.show(ui, |ui| {
-                    let (page, _) =
-                        ui.allocate_exact_size(vec2(width, (height - 65.) * z), Sense::hover());
-                    offset = header.bottom() - page.top();
-                    for (i, (x, y)) in slots.into_iter().enumerate() {
-                        let mut s = Sheet {
-                            ui,
-                            origin: page.min + vec2(base + x as f32 * z, (y - 65) as f32 * z),
-                            zoom: z,
-                            t,
-                            key: ["intro", "left", "center", "right", "flights", "tools"][i],
-                        };
-                        if compact && !narrow && i == 5 {
-                            s.zoom *= 0.94;
-                        }
-                        if narrow && i == 4 {
-                            s.zoom *= 0.727;
-                        }
-                        match i {
-                            0 => self.heading(&s, design as i32),
-                            1 => self.preferences(&mut s),
-                            2 => self.journey(&mut s),
-                            3 => self.booking(&mut s),
-                            4 => self.flights(&mut s),
-                            _ => self.utilities(&mut s),
-                        }
+        t.central_panel(ctx, 0, |ui| {
+            ui.style_mut().visuals = t.visuals();
+            ui.spacing_mut().item_spacing = vec2(0., 0.);
+            let top = (65. * nav_zoom).round();
+            let (header, _) = ui.allocate_exact_size(vec2(width, top), Sense::hover());
+            let mut nav = Sheet {
+                ui,
+                origin: header.min + vec2(base, 0.),
+                zoom: nav_zoom,
+                t,
+                key: "nav",
+            };
+            self.nav(&mut nav, design as i32);
+            let mut area = egui::ScrollArea::vertical()
+                .auto_shrink([false, false])
+                .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden);
+            if let Some(y) = capture.or_else(|| {
+                self.jump
+                    .take()
+                    .map(|i| (slots[i].1 - 85).max(0) as f32 * z)
+            }) {
+                area = area.vertical_scroll_offset(
+                    y.min((height * z - ctx.content_rect().height()).max(0.)),
+                );
+            }
+            area.show(ui, |ui| {
+                let (page, _) =
+                    ui.allocate_exact_size(vec2(width, (height - 65.) * z), Sense::hover());
+                offset = header.bottom() - page.top();
+                for (i, (x, y)) in slots.into_iter().enumerate() {
+                    let mut s = Sheet {
+                        ui,
+                        origin: page.min + vec2(base + x as f32 * z, (y - 65) as f32 * z),
+                        zoom: z,
+                        t,
+                        key: ["intro", "left", "center", "right", "flights", "tools"][i],
+                    };
+                    if compact && !narrow && i == 5 {
+                        s.zoom *= 0.94;
                     }
-                });
+                    if narrow {
+                        s.zoom = scales[i];
+                    }
+                    match i {
+                        0 => self.heading(&s, if narrow { room + 24 } else { design as i32 }),
+                        1 => self.preferences(&mut s, room),
+                        2 => self.journey(&mut s),
+                        3 => self.booking(&mut s),
+                        4 => self.flights(&mut s, narrow.then_some(room)),
+                        _ => self.utilities(&mut s),
+                    }
+                }
             });
+        });
         self.overlays(ctx, t);
         if self.route != Route::Home {
             ctx.request_repaint();

@@ -146,8 +146,8 @@ fn reference_width_and_breakpoints() -> Result<(), String> {
     for scale in [1., 1.25, 2.] {
         app.scale = scale;
         for width in [
-            320., 360., 450., 539., 540., 551., 552., 720., 783., 784., 815., 816., 1000., 1180.,
-            1512.,
+            320., 360., 450., 535., 536., 539., 540., 551., 552., 599., 600., 720., 783., 784.,
+            815., 816., 1000., 1180., 1512.,
         ] {
             app.width = width;
             app.frame(vec![]);
@@ -164,12 +164,13 @@ fn reference_width_and_breakpoints() -> Result<(), String> {
                 assert_eq!([a.left(), b.left(), c.left()], [20., 306., 733.]);
                 assert_eq!([a.width(), b.width(), c.width()], [270., 411., 427.]);
             }
-            if width < 552. {
+            // 窄窗每邊 12 點。兩欄各需 248 點，中間另留 16 點。
+            if width < 536. {
                 assert!(a.bottom() < b.top() && b.bottom() < c.top());
             } else if width < 816. {
                 assert_eq!(a.top(), b.top());
                 assert!(c.top() > b.bottom());
-                assert_eq!(c.width(), width - 40.);
+                assert_eq!(c.width(), width - if width < 600. { 24. } else { 40. });
             } else {
                 assert_eq!(a.top(), c.top());
                 assert!(a.right() < b.left() && b.right() < c.left());

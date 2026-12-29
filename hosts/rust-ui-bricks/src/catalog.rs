@@ -63,7 +63,7 @@ impl Entry {
         }
         matches!(
             (self.example.name, part.example.name),
-            ("slides", "cover")
+            ("slides" | "labels", "cover")
                 | ("blocks", "cover" | "metric" | "pinned")
                 | ("card" | "stat_card", "metric")
         )
@@ -203,12 +203,50 @@ pub enum Action {
     Back,
     Jump(usize),
 }
+/// <summary>圖鑑登錄固定不變。僅建立一次小寫索引，關聯元件名稱也只展開一次，不儲存使用者查詢。</summary>
+fn search_index() -> &'static [String] {
+    static FIELDS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    FIELDS.get_or_init(|| {
+        let mut fields = Vec::with_capacity(entries().len());
+        for &d in entries() {
+            let aliases = match d.id {
+                "bricks.account" => "海岸設計室 帳戶 組織 工作區",
+                "bricks.glass" => "liquid glass 玻璃效果 霧面 毛玻璃 模糊 透明度 高光 染色 折射",
+                "bricks.vector_preview" => "向量圖 標誌動畫 圖片 SVG svg",
+                "bricks.combobox" => "站點快選 北站 搜尋站名或地區 取件站",
+                "bricks.data_table" => "紀錄 記錄 清單",
+                "bricks.combo.labels" => "搜尋 放寬條件 查無結果 空狀態 航班",
+                _ => "",
+            };
+            let mut field = [
+                d.display_name,
+                d.id,
+                category(d.category),
+                d.level(),
+                d.example.api,
+                aliases,
+                d.descriptor.and_then(|v| v.engine).unwrap_or_default(),
+            ]
+            .join("\n");
+            if d.descriptor.is_none() {
+                for related in d.related() {
+                    field.push('\n');
+                    field.push_str(related.display_name);
+                }
+            }
+            fields.push(field.to_lowercase());
+        }
+        fields
+    })
+}
+
 /// <summary>只保留目前一組條件的結果。候選字、游標與動畫重繪不必反覆轉換全部範例的大小寫。</summary>
 struct SearchResults {
     query: String,
     mode: usize,
     domain: Option<ComponentCategory>,
     items: std::sync::Arc<[Entry]>,
+    counts: SearchCounts<2>,
 }
 pub struct Catalog {
     embedded: bool,
@@ -278,18 +316,20 @@ impl Catalog {
         self.matches().iter().any(|entry| entry.id == id)
     }
     /// <summary>列表和點擊共用本輪快照。列的回呼能安全改動圖鑑狀態，無需複製每一列。</summary>
-    fn visible_results(&mut self) -> std::sync::Arc<[Entry]> {
+    fn visible_results(&mut self) -> (std::sync::Arc<[Entry]>, SearchCounts<2>) {
         if let Some(results) = self.cached_results() {
-            return results.items.clone();
+            return (results.items.clone(), results.counts);
         }
-        let items: std::sync::Arc<[Entry]> = self.matches().into();
+        let (matches, counts) = self.search();
+        let items: std::sync::Arc<[Entry]> = matches.into();
         self.results = Some(SearchResults {
             query: self.query.trim().to_owned(),
             mode: self.mode,
             domain: self.domain,
             items: items.clone(),
+            counts,
         });
-        items
+        (items, counts)
     }
     /// <summary>從外部應用或命令列用完整登錄鍵定位。盡量保留分類與搜尋，只有目標被篩掉時才清空。</summary>
     pub fn focus(&mut self, id: &str) -> bool {
@@ -333,37 +373,20 @@ impl Catalog {
     }
     /// <summary>依中文、識別、分類、引擎和公開呼叫名稱搜尋。精確的名稱與鍵優先。</summary>
     pub(crate) fn matches(&self) -> Vec<Entry> {
+        self.search().0
+    }
+    /// <summary>每個關鍵字可命中不同欄位。顯示列與放寬條件後的筆數來自同一輪比對。</summary>
+    fn search(&self) -> (Vec<Entry>, SearchCounts<2>) {
         let q = self.query.trim().to_lowercase();
+        let mut counts = SearchCounts::default();
         let mut result = Vec::new();
-        for &d in entries() {
-            if (self.mode != 0 && d.level() != LEVELS[self.mode])
-                || self.domain.is_some_and(|c| c != d.category)
-            {
-                continue;
-            }
-            let aliases = match d.id {
-                "bricks.account" => "海岸設計室 帳戶 組織 工作區",
-                "bricks.vector_preview" => "向量圖 標誌動畫 圖片 SVG svg",
-                "bricks.combobox" => "站點快選 北站 搜尋站名或地區 取件站",
-                "bricks.data_table" => "紀錄 記錄 清單",
-                _ => "",
-            };
-            if q.is_empty()
-                || [
-                    d.display_name,
-                    d.id,
-                    category(d.category),
-                    d.level(),
-                    d.example.api,
-                    aliases,
-                    d.descriptor.and_then(|v| v.engine).unwrap_or_default(),
-                ]
-                .iter()
-                .any(|v| v.to_lowercase().contains(&q))
-                || (d.descriptor.is_none()
-                    && d.related()
-                        .any(|v| v.display_name.to_lowercase().contains(&q)))
-            {
+        for (&d, field) in entries().iter().zip(search_index()) {
+            let matches_query = q.split_whitespace().all(|word| field.contains(word));
+            let filters = [
+                self.mode == 0 || d.level() == LEVELS[self.mode],
+                self.domain.is_none_or(|c| c == d.category),
+            ];
+            if counts.record(matches_query, filters) {
                 result.push(d);
             }
         }
@@ -375,21 +398,47 @@ impl Catalog {
                 )
             });
         }
-        result
+        (result, counts)
+    }
+    /// <summary>只放寬使用者指定的部分。取消可能晚到的組字，保留未清除的正式搜尋與範例狀態。</summary>
+    fn relax(&mut self, action: SearchAction) {
+        self.composition.cancel();
+        self.reveal = true;
+        match action {
+            SearchAction::RemoveFilter(0) => {
+                self.mode = 0;
+            }
+            SearchAction::RemoveFilter(1) => {
+                self.domain = None;
+            }
+            SearchAction::RemoveFilter(_) => {}
+            SearchAction::ClearFilters => {
+                self.domain = None;
+                self.mode = 0;
+            }
+            SearchAction::ClearQuery => {
+                self.query.clear();
+            }
+            SearchAction::Reset => {
+                self.reset_filters();
+            }
+        }
     }
     /// <summary>寬窗左側與窄窗頂部使用同一搜尋、列表和空結果處理。</summary>
-    fn index(&mut self, view: &mut View<'_>, narrow: bool) -> Option<Entry> {
+    fn index(
+        &mut self,
+        view: &mut View<'_>,
+        narrow: bool,
+    ) -> Result<Entry, (egui::Id, SearchCounts<2>)> {
         view.card("catalog-index", |ui| {
             let id = ui.native().make_persistent_id("catalog-search");
-            let input = ui.search_input(
+            let input = ui.clearable_search(
                 id,
+                "搜尋元件",
                 "搜尋元件、分類或方法",
                 &mut self.query,
                 &mut self.composition,
             );
-            ui.native()
-                .ctx()
-                .accesskit_node_builder(input.id, |node| node.set_label("搜尋元件"));
             let mut changed = ui.segments(&LEVELS, &mut self.mode);
             let previous = self.domain;
             ui.native().horizontal_wrapped(|row| {
@@ -404,30 +453,60 @@ impl Catalog {
                             menu.selectable_value(&mut self.domain, Some(item), category(item));
                         }
                     });
-                if row.button("清除條件").clicked() {
+                let clear = row.add_enabled(
+                    self.mode != 0 || self.domain.is_some() || !self.query.is_empty(),
+                    egui::Button::new("清除全部"),
+                );
+                let help = "清除搜尋文字、層級與分類";
+                row.ctx()
+                    .accesskit_node_builder(clear.id, |node| node.set_description(help));
+                if clear.on_hover_text(help).clicked() {
                     self.reset_filters();
+                    input.request_focus();
                     changed = true;
                 }
             });
             changed |= self.domain != previous;
-            let matches = self.visible_results();
+            if self.mode != 0 || self.domain.is_some() {
+                ui.toolbar(|bar| {
+                    if self.mode != 0 && bar.tag(LEVELS[self.mode]) {
+                        self.relax(SearchAction::RemoveFilter(0));
+                        input.request_focus();
+                        changed = true;
+                    }
+                    if let Some(domain) = self.domain
+                        && bar.tag(category(domain))
+                    {
+                        self.relax(SearchAction::RemoveFilter(1));
+                        input.request_focus();
+                        changed = true;
+                    }
+                });
+            }
+            let (matches, counts) = self.visible_results();
+            if self.query.trim().is_empty() {
+                ui.note(&format!("{} 項結果", counts.visible()));
+            } else {
+                ui.note(&format!(
+                    "{} 項結果   ·   範圍內共 {} 項",
+                    counts.visible(),
+                    counts.in_scope()
+                ));
+            }
             let Some(first) = matches.first() else {
                 self.reset_vector();
-                if ui.empty_state("沒有相符元件", "換個關鍵字，或顯示全部分類。", "清除篩選")
-                {
-                    self.reset_filters();
-                    input.request_focus();
-                }
-                return None;
+                return Err((id, counts));
             };
-            if (changed || input.changed() || !matches.iter().any(|d| d.id == self.selected))
-                && first.id != self.selected
+            // 新關鍵字優先定位最相關的結果。清除文字或調整範圍時，能繼續使用原範例就保留其資料。
+            let new_query = input.changed() && !self.query.trim().is_empty();
+            if first.id != self.selected
+                && (new_query || !matches.iter().any(|d| d.id == self.selected))
             {
                 self.start(*first);
             }
+            self.reveal |= changed || input.changed();
             let t = ui.palette();
             ui.native().spacing_mut().item_spacing.y = 6.;
-            ui.note(&format!("{} 項結果", matches.len()));
             ui.scroll_area(
                 (
                     "catalog-results",
@@ -507,7 +586,10 @@ impl Catalog {
                     }
                 },
             );
-            matches.iter().find(|d| d.id == self.selected).copied()
+            Ok(*matches
+                .iter()
+                .find(|d| d.id == self.selected)
+                .unwrap_or(first))
         })
     }
     /// <summary>回報展廳原有的六個跳轉位置。獨立圖鑑不產生不存在的導覽目標。</summary>
@@ -658,14 +740,29 @@ impl Catalog {
         let mut current = None;
         ui.weighted_grid("catalog", &[300, 660], 325, |i, col| {
             if i == 0 {
-                current = self.index(col, narrow);
+                current = Some(self.index(col, narrow));
                 if self.gallery
                     && let Some(jump) = self.shortcuts(col)
                 {
                     action = Some(jump);
                 }
-            } else if let Some(d) = current {
-                self.detail(col, d);
+            } else if let Some(result) = current {
+                match result {
+                    Ok(d) => {
+                        self.detail(col, d);
+                    }
+                    Err((id, counts)) => {
+                        col.card("catalog-recovery", |card| {
+                            let filters =
+                                [LEVELS[self.mode], self.domain.map_or("全部分類", category)];
+                            if let Some(action) =
+                                card.search_recovery(id, "沒有相符元件", &counts, filters)
+                            {
+                                self.relax(action);
+                            }
+                        });
+                    }
+                }
             }
         });
 

@@ -10,7 +10,11 @@
 
 執行 `hosts/run.zsh` 即可開啟元件圖鑑。主導覽包含元件圖鑑、元件展廳、範例工作台和設定中心，窄窗使用品牌旁的選單。淺色、深色和應用圖示取自[既有標誌目錄](assets/logo/README.md)。應用和公開套件共用 `rust-ui-bricks` 識別，沿用原設定目錄以讀取既有資料。
 
-新專案只要引用 [rust-ui-bricks（鏽磚元件庫）](hosts/原生元件入門.md)。想直接試用可執行 `hosts/run.zsh catalog --open bricks.carousel`，或以 `hosts/run.zsh catalog --new bento target/my-gallery` 產生完整應用。圖鑑提供 95 個單件與 23 組搭配，共 118 份可複製程式。
+新專案只要引用 [rust-ui-bricks（鏽磚元件庫）](hosts/原生元件入門.md)。想直接試用可執行 `hosts/run.zsh catalog --open bricks.carousel`，或以 `hosts/run.zsh catalog --new bento target/my-gallery` 產生完整應用。圖鑑提供 96 個單件與 23 組搭配，共 119 份可複製程式。
+
+用 `hosts/run.zsh catalog --open bricks.glass` 試用[液態玻璃面板](hosts/rust-ui-bricks/README.md#可調式液態玻璃)。可微調不透明度、背景模糊、邊緣折射、品牌染色和高光強度。若要套用至工作區，請到「設定中心 → 表面材質 → 玻璃」調整並儲存。
+
+在圖鑑選「基礎件」並搜尋 `bricks.carousel`。移除層級會保留搜尋並找到輪播，清除搜尋則保留基礎件。用 `hosts/run.zsh catalog --open bricks.combo.labels` 試試選取札幌後搜尋清邁。詳見[即時搜尋接入方式](hosts/rust-ui-bricks/README.md#即時搜尋)。
 
 按 ⌘K（其他平台用 Ctrl+K）搜尋目的地。上下鍵變更選取，Tab（定位鍵）在搜尋、目前結果與關閉之間循環，Shift+Tab（反向定位鍵）可以往回移動。整合應用與外部專案共用[快速命令](hosts/rust-ui-bricks/README.md#快速命令)，可查看[焦點與組字的實測範圍](hosts/驗收記錄.md#命令面板的組字交接)。
 
@@ -65,7 +69,9 @@ bricks-components = { path = "../rust_ui_bricks/crates/bricks-components", defau
 
 新應用可直接複製[工作區範本](hosts/rust-ui-bricks/examples/workspace.rs)，以 `hosts/run.zsh workspace` 試用。它已接好主頁、固定導覽、設定和重開還原。`hosts/run.zsh surfaces` 開啟[卡片材質圖鑑](hosts/evidence/egui/surfaces-1120.png)。設定頁的預覽、主頁和展廳都用相同的卡片繪製函式。
 
-圖鑑可直接取用資料表、清單和分頁。`hosts/run.zsh records` 會定位資料表。使用 `hosts/run.zsh egui records` 仍可單獨試用[列表](hosts/evidence/egui/bricks-records-1180.png)和[深色卡片](hosts/evidence/egui/cards-760.png)。[工作區](hosts/rust-ui-bricks/examples/workspace.rs)可按需用 `.with_records()?` 掛載同一頁。主頁、設定和紀錄共用儲存後的外觀，返回時保留搜尋和勾選。要顯示自己的資料，可直接用 [ListRow（資料列）](hosts/rust-ui-bricks/README.md#使用自己的資料列)，無須開啟示範頁。
+用 `hosts/run.zsh settings` 搜尋設定，或從範例工作台切到「遠端預約」。`hosts/run.zsh remote` 直接開啟可測試斷線、重試及確認的本機示範服務。執行 `hosts/run.zsh scenes target/my-scenes` 可在新目錄重建 11 張原生畫面。
+
+圖鑑可直接取用資料表、清單和分頁。`hosts/run.zsh records` 開啟完整紀錄瀏覽器。單獨查看資料表可用 `hosts/run.zsh app --page bricks.data_table`。使用 `hosts/run.zsh egui records` 仍可單獨試用[列表](hosts/evidence/egui/bricks-records-1180.png)和[深色卡片](hosts/evidence/egui/cards-760.png)。[工作區](hosts/rust-ui-bricks/examples/workspace.rs)可按需用 `.with_records()?` 掛載同一頁。主頁、設定和紀錄共用儲存後的外觀，返回時保留搜尋和勾選。要顯示自己的資料，可直接用 [ListRow（資料列）](hosts/rust-ui-bricks/README.md#使用自己的資料列)，無須開啟示範頁。
 
 用 `hosts/run.zsh preferences` 試用[旅程偏好](hosts/evidence/egui/preferences-1120.png)。[範本](hosts/rust-ui-bricks/examples/preferences.rs)使用與設定中心和展廳相同的原生套件，包含搜尋式單選、時間、雙端滑桿、星級評分、標籤和多行文字。
 
@@ -75,7 +81,7 @@ bricks-components = { path = "../rust_ui_bricks/crates/bricks-components", defau
 
 要直接從完整展廳開發，在工程根目錄執行 `hosts/run.zsh catalog --new bento target/my-gallery`，再執行 `cargo run --manifest-path target/my-gallery/Cargo.toml`。可從 `src/bento/content.rs` 修改品牌、目的地及行程。把 `bento` 換成 `catalog` 可建立只內嵌圖鑑的應用。兩個專案都只有一個直接相依，圖鑑透過套件的選用功能提供。
 
-`hosts/run.zsh kit` 會同時產生開發包及 `target/rust-ui-bricks/rust-ui-bricks-0.1.0-starter.zip`。後者已包含一個整合應用及其引用的元件庫，解壓後可依根目錄說明直接開發。
+`hosts/run.zsh kit` 會同時產生開發包及 `target/rust-ui-bricks/rust-ui-bricks-0.2.0-starter.zip`。後者已包含一個整合應用及其引用的元件庫，解壓後可依根目錄說明直接開發。
 
 建包時會逐檔比對原始碼、起始工程與精簡包。若在編譯期間發生版本變動，會列出差異並保留舊包。之後可在工程根目錄執行 `python3 -B hosts/verify_distribution.py` 重查。已另行產生完整源碼包、按需開發包或單一應用包時，可分別加上 `--source`、`--portable` 或 `--mac`。最後一項核對應用內只有一個主執行檔。
 
@@ -90,7 +96,7 @@ hosts/run.zsh catalog --new preferences target/my-app
 cargo run --manifest-path target/my-app/Cargo.toml
 ```
 
-從展廳的「元件圖鑑」或 `hosts/run.zsh catalog` 開啟[原生圖鑑](hosts/evidence/egui/bricks-catalog-1180.png)。可以按元件名稱、分類或方法搜尋，試用後按「複製程式碼」就能取得完整的 `src/main.rs`。95 個單件與 23 組搭配各有一份可執行程式，共 [118 份程式](hosts/rust-ui-bricks/examples/catalog_ui/samples/)。可同時按元件層級與功能分類篩選，用 `hosts/run.zsh catalog --open bricks.tree` 直接試用三態樹狀清單。全部範例只需 `rust-ui-bricks` 一個直接相依。需要一次取出全部範例時，執行 `hosts/run.zsh catalog --export target/catalog-src`，請使用尚未建立的輸出目錄。
+從展廳的「元件圖鑑」或 `hosts/run.zsh catalog` 開啟[原生圖鑑](hosts/evidence/egui/bricks-catalog-1180.png)。可以按元件名稱、分類或方法搜尋，試用後按「複製程式碼」就能取得完整的 `src/main.rs`。96 個單件與 23 組搭配各有一份可執行程式，共 [119 份程式](hosts/rust-ui-bricks/examples/catalog_ui/samples/)。可同時按元件層級與功能分類篩選，用 `hosts/run.zsh catalog --open bricks.tree` 直接試用三態樹狀清單。全部範例只需 `rust-ui-bricks` 一個直接相依。需要一次取出全部範例時，執行 `hosts/run.zsh catalog --export target/catalog-src`，請使用尚未建立的輸出目錄。
 
 想套用[三欄卡片樣式](hosts/evidence/egui/bento-start-1120.png)，先執行 `hosts/run.zsh bento-start`。把[旅程範本](hosts/rust-ui-bricks/examples/bento_start.rs)複製到應用的 `src/main.rs` 即可開始替換內容。`top_bar` 提供固定導覽，`intro` 排入標題與主題按鈕，`bento` 依視窗寬度把三欄折成兩欄或一欄。頁籤和輪播共用同一個選項。天氣、匯率、操作選單和票價趨勢都能在其他頁面單獨使用。選取折線日期或調整人數後，總價、明細和示範換算會同步更新。
 
@@ -121,7 +127,7 @@ fn main() -> AppResult {
 
 [原生元件與開發指南](hosts/rust-ui-bricks/README.md) · [入門表單](hosts/rust-ui-bricks/examples/quick_start.rs) · [空間預約原始碼](hosts/consumers/dashboard/src/main.rs)
 
-`hosts/run.zsh kit` 會將必要的本機元件、範例和鎖檔封裝到 `target/rust-ui-bricks/rust-ui-bricks-0.1.0-kit.zip`。解壓後可以直接引用開發包根目錄。此入口以 egui（原生即時模式介面）繪製，不使用網頁。展廳示範中的預約與交易操作只在本機模擬。
+`hosts/run.zsh kit` 會將必要的本機元件、範例和鎖檔封裝到 `target/rust-ui-bricks/rust-ui-bricks-0.2.0-kit.zip`。解壓後可以直接引用開發包根目錄。此入口以 egui（原生即時模式介面）繪製，不使用網頁。展廳示範中的預約與交易操作只在本機模擬。
 
 ## 快速開始
 

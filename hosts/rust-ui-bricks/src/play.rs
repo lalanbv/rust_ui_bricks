@@ -347,6 +347,10 @@ impl View<'_> {
         ));
         self.ui.ctx().request_repaint();
     }
+    /// <summary>低視窗只有在插圖欄夠寬時才採用橫幅，側欄和直向檢視保留原比例。</summary>
+    fn wide_artwork(&self) -> bool {
+        self.ui.ctx().content_rect().height() < 560. && self.ui.available_width() > 430.
+    }
     /// <summary>敘事及角色卡重用獨立畫框與相同遮罩設定，接受宿主提供的紋理和來源比例。</summary>
     fn artwork(
         &mut self,
@@ -354,16 +358,23 @@ impl View<'_> {
         alt: &str,
         layer: Option<ImageLayerSpec>,
         image: Option<(Cover, f32)>,
+        compact_aspect: [u8; 2],
     ) {
         if let (Some(layer), Some((cover, aspect))) = (layer, image) {
+            // 低視窗的寬幅插圖留出角色資料與下方操作空間，原圖仍按圖層指定的方式取景。
+            let [aspect_w, aspect_h] = if self.wide_artwork() {
+                compact_aspect
+            } else {
+                [5, 2]
+            };
             self.image_frame(
                 ImageFrameSpec {
                     mount,
                     alt_text: alt,
                     caption: None,
                     layer,
-                    aspect_w: 5,
-                    aspect_h: 2,
+                    aspect_w,
+                    aspect_h,
                 },
                 cover,
                 aspect,
@@ -373,7 +384,7 @@ impl View<'_> {
     /// <summary>角色頭像、等級、職能與稀有度可和資源條搭配使用。</summary>
     pub fn character_card(&mut self, spec: CharacterCardSpec<'_>, image: Option<(Cover, f32)>) {
         self.compact_card(spec.mount, |card| {
-            card.artwork(spec.mount, spec.name, spec.artwork, image);
+            card.artwork(spec.mount, spec.name, spec.artwork, image, [9, 2]);
             card.toolbar(|bar| {
                 bar.avatar(AvatarSpec {
                     initials: spec.name,
@@ -398,7 +409,7 @@ impl View<'_> {
         image: Option<(Cover, f32)>,
     ) -> Option<DialogueEvent> {
         self.compact_card(spec.mount, |card| {
-            card.artwork(spec.mount, spec.speaker, spec.portrait, image);
+            card.artwork(spec.mount, spec.speaker, spec.portrait, image, [5, 2]);
             card.toolbar(|bar| {
                 bar.title(spec.speaker);
                 if let Some(tag) = spec.title_badge {
@@ -426,9 +437,11 @@ impl View<'_> {
     /// <summary>以網點分鏡和斜切裝飾強調旁白及音效字。插圖由應用傳入。</summary>
     pub fn comic_panel(&mut self, spec: ComicPanelSpec<'_>, image: Option<(Cover, f32)>) {
         let t = self.t;
+        // 將音效列節省的高度還給分鏡。寬幅取景仍要保留前景與遠景。
+        let strip = if self.wide_artwork() { 40. } else { 58. };
         let (b, _) = self
             .ui
-            .allocate_exact_size(vec2(self.ui.available_width(), 58.), Sense::hover());
+            .allocate_exact_size(vec2(self.ui.available_width(), strip), Sense::hover());
         let p = self
             .ui
             .painter()
@@ -441,7 +454,7 @@ impl View<'_> {
             StrokeKind::Inside,
         );
         for i in 1..(b.width() / 7.) as usize {
-            for j in 1..8 {
+            for j in 1..(strip / 7.).round() as usize {
                 p.circle_filled(
                     b.min + vec2(i as f32 * 7., j as f32 * 7.),
                     1.2,
@@ -476,7 +489,7 @@ impl View<'_> {
                 t.marked,
             );
         }
-        self.artwork(spec.mount, "分鏡插圖", spec.artwork, image);
+        self.artwork(spec.mount, "分鏡插圖", spec.artwork, image, [16, 5]);
         if let Some(text) = spec.caption {
             self.label(text);
         }

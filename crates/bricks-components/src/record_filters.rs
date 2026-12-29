@@ -1,6 +1,6 @@
 //! 搜尋、取件區及可用狀態共同產生一份順序。選取保留在完整集合中，與可見結果分離。
 use crate::{
-    CalloutSpec, FilterChipSpec, SemanticTone, StatCardSpec, TagSpec,
+    CalloutSpec, FilterChipSpec, PickupStatus, SemanticTone, StatCardSpec, TagSpec,
     apps::{PrintRecord, RECORD_FIXTURES, RecordsModel, STATIONS},
 };
 use bricks_tokens::MountId;
@@ -60,9 +60,36 @@ impl RecordFacet {
     }
 }
 
+/// <summary>範例取件簿只含同年十二月的五個營業日。端點都包含在內，未指定範圍時不限制日期。</summary>
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PickupRange {
+    first: u8,
+    last: u8,
+}
+
+impl PickupRange {
+    /// <summary>拒絕逆序或超出示範資料日曆的範圍，避免在查詢時悄悄互換端點。</summary>
+    pub const fn new(first: u8, last: u8) -> Option<Self> {
+        if first >= 20 && first <= last && last <= 24 {
+            Some(Self { first, last })
+        } else {
+            None
+        }
+    }
+
+    /// <summary>提供給兩個日期編輯器讀回已套用的首天與末天。</summary>
+    pub const fn days(self) -> (u8, u8) {
+        (self.first, self.last)
+    }
+}
+
 /// <summary>相同分類的條件取聯集，不同分類和文字查詢取交集，未指定的分類不限制資料。</summary>
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RecordFilters(u8);
+pub struct RecordFilters {
+    bits: u8,
+    pub period: Option<PickupRange>,
+    pub pickup: Option<PickupStatus>,
+}
 
 impl RecordFilters {
     const AREAS: u8 =
@@ -70,22 +97,23 @@ impl RecordFilters {
     const STATES: u8 = RecordFacet::Available.bit() | RecordFacet::Disabled.bit();
 
     /// <summary>產生候選條件，必須等資料層接受候選順序後才可取代畫面狀態。</summary>
-    pub const fn with(self, facet: RecordFacet, active: bool) -> Self {
+    pub const fn with(mut self, facet: RecordFacet, active: bool) -> Self {
         if active {
-            Self(self.0 | facet.bit())
+            self.bits |= facet.bit();
         } else {
-            Self(self.0 & !facet.bit())
+            self.bits &= !facet.bit();
         }
+        self
     }
 
     /// <summary>檢查指定條件是否啟用。</summary>
     pub const fn contains(self, facet: RecordFacet) -> bool {
-        self.0 & facet.bit() != 0
+        self.bits & facet.bit() != 0
     }
 
     /// <summary>未指定條件時可以直接回到文字搜尋結果。</summary>
     pub const fn is_empty(self) -> bool {
-        self.0 == 0
+        self.bits == 0 && self.period.is_none() && self.pickup.is_none()
     }
 
     /// <summary>取得受控的篩選按鈕狀態，不將樣式當作按下狀態。</summary>
@@ -99,21 +127,61 @@ impl RecordFilters {
 
     /// <summary>先檢查狀態與站點。未知站點僅在沒有地區條件時保留。</summary>
     pub fn accepts(self, row: PrintRecord) -> bool {
+        self.passes(row).into_iter().all(|pass| pass)
+    }
+
+    /// <summary>條件與放寬建議共用順序。同組有多個勾選時，一次解除整個聯集。</summary>
+    pub const GROUPS: [&'static str; 4] = ["取件區", "可用狀態", "取件日期", "取件進度"];
+
+    /// <summary>只清除一組已套用條件，保留其他組與文字。未知索引不變更資料。</summary>
+    pub fn without_group(mut self, group: usize) -> Self {
+        match group {
+            0 => {
+                self.bits &= !Self::AREAS;
+            }
+            1 => {
+                self.bits &= !Self::STATES;
+            }
+            2 => {
+                self.period = None;
+            }
+            3 => {
+                self.pickup = None;
+            }
+            _ => {}
+        }
+        self
+    }
+
+    /// <summary>每一組獨立求值，日期以明細中同一筆預約為準，不以目前排序位置推算。</summary>
+    pub(crate) fn passes(self, row: PrintRecord) -> [bool; 4] {
         let status = if row.eligible {
             RecordFacet::Available
         } else {
             RecordFacet::Disabled
         };
-        if self.0 & Self::STATES != 0 && !self.contains(status) {
-            return false;
-        }
-        self.0 & Self::AREAS == 0
+        let eligible = self.bits & Self::STATES == 0 || self.contains(status);
+        let area = self.bits & Self::AREAS == 0
             || match row.station_id {
                 0 => self.contains(RecordFacet::South),
                 7 => self.contains(RecordFacet::Riverside),
                 8 => self.contains(RecordFacet::Harbor),
                 _ => false,
-            }
+            };
+        if self.period.is_none() && self.pickup.is_none() {
+            return [area, eligible, true, true];
+        }
+        let info = row.info();
+        let day = self.period.is_none_or(|period| {
+            info.and_then(|v| v.appointment.strip_prefix("12/"))
+                .and_then(|s| s.get(..2))
+                .and_then(|s| s.parse::<u8>().ok())
+                .is_some_and(|n| (period.first..=period.last).contains(&n))
+        });
+        let pickup = self
+            .pickup
+            .is_none_or(|value| info.is_some_and(|v| v.status == value));
+        [area, eligible, day, pickup]
     }
 }
 
@@ -219,5 +287,59 @@ impl RecordScope {
     /// <summary>把條件外筆數加入標題，不依靠警示顏色辨識。</summary>
     pub fn warning_title(self, title: &str) -> String {
         format!("{title}（{} 筆）", self.hidden)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{PickupStatus::*, SearchAction};
+    use bricks_tokens::{BricksError, CollectionId};
+
+    /// <summary>每一項預估都重跑完整查詢驗證，跨越單頁大小，包含同組聯集、取消和多組衝突。</summary>
+    #[test]
+    fn suggestions_match_real_publications() -> Result<(), BricksError> {
+        assert_eq!(PickupRange::new(19, 24), None);
+        assert_eq!(PickupRange::new(24, 20), None);
+        assert_eq!(PickupRange::new(21, 25), None);
+        let mut model = RecordsModel::new(CollectionId::try_from(1)?)?;
+        model.page_size = 1;
+        for bits in 0..32 {
+            for pickup in [None, Some(Pending), Some(Collected), Some(Cancelled)] {
+                for period in [
+                    None,
+                    PickupRange::new(20, 20),
+                    PickupRange::new(21, 23),
+                    PickupRange::new(24, 24),
+                ] {
+                    for query in ["", " pk-24 ", "PK-2418", "2414", "不存在"] {
+                        let filters = RecordFilters {
+                            bits,
+                            period,
+                            pickup,
+                        };
+                        model.apply_filters(query, filters)?;
+                        let counts = model.search_counts(query);
+                        assert_eq!(counts.total(), 14);
+                        assert_eq!(counts.visible(), model.scope_counts().matched);
+                        if pickup == Some(Cancelled) {
+                            assert_eq!(model.scope_counts().eligible, 0);
+                        }
+                        for (action, expected) in counts.suggestions() {
+                            let (text, next) = match action {
+                                SearchAction::RemoveFilter(i) => (query, filters.without_group(i)),
+                                SearchAction::ClearQuery => ("", filters),
+                                SearchAction::ClearFilters => (query, RecordFilters::default()),
+                                SearchAction::Reset => ("", RecordFilters::default()),
+                            };
+                            model.apply_filters(text, next)?;
+                            assert_eq!(model.scope_counts().matched, expected);
+                            assert!(expected > 0);
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 }

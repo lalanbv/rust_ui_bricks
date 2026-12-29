@@ -4,6 +4,7 @@ use crate::{
     Icon, Theme, View,
     skin::{Palette as Colors, sized},
 };
+use bricks_components::{PickupRange, PickupStatus, RecordFilters, SearchAction};
 use bricks_tokens::{BricksError, ThemeMode};
 use bricks_workbench::{ChoiceIntent, Group, RecordStationEvent};
 use egui::{Response, vec2};
@@ -120,7 +121,13 @@ pub fn run_records() -> Result<(), Box<dyn std::error::Error>> {
 fn colors(data: &Workbench) -> Colors {
     let mode = data.theme().appearance.mode;
     if let Some(style) = data.record_style() {
-        Colors::brand(style.brand, mode).with_surface(style.surface, style.radius, style.density)
+        let mut t = Colors::brand(style.brand, mode).with_surface(
+            style.surface,
+            style.radius,
+            style.density,
+        );
+        t.glass = style.glass;
+        t
     } else {
         Colors::brand(bricks_tokens::BrandPreset::Clay, mode)
     }
@@ -140,6 +147,7 @@ pub(super) struct Page<'a> {
 }
 #[derive(Default)]
 pub(super) struct Events {
+    pub refinement: Option<bricks_workbench::RecordRefinement>,
     pub station: Option<RecordStationEvent>,
     pub station_focus: bool,
     pub station_composing: bool,
@@ -206,64 +214,95 @@ pub(super) fn draw(ctx: &Context, mut app: Page<'_>) -> Events {
                     .clicked();
             });
         });
-    egui::CentralPanel::default()
-        .frame(Frame::NONE.fill(t.bg).inner_margin(inset))
-        .show(ctx, |ui| {
-            view.show(ui, |ui| {
-                if locked {
-                    ui.disable();
-                }
+    t.central_panel(ctx, inset, |ui| {
+        view.show(ui, |ui| {
+            if locked {
+                ui.disable();
+            }
 
-                body_style(ui, t);
-                egui::ScrollArea::vertical()
-                    .id_salt("records-content")
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        search(
-                            ctx,
+            body_style(ui, t);
+            egui::ScrollArea::vertical()
+                .id_salt("records-content")
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    search(
+                        ctx,
+                        &mut app,
+                        &mut View {
+                            ui,
+                            theme: &mut theme,
+                            t,
+                        },
+                        &mut out,
+                    );
+                    let groups = app.groups;
+                    let app_scale = t.published.map_or(1., |p| {
+                        f32::from(p.environment.normalized_scale_percent()) / 100.
+                    });
+                    let mut draw_group = |ui: &mut egui::Ui, g: &Group| {
+                        group(
                             &mut app,
                             &mut View {
                                 ui,
                                 theme: &mut theme,
                                 t,
                             },
+                            g,
                             &mut out,
-                        );
-                        let groups = app.groups;
-                        let mut draw_group = |ui: &mut egui::Ui, g: &Group| {
-                            group(
-                                &mut app,
-                                &mut View {
-                                    ui,
-                                    theme: &mut theme,
-                                    t,
-                                },
-                                g,
-                                &mut out,
-                            )
-                        };
-                        // 只合併收合且沒有條件標籤的面板。展開後統計和篩選選項取回完整寬度。
-                        let remaining = match groups {
-                            [filters, views, rest @ ..]
-                                if filters.filters()
-                                    && filters.controls.len() == 1
-                                    && views.segmented()
-                                    && ui.available_width() >= 570. =>
-                            {
-                                ui.columns(2, |slots| {
-                                    draw_group(&mut slots[0], filters);
-                                    draw_group(&mut slots[1], views);
-                                });
-                                rest
-                            }
-                            all => all,
-                        };
-                        for group in remaining {
-                            draw_group(ui, group);
+                        )
+                    };
+                    // 只合併收合且沒有條件標籤的面板。展開後統計和篩選選項取回完整寬度。
+                    let remaining = match groups {
+                        [filters, views, rest @ ..]
+                            if filters.filters()
+                                && filters.controls.len() == 1
+                                && views.segmented()
+                                && ui.available_width() >= 364.
+                                && app_scale <= 1. =>
+                        {
+                            let gap = ui.spacing().item_spacing.x;
+                            let width = ui.available_width().floor();
+                            // 分頁操作至少需要 440 點。只有可用欄寬足夠時才與兩個短面板共用一列。
+                            let third = rest.first().is_some_and(|g| {
+                                g.controls.iter().any(|c| c.action == Action::Sort)
+                            }) && width >= 980.;
+                            let available = width - if third { 2. * gap } else { gap };
+                            let first = if third {
+                                (available * 0.22).floor()
+                            } else {
+                                (available * 0.5).floor().min(available - 204.)
+                            };
+                            let second = if third {
+                                (available * 0.26).floor()
+                            } else {
+                                available - first
+                            };
+                            ui.horizontal_top(|ui| {
+                                for (g, span) in groups
+                                    .iter()
+                                    .zip([first, second, available - first - second])
+                                    .take(if third { 3 } else { 2 })
+                                {
+                                    ui.allocate_ui_with_layout(
+                                        vec2(span, 0.),
+                                        egui::Layout::top_down(egui::Align::Min),
+                                        |cell| {
+                                            cell.set_width(span);
+                                            draw_group(cell, g);
+                                        },
+                                    );
+                                }
+                            });
+                            if third { &rest[1..] } else { rest }
                         }
-                    });
-            });
+                        all => all,
+                    };
+                    for group in remaining {
+                        draw_group(ui, group);
+                    }
+                });
         });
+    });
     out
 }
 
@@ -305,16 +344,41 @@ fn search(ctx: &Context, app: &mut Page<'_>, body: &mut View<'_>, out: &mut Even
                 app.data.error,
             )
         }));
-        let ui = &mut *card.ui;
         let page = app.data.page_size_control();
         let summary = app.data.records.summary();
+        if summary.empty.is_some() {
+            let counts = app.data.records.search_counts(app.data.text());
+            if let Some(action) =
+                card.recovery_labels(app.main_id, "沒有相符紀錄", &counts, "筆", |i| {
+                    format!("移除「{}」", RecordFilters::GROUPS[i])
+                })
+            {
+                let current = app.data.records.filters();
+                let next = match action {
+                    SearchAction::RemoveFilter(index) => current.without_group(index),
+                    SearchAction::ClearQuery => current,
+                    SearchAction::ClearFilters | SearchAction::Reset => RecordFilters::default(),
+                };
+                out.refinement = Some(app.data.refine_records(
+                    next,
+                    matches!(action, SearchAction::ClearQuery | SearchAction::Reset),
+                ));
+            }
+            let hidden = app.data.records.scope_counts().hidden;
+            if hidden > 0 {
+                card.note(&format!("已選的 {hidden} 筆紀錄仍會包含在匯出中。"));
+            }
+        }
+        let ui = &mut *card.ui;
         let (editor, change) = if ui.available_width() >= 610. && summary.empty.is_none() {
             ui.columns(2, |slots| {
                 view.record_summary(&mut slots[0], summary);
                 view.number_stepper(&mut slots[1], page.spec())
             })
         } else {
-            view.record_summary(ui, summary);
+            if summary.empty.is_none() {
+                view.record_summary(ui, summary);
+            }
             view.number_stepper(ui, page.spec())
         };
         *app.page_field = Some(editor.id);
@@ -351,13 +415,49 @@ fn group(app: &mut Page<'_>, body: &mut View<'_>, group: &Group, out: &mut Event
         card.ui.spacing_mut().item_spacing = vec2(8., 4.);
         card.section(icon, &group.title);
         if group.filters() {
-            view.filter_details(
-                card.ui,
-                app.data.records.scope_counts(),
-                app.data.filter_panel().expanded,
-            );
-            if app.data.filter_panel().expanded {
+            let expanded = app.data.filter_panel().expanded;
+            let scope = app.data.records.scope_counts();
+            let split = expanded && card.ui.available_width() >= 1020.;
+            if split {
+                card.ui.columns(2, |columns| {
+                    view.filter_details(&mut columns[0], scope, true);
+                    pickup_filters(
+                        &mut View::using(&mut columns[1], card.theme, card.t),
+                        app.data,
+                        out,
+                    );
+                });
+            } else {
+                view.filter_details(card.ui, scope, expanded);
+            }
+            if expanded {
+                if !split {
+                    pickup_filters(card, app.data, out);
+                }
                 station_filter(card, app.data, out);
+            } else if let filters = app.data.records.filters()
+                && (filters.period.is_some() || filters.pickup.is_some())
+            {
+                card.toolbar(|bar| {
+                    if let Some(period) = filters.period {
+                        let (a, b) = period.days();
+                        if bar
+                            .toolbar_button(&format!("12/{a} 至 12/{b}  ×"), 140., false, true)
+                            .clicked()
+                        {
+                            out.refinement =
+                                Some(app.data.refine_records(filters.without_group(2), false));
+                        }
+                    }
+                    if let Some(status) = filters.pickup
+                        && bar
+                            .toolbar_button(&format!("{}  ×", status.label()), 86., false, true)
+                            .clicked()
+                    {
+                        out.refinement =
+                            Some(app.data.refine_records(filters.without_group(3), false));
+                    }
+                });
             }
         }
         let ui = &mut *card.ui;
@@ -374,6 +474,76 @@ fn group(app: &mut Page<'_>, body: &mut View<'_>, group: &Group, out: &mut Event
             controls(ui, app, group, t, out);
         }
     });
+}
+
+/// <summary>依示範取件簿提供五個日期快捷鍵，兩端可再調整。日期和進度獨立於能否匯出。</summary>
+fn pickup_filters(card: &mut View<'_>, data: &Workbench, out: &mut Events) {
+    let mut next = data.records.filters();
+    let t = card.t;
+    card.toolbar(|bar| {
+        bar.typography("取件日期", 13., true, t.dim);
+        if bar
+            .toolbar_button("不限日期", 82., next.period.is_none(), true)
+            .clicked()
+        {
+            next.period = None;
+        }
+        for d in 20..=24 {
+            let period = PickupRange::new(d, d);
+            if bar
+                .toolbar_button(&format!("12/{d}"), 62., next.period == period, true)
+                .clicked()
+            {
+                next.period = period;
+            }
+        }
+    });
+    if let Some(period) = next.period {
+        let (mut first, mut last) = period.days();
+        card.ui.horizontal_wrapped(|ui| {
+            for (title, endpoint, choices) in [
+                ("從", &mut first, 20..=last),
+                ("至", &mut last, period.days().0..=24),
+            ] {
+                let label = ui.label(title);
+                egui::ComboBox::from_id_salt(("pickup-day", title))
+                    .width(74.)
+                    .selected_text(format!("12/{endpoint}"))
+                    .show_ui(ui, |ui| {
+                        for day in choices {
+                            ui.selectable_value(endpoint, day, format!("12/{day}"));
+                        }
+                    })
+                    .response
+                    .labelled_by(label.id);
+            }
+        });
+        next.period = PickupRange::new(first, last);
+    }
+    card.toolbar(|bar| {
+        bar.typography("取件進度", 13., true, t.dim);
+        for status in [
+            None,
+            Some(PickupStatus::Pending),
+            Some(PickupStatus::Collected),
+            Some(PickupStatus::Cancelled),
+        ] {
+            if bar
+                .toolbar_button(
+                    status.map_or("全部進度", PickupStatus::label),
+                    82.,
+                    next.pickup == status,
+                    true,
+                )
+                .clicked()
+            {
+                next.pickup = status;
+            }
+        }
+    });
+    if next != data.records.filters() {
+        out.refinement = Some(data.refine_records(next, false));
+    }
 }
 
 /// <summary>按需元件庫的搜尋框直接借用目前的明暗主題，寬窄窗共用換行與按鈕。</summary>
@@ -426,11 +596,17 @@ fn table(ui: &mut egui::Ui, app: &mut Page<'_>, group: &Group, t: Colors, out: &
     let view = app.view;
     let spec = app.data.grid_spec();
     let (headers, rows) = group.controls.split_at(group.header_count());
-    let columns = headers
+    let mut columns = headers
         .iter()
-        .map(|header| bricks_egui::TableColumn {
+        .enumerate()
+        .map(|(index, header)| bricks_egui::TableColumn {
             mount: header.key,
-            width: header.header_width(),
+            // 首欄還有核取框、「停用」狀態及明細入口，必須留足完整編號寬度。
+            width: if index == 0 {
+                header.header_width().max(196)
+            } else {
+                header.header_width()
+            },
             sort: match header.primary_sort(app.data) {
                 Some("ascending") => Some(egui::accesskit::SortDirection::Ascending),
                 Some("descending") => Some(egui::accesskit::SortDirection::Descending),
@@ -439,10 +615,29 @@ fn table(ui: &mut egui::Ui, app: &mut Page<'_>, group: &Group, t: Colors, out: &
         })
         .collect::<Vec<_>>();
     let keys = rows.iter().map(|row| row.key).collect::<Vec<_>>();
-    let result = view.data_table(ui, spec, &columns, &keys, |ui, index, column| {
+    let needed = columns.iter().map(|c| f32::from(c.width)).sum::<f32>()
+        + 8. * columns.len().saturating_sub(1) as f32;
+    let wrap = ui.available_width() < needed;
+    // 寬表的底色與命中區一起鋪滿卡片，餘數依欄序分派，維持各列的表頭對齊。
+    if !wrap && !columns.is_empty() {
+        let extra = (ui.available_width().floor() - needed) as usize;
+        let count = columns.len();
+        for (i, col) in columns.iter_mut().enumerate() {
+            let delta = extra / count + usize::from(i < extra % count);
+            col.width = col.width.saturating_add(delta as u16);
+        }
+    }
+    let draw = |ui: &mut egui::Ui, index: Option<usize>, column: usize| {
         if let Some(i) = index {
             let row = &rows[i];
             if column > 0 {
+                if wrap {
+                    ui.label(
+                        egui::RichText::new(headers[column].spec().label)
+                            .font(sized(ui, 12., true))
+                            .color(t.dim),
+                    );
+                }
                 ui.label(row.cells[column - 1]);
             } else if let Some(spec) = row.choice(app.data) {
                 if let Some(r) = row.row(app.data) {
@@ -459,7 +654,12 @@ fn table(ui: &mut egui::Ui, app: &mut Page<'_>, group: &Group, t: Colors, out: &
                 out.command = Some(Action::SortColumn(col, ui.input(|i| i.modifiers.shift)));
             }
         }
-    });
+    };
+    let result = if wrap {
+        view.wrapped_table(ui, spec, &columns, &keys, draw)
+    } else {
+        view.data_table(ui, spec, &columns, &keys, draw)
+    };
     if let Err(error) = result {
         ui.label(error.code);
     }
@@ -507,6 +707,24 @@ fn controls(ui: &mut egui::Ui, app: &mut Page<'_>, group: &Group, t: Colors, out
             ui.spacing_mut().item_spacing.x = 2.;
         }
         for control in &group.controls {
+            // 空結果區已提供同一動作和筆數時，避免第二個同名按鈕進入鍵盤順序。
+            if matches!(control.action, Action::ResetSearch | Action::ClearFilters)
+                && app.data.records.scope_counts().matched == 0
+                && app
+                    .data
+                    .records
+                    .search_counts(app.data.text())
+                    .suggestions()
+                    .any(|(action, _)| {
+                        matches!(
+                            (control.action, action),
+                            (Action::ResetSearch, SearchAction::ClearQuery)
+                                | (Action::ClearFilters, SearchAction::ClearFilters)
+                        )
+                    })
+            {
+                continue;
+            }
             if let Some(spec) = control.choice(app.data) {
                 if let Some(r) = control.row(app.data) {
                     display_row(ui, app, spec, r, t, out);

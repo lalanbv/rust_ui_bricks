@@ -2,7 +2,7 @@
 
 use bricks_components::apps::{RECORD_FIXTURES, STATIONS, WorkspaceSettings};
 use bricks_list_data::SelectionActionTicket;
-use bricks_tokens::BricksError;
+use bricks_tokens::{BricksError, GlassStyle};
 use serde_json::{Value, json};
 use std::{
     fs::{self, File},
@@ -48,12 +48,33 @@ pub fn load(dir: &Path) -> Result<Option<WorkspaceSettings>, BricksError> {
     {
         return Err(invalid);
     }
+    // 舊版沒有此欄位。只有缺欄才使用預設值，損壞的自訂資料不可靜默覆寫。
+    let glass = if let Some(g) = v.get("glass") {
+        let percent = |key: &str| {
+            g[key]
+                .as_u64()
+                .filter(|n| *n <= 100)
+                .map(|n| n as u8)
+                .ok_or(invalid)
+        };
+        GlassStyle {
+            opacity: percent("opacity")?,
+            blur: percent("blur")?,
+            refraction: percent("refraction")?,
+            tint: percent("tint")?,
+            highlight: percent("highlight")?,
+            reduce_transparency: g["reduceTransparency"].as_bool().ok_or(invalid)?,
+        }
+    } else {
+        GlassStyle::default()
+    };
     Ok(Some(WorkspaceSettings {
         name: name.into(),
         station_id,
         mode: string("mode")?.parse()?,
         brand: string("brand")?.parse()?,
         surface: string("surface")?.parse()?,
+        glass,
         radius: string("radius")?.parse()?,
         density: string("density")?.parse()?,
     }))
@@ -106,9 +127,19 @@ pub fn save(
     if load(dir)?.as_ref() != baseline {
         return Err(BricksError::stale("storage.conflict"));
     }
-    let doc = json!({"version": 1, "name": next.name, "station": next.station_id,
+    let mut doc = json!({"version": 1, "name": next.name, "station": next.station_id,
         "mode": next.mode.as_str(), "brand": next.brand.as_str(), "surface": next.surface.as_str(),
         "radius": next.radius.as_str(), "density": next.density.as_str()});
+    let g = next.glass;
+    if g != g.normalized() {
+        return Err(BricksError::format("storage.invalid_settings"));
+    }
+    if g != GlassStyle::default() {
+        doc["glass"] = json!({
+            "opacity": g.opacity, "blur": g.blur, "refraction": g.refraction,
+            "tint": g.tint, "highlight": g.highlight, "reduceTransparency": g.reduce_transparency
+        });
+    }
     replace_file(dir, "settings.json", format!("{doc}\n").as_bytes(), &lock)
 }
 

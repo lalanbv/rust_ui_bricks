@@ -35,6 +35,7 @@ fn template(id: &str) -> io::Result<Template> {
         "surfaces" => (include_str!("../surfaces.rs"), lean),
         "dates" => (include_str!("../dates.rs"), lean),
         "preferences" => (include_str!("../preferences.rs"), lean),
+        "remote" => (include_str!("../remote.rs"), lean),
         "workspace" => (include_str!("../workspace.rs"), ""),
         "board" => (include_str!("../board.rs"), ""),
         "settings" => (include_str!("../settings.rs"), ""),
@@ -120,7 +121,11 @@ fn current_kit() -> io::Result<PathBuf> {
 /// <summary>區分共用建置目錄中的不同範本及同一範本的不同專案。搬移上層目錄不會影響輸出檔名。</summary>
 fn package_name(id: &str, directory: &std::ffi::OsStr) -> String {
     // 只接受已由 template 驗證的內建識別。限制目錄片段，避免空格、引號或非 Unicode 路徑進入清單。
-    let kind = id.strip_prefix("bricks.").unwrap_or(id).replace('_', "-");
+    // 搭配範例保留 combo 層級，僅在 Cargo 套件名稱中將分隔點轉成合法的連字號。
+    let kind = id
+        .strip_prefix("bricks.")
+        .unwrap_or(id)
+        .replace(['_', '.'], "-");
     let suffix = match directory.to_str() {
         Some(s) if s.len() <= 32 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') => {
             s.to_owned()

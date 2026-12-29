@@ -439,8 +439,16 @@ impl CommandPalette {
         {
             action = selected.map(|i| ranks[i].item_index);
         }
+        // 以一列與間隔為單位取整，避免短視窗只露出下一筆文字的上緣。捲動仍可逐點進行。
+        let budget = (ui.ctx().content_rect().height() - 202.).clamp(54., 285.);
+        let gap = ui.spacing().item_spacing.y;
+        let row = ui.spacing().interact_size.y.max(32.).max(
+            ui.text_style_height(&egui::TextStyle::Button) + 2. * ui.spacing().button_padding.y,
+        );
+        let stride = row + gap;
+        let height = (((budget + gap) / stride).floor() * stride - gap).max(row);
         egui::ScrollArea::vertical()
-            .max_height((ui.ctx().content_rect().height() - 202.).clamp(54., 285.))
+            .max_height(height)
             .show(ui, |ui| {
                 for (i, rank) in ranks.iter().enumerate() {
                     let item = &items[rank.item_index];
@@ -451,7 +459,7 @@ impl CommandPalette {
                                 !item.disabled,
                                 egui::Button::selectable(active, item.label)
                                     .truncate()
-                                    .min_size(egui::vec2(ui.available_width(), 32.)),
+                                    .min_size(egui::vec2(ui.available_width(), row)),
                             )
                         })
                         .inner;

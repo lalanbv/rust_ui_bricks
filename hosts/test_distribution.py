@@ -234,7 +234,7 @@ class IntegratedEvidenceTest(unittest.TestCase):
             root = Path(tmp).resolve() / "source (local)"
             source = root / "hosts/bricks-svg"
             source.mkdir(parents=True)
-            line = f"bricks-svg v0.1.0 (proc-macro) ({source}) (*)"
+            line = f"bricks-svg v0.2.0 (proc-macro) ({source}) (*)"
             with patch.object(package, "cargo", return_value=line):
                 package.dependencies(root, "Cargo.toml", "macro-consumer", None)
             for invalid in (root / "../external", "hosts/bricks-svg"):

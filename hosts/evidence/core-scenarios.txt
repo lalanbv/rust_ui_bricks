@@ -1,6 +1,6 @@
 rustc 1.100.1 (20ddd0171 2026-11-25)
 host: aarch64-apple-darwin
-來源 d46821272a7eb51a5523e22960c66f6e6d21aff183c9a514f548b010a331ba3d
+來源 5e9355fff81d3b2e780f104680faffa1078f0a9a8d966ebd82ab2e615334338b
 presentation test bindings_notify_once_then_detach ... ok
 presentation test four_presentations_preserve_one_frozen_write ... ok
 presentation test passive_view_does_not_replay_focus ... ok

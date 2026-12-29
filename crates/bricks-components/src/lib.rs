@@ -62,6 +62,10 @@ mod otp;
 pub use otp::{OtpChange, OtpEditor, OtpLayout, OtpPhase, OtpState, OtpSubmission};
 mod portable;
 pub use controlled::{Control, EditError, EditStamp, Proposal};
+#[cfg(any(feature = "filter_chip", feature = "empty_state"))]
+mod search;
+#[cfg(any(feature = "filter_chip", feature = "empty_state"))]
+pub use search::{SearchAction, SearchCounts};
 mod inputs;
 #[cfg(feature = "password")]
 pub use inputs::PasswordText;
@@ -96,7 +100,7 @@ pub use record_detail::{PickupStatus, RecordInfo};
 #[cfg(feature = "full")]
 pub mod record_filters;
 #[cfg(feature = "full")]
-pub use record_filters::{RecordFacet, RecordFilters, RecordScope, StatText};
+pub use record_filters::{PickupRange, RecordFacet, RecordFilters, RecordScope, StatText};
 #[cfg(feature = "full")]
 pub mod record_table;
 #[cfg(feature = "full")]

@@ -46,7 +46,7 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 
 [[package]]
 name = "bricks-adapters"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-behavior",
  "bricks-components",
@@ -56,14 +56,14 @@ dependencies = [
 
 [[package]]
 name = "bricks-behavior"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-tokens",
 ]
 
 [[package]]
 name = "bricks-components"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-behavior",
  "bricks-list-data",
@@ -73,7 +73,7 @@ dependencies = [
 
 [[package]]
 name = "bricks-egui"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-adapters",
  "bricks-components",
@@ -84,21 +84,21 @@ dependencies = [
 
 [[package]]
 name = "bricks-list-data"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-tokens",
 ]
 
 [[package]]
 name = "bricks-resolve"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-tokens",
 ]
 
 [[package]]
 name = "bricks-tokens"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "bumpalo"
@@ -295,7 +295,7 @@ checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
 
 [[package]]
 name = "records-consumer"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-components",
  "bricks-egui",

@@ -2,9 +2,11 @@
 
 **English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md)
 
-Build native Rust desktop interfaces with a single Cargo dependency. Try **95 individual components and 23 combinations** in the catalog, then copy a working Rust program with your chosen theme.
+Build native Rust desktop interfaces with a single Cargo dependency. The catalog offers **96 individual components and 23 combinations**, including the new [adjustable glass panel](hosts/rust-ui-bricks/examples/catalog_ui/samples/glass.rs). Try a component, then copy a working Rust program with your chosen theme.
 
-[**Download the Mac preview**][mac] · [**Get the component kit**][kit] · [All v0.1.0 downloads][release]
+[**Download the Mac preview**][mac] · [**Get the component kit**][kit] · [All v0.2.0 downloads][release]
+
+Search for `bricks.glass` to try three glass presets and adjust the opacity, blur, refraction, tint and highlights. Save the material under **設定中心 → 表面材質 → 玻璃**. If you initialize all fields of `Palette` or `WorkspaceSettings` directly, add `glass: GlassStyle::default()`. Existing settings files load without conversion.
 
 ![The native showroom combines a destination carousel, date range, passenger count, fare and seat map](assets/readme/showroom.png)
 
@@ -41,7 +43,7 @@ cargo run --locked --manifest-path 鏽磚展廳/Cargo.toml -- --open bricks.caro
 Unzip the [kit][kit] next to your Cargo project. Add this line under `[dependencies]` in the project's `Cargo.toml`.
 
 ```toml
-rust-ui-bricks = { path = "../rust-ui-bricks-0.1.0-kit" }
+rust-ui-bricks = { path = "../rust-ui-bricks-0.2.0-kit" }
 ```
 
 Paste the copied program into `src/main.rs`, or try this smaller version. Run `cargo run` from your project. The app keeps the selected index between frames.
@@ -88,12 +90,12 @@ The native kit uses **egui + eframe 0.33.3**. The [test matrix](hosts/evidence/c
 <a name="web-元件庫研究"></a>
 **Further reading in Traditional Chinese** · [Integration guide](hosts/rust-ui-bricks/README.md) · [Selective imports](hosts/按需引用.md) · [Validation notes](hosts/驗收記錄.md) · [Project guide](GUIDE.zh-TW.md) · [Web UI research](GUIDE.zh-TW.md#web-元件庫研究)
 
-[release]: https://github.com/lalanbv/rust_ui_bricks/releases/tag/v0.1.0
-[mac]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.1.0/rust-ui-bricks-0.1.0-macos-arm64.zip
-[kit]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.1.0/rust-ui-bricks-0.1.0-kit.zip
-[starter]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.1.0/rust-ui-bricks-0.1.0-starter.zip
-[portable]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.1.0/rust-ui-bricks-0.1.0-portable.zip
-[source]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.1.0/rust-ui-bricks-0.1.0-source.zip
-[guides]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.1.0/rust-ui-bricks-0.1.0-guides.zip
-[review]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.1.0/rust-ui-bricks-0.1.0-review.html
-[sums]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.1.0/SHA256SUMS
+[release]: https://github.com/lalanbv/rust_ui_bricks/releases/tag/v0.2.0
+[mac]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.2.0/rust-ui-bricks-0.2.0-macos-arm64.zip
+[kit]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.2.0/rust-ui-bricks-0.2.0-kit.zip
+[starter]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.2.0/rust-ui-bricks-0.2.0-starter.zip
+[portable]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.2.0/rust-ui-bricks-0.2.0-portable.zip
+[source]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.2.0/rust-ui-bricks-0.2.0-source.zip
+[guides]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.2.0/rust-ui-bricks-0.2.0-guides.zip
+[review]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.2.0/rust-ui-bricks-0.2.0-review.html
+[sums]: https://github.com/lalanbv/rust_ui_bricks/releases/download/v0.2.0/SHA256SUMS

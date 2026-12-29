@@ -89,6 +89,82 @@ impl BricksUi<'_> {
         Ok(())
     }
 
+    /// <summary>窄窗讓表頭按欄位順序折行，首欄保留整列操作區。節點鍵、排序方向與寬表一致。</summary>
+    pub fn wrapped_table(
+        &self,
+        ui: &mut Ui,
+        spec: DataTableSpec<'_>,
+        columns: &[TableColumn],
+        rows: &[MountId],
+        mut draw: impl FnMut(&mut Ui, Option<usize>, usize),
+    ) -> Result<(), BricksError> {
+        validate(spec, columns, rows)?;
+        let key = self.namespace.with(("table", spec.mount));
+        let width = ui.available_width().floor().max(1.);
+        let table = ui.scope_builder(UiBuilder::new().id(key), |ui| {
+            ui.spacing_mut().item_spacing = egui::vec2(8., 5.);
+            let count = columns.len();
+            for index in 0..=rows.len() {
+                let row_key = key.with(index.checked_sub(1).map(|i| rows[i]));
+                let line = ui.scope_builder(UiBuilder::new().id(row_key), |ui| {
+                    let bg = if index > 0 && index.is_multiple_of(2) {
+                        color(self.tokens.surface.canvas_background)
+                    } else {
+                        egui::Color32::TRANSPARENT
+                    };
+                    egui::Frame::new()
+                        .fill(bg)
+                        .corner_radius(6.)
+                        .show(ui, |ui| {
+                            let mut start = 0;
+                            while start < count {
+                                // 表頭保留排序方向及次序的寬度。內容列先顯示識別和操作，再排其餘資料。
+                                let capacity = if index == 0 {
+                                    ((width + 8.) / 128.).floor() as usize
+                                } else if start == 0 {
+                                    1
+                                } else {
+                                    ((width + 8.) / 104.).floor() as usize
+                                };
+                                let n = (count - start).min(capacity.max(1));
+                                let cell = ((width + 8.) / n as f32 - 8.).floor().max(1.) as u16;
+                                ui.horizontal(|ui| {
+                                    for (offset, column) in
+                                        columns[start..start + n].iter().enumerate()
+                                    {
+                                        let header = TableColumn {
+                                            width: cell,
+                                            ..*column
+                                        };
+                                        draw_cell(
+                                            ui,
+                                            row_key,
+                                            index,
+                                            start + offset,
+                                            &header,
+                                            &mut draw,
+                                        );
+                                    }
+                                });
+                                start += n;
+                            }
+                        });
+                });
+                ui.ctx().accesskit_node_builder(line.response.id, |node| {
+                    node.set_role(Role::Row);
+                    node.set_row_index(index);
+                });
+            }
+        });
+        ui.ctx().accesskit_node_builder(table.response.id, |node| {
+            node.set_role(Role::Table);
+            node.set_label(spec.title);
+            node.set_column_count(columns.len());
+            node.set_row_count(rows.len() + 1);
+        });
+        Ok(())
+    }
+
     /// <summary>列鍵來自資料來源，排序後移動整列，焦點跟隨控制項。條紋則依目前位置重算。</summary>
     fn table_row(
         &self,

@@ -63,6 +63,7 @@ impl Palette {
             #[cfg(feature = "settings")]
             published: None,
             cards: CardStyle::default(),
+            glass: Default::default(),
             bg: color(p.paper),
             paper: color(p.surface),
             text: color(p.text),
@@ -173,10 +174,24 @@ impl Palette {
 
     /// <summary>產生只含外觀選項的 Rust 表達式，不攜帶工作區名稱、路徑或表單內容。</summary>
     pub fn preset_code(self) -> String {
-        format!(
+        let mut code = format!(
             "Palette::brand(BrandPreset::{:?}, ThemeMode::{:?})\n        .with_surface(SurfaceStyle::{:?}, RadiusScale::{:?}, Density::{:?})",
             self.brand, self.mode, self.cards.material, self.cards.radius, self.cards.density
-        )
+        );
+        if self.cards.material == SurfaceStyle::Glass {
+            code.push_str(&format!(
+                "\n        .with_glass({:?})",
+                self.glass.normalized()
+            ));
+        }
+        code
+    }
+
+    /// <summary>啟用玻璃並保留目前品牌、明暗、圓角與密度。局部樣式可直接交給 View::styled。</summary>
+    pub fn with_glass(mut self, style: crate::GlassStyle) -> Self {
+        self.cards.material = SurfaceStyle::Glass;
+        self.glass = style.normalized();
+        self
     }
 
     /// <summary>在任何預設色盤上指定材質和間距。不依賴設定檔或工作台。</summary>
@@ -195,7 +210,7 @@ impl Palette {
     }
 
     /// <summary>用同一個繪製函式處理已知大小和事後量測的卡片。裝飾不參與命中測試。</summary>
-    pub(crate) fn card_shape(self, rect: Rect, zoom: f32) -> Shape {
+    pub(crate) fn card_shape(self, ui: &egui::Ui, rect: Rect, zoom: f32) -> Shape {
         use SurfaceStyle::*;
         let material = self.cards.material;
         let radius = (f32::from(self.cards.corner_radius()) * zoom).round() as u8;
@@ -229,11 +244,7 @@ impl Palette {
             Flat => {
                 line = self.paper;
             }
-            Glass => {
-                shadow(0, 4, 12, self.blue.gamma_multiply(0.12));
-                fill = mix(self.paper, self.blue, 0.05).gamma_multiply(0.86);
-                line = mix(self.paper, self.blue, 0.31);
-            }
+            Glass => return self.glass_shape(ui, rect, zoom, radius),
             Outlined => {
                 line = self.edge;
             }
@@ -266,9 +277,16 @@ impl Palette {
                 line = gold;
             }
             Bento => {
-                shadow(0, 10, 26, Ink::from_rgba_unmultiplied(17, 24, 39, 11));
-                shadow(0, 2, 4, Ink::from_rgba_unmultiplied(17, 24, 39, 7));
-                line = mix(self.line, self.paper, 0.25);
+                // 深底用較清楚的邊界和短陰影，淺底以柔和的環境陰影和接觸陰影區分相鄰卡片。
+                if self.mode == ThemeMode::Dark {
+                    shadow(0, 5, 14, Ink::from_black_alpha(46));
+                    shadow(0, 1, 3, Ink::from_black_alpha(34));
+                    line = mix(self.line, self.border, 0.55);
+                } else {
+                    shadow(0, 6, 18, Ink::from_rgba_unmultiplied(24, 43, 74, 14));
+                    shadow(0, 1, 3, Ink::from_rgba_unmultiplied(24, 43, 74, 9));
+                    line = mix(self.line, self.border, 0.18);
+                }
             }
         }
         // 在封閉輪廓內側畫邊緣，同一張卡改變描邊厚度也不會把相鄰欄位推開。
@@ -305,7 +323,7 @@ impl Palette {
                     StrokeKind::Inside,
                 ));
             }
-            if matches!(material, Glass | Cel | Hud) && rect.width() > 2. * r + 12. * zoom {
+            if matches!(material, Cel | Hud) && rect.width() > 2. * r + 12. * zoom {
                 let x = rect.left() + r + 3. * zoom;
                 let y = rect.top() + 3. * zoom;
                 let end = (rect.right() - r - 3. * zoom)

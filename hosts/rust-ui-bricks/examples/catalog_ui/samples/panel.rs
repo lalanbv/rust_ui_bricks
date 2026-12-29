@@ -8,6 +8,8 @@ pub(crate) fn demo() -> impl FnMut(&mut View<'_>) {
         if let (Some(mount), Some(id)) = (MountId::from_raw(1), ImageAssetId::from_raw(1)) {
             let mut layer = ImageLayerSpec::new(id, Color::DEEP_INK);
             layer.scrim_opacity_pct = 5;
+            // 海岸的太陽在畫面左上，極光則跨過山脊。按題材保留寬幅取景的主體。
+            layer.focal_y_pct = [22, 35][page];
             ui.comic_panel(
                 ComicPanelSpec {
                     mount,

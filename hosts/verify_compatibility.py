@@ -80,7 +80,7 @@ def verify(older):
             print(title, len(data), hashlib.sha256(data).hexdigest())
         print("兩次乾淨建置逐位元相符，嚴格及增補目錄讀取政策均通過")
         if older:
-            print("已封存 0.1.0 和本輪 0.1.0 互讀主題及工作台，含重新命名、移欄及置頂")
+            print("已封存 0.1.0 和本輪 0.2.0 互讀主題及工作台，含重新命名、移欄及置頂")
 
 
 if __name__ == "__main__":

@@ -4,14 +4,14 @@ version = 4
 
 [[package]]
 name = "bricks-behavior"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-tokens",
 ]
 
 [[package]]
 name = "bricks-components"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-behavior",
  "bricks-list-data",
@@ -21,25 +21,25 @@ dependencies = [
 
 [[package]]
 name = "bricks-list-data"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-tokens",
 ]
 
 [[package]]
 name = "bricks-resolve"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-tokens",
 ]
 
 [[package]]
 name = "bricks-tokens"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "settings-consumer"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bricks-components",
  "bricks-resolve",

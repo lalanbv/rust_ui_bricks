@@ -1,7 +1,7 @@
 {
   "productName": "Rust UI Bricks（鏽磚）",
   "identifier": "dev.rust-ui-bricks.workbench",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "build": { "frontendDist": "frontend" },
   "app": {
     "withGlobalTauri": true,

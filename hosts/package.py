@@ -9,7 +9,8 @@ import tempfile
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parent.parent
-NAME = "rust-ui-bricks-0.1.0-source"
+VERSION = "0.2.0"
+NAME = f"rust-ui-bricks-{VERSION}-source"
 OUTPUT = ROOT / "target" / "rust-ui-bricks"
 HOSTS = ("egui", "gtk4", "iced", "gpui", "tauri")
 DESKTOP = {"bricks-" + host for host in HOSTS}
@@ -119,7 +120,7 @@ def dependencies(directory, manifest, name, expected, clean=False):
     for line in graph.splitlines():
         if line.startswith(("bricks-", "rust-ui-bricks ")):
             # Cargo 會在程序巨集的來源前插入類型標記，重複依賴則在來源後加星號。
-            source = re.fullmatch(r"(?:bricks-\S+|rust-ui-bricks) v0\.1\.0 (?:\(proc-macro\) )?\((.+?)\)(?: \(\*\))?", line)
+            source = re.fullmatch(rf"(?:bricks-\S+|rust-ui-bricks) v{re.escape(VERSION)} (?:\(proc-macro\) )?\((.+?)\)(?: \(\*\))?", line)
             if not source or not Path(source[1]).is_absolute() or directory not in Path(source[1]).resolve().parents:
                 raise ValueError(f"本機相依來源錯誤 {line}")
     print(f"{name} 套件名稱共 {len(names)} 個，圖形宿主 {expected or '無'}", flush=True)

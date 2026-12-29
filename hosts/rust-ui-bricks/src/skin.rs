@@ -38,6 +38,7 @@ pub struct Palette {
     pub brand: bricks_tokens::BrandPreset,
     pub mode: bricks_tokens::ThemeMode,
     pub cards: crate::CardStyle,
+    pub glass: crate::GlassStyle,
     pub bg: Ink,
     pub paper: Ink,
     pub text: Ink,
@@ -58,6 +59,14 @@ pub struct Palette {
     pub published: Option<PublishedColors>,
 }
 impl Palette {
+    /// <summary>原生與自繪控制項共用工作區發布的焦點色。</summary>
+    pub(crate) fn focus_ink(self) -> Ink {
+        #[cfg(feature = "settings")]
+        if let Some(colors) = self.published {
+            return colors.focus;
+        }
+        self.blue
+    }
     /// <summary>只讀取正式發布的區域偏好。換色、視窗偏好及控制項本身的開關各自保留。</summary>
     pub(crate) fn reduce_in_scope(&self) -> bool {
         #[cfg(feature = "settings")]
@@ -291,7 +300,7 @@ impl Sheet<'_> {
     pub fn card(&self, b: Box2) {
         self.ui
             .painter()
-            .add(self.t.card_shape(self.rect(b), self.zoom));
+            .add(self.t.card_shape(self.ui, self.rect(b), self.zoom));
     }
     /// <summary>以置中基線排版單行文字，標題與數值使用較粗的獨立字面。</summary>
     pub fn text(
@@ -371,9 +380,7 @@ impl Sheet<'_> {
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, self.ui.is_enabled(), label));
         if r.has_focus() {
-            let focus = self.t.blue;
-            #[cfg(feature = "settings")]
-            let focus = self.t.published.map_or(focus, |p| p.focus);
+            let focus = self.t.focus_ink();
             self.ui.painter().rect_stroke(
                 if inset {
                     r.rect.shrink(2.)
@@ -381,7 +388,7 @@ impl Sheet<'_> {
                     r.rect.expand(2.)
                 },
                 8,
-                Stroke::new(1.5_f32, focus),
+                Stroke::new(2_f32, focus),
                 if inset {
                     StrokeKind::Inside
                 } else {
@@ -394,8 +401,18 @@ impl Sheet<'_> {
     /// <summary>命中測試與輕微指向回饋，不改變排版尺寸。</summary>
     pub fn click(&self, b: Box2, label: &str) -> bool {
         let r = self.hit(b, label, Sense::click());
-        if r.hovered() {
-            self.tile(b, 9, self.t.blue.gamma_multiply(0.07), CLEAR);
+        if r.enabled() && (r.hovered() || r.is_pointer_button_down_on()) {
+            let opacity = if r.is_pointer_button_down_on() {
+                0.16
+            } else {
+                0.07
+            };
+            self.tile(
+                b,
+                self.t.cards.control_radius(9),
+                self.t.blue.gamma_multiply(opacity),
+                CLEAR,
+            );
         }
         r.clicked()
     }
@@ -406,15 +423,26 @@ impl Sheet<'_> {
         let response = self.hit(b, label, Sense::click());
         // 游標離開視窗的最後一輪仍可能命中舊位置，沒有實際指標時立即恢復常態。
         let hover = response.hovered() && self.ui.ctx().pointer_hover_pos().is_some();
-        if primary {
+        let pressed = response.is_pointer_button_down_on();
+        if primary && response.enabled() && !pressed {
             self.shadow(b, r, 3, 8, 22);
         }
         let base = if primary { t.blue } else { t.paper };
-        let colors = (
-            if hover { mix(base, t.text, 0.08) } else { base },
-            if primary { t.on } else { t.text },
-            if primary { CLEAR } else { t.edge },
-        );
+        let colors = if response.enabled() {
+            (
+                if pressed {
+                    mix(base, t.text, 0.16)
+                } else if hover {
+                    mix(base, t.text, 0.08)
+                } else {
+                    base
+                },
+                if primary { t.on } else { t.text },
+                if primary { CLEAR } else { t.edge },
+            )
+        } else {
+            (t.neutral, t.dim, t.line)
+        };
         #[cfg(feature = "settings")]
         let colors = t.published.map_or(colors, |p| {
             let state = if !response.enabled() {

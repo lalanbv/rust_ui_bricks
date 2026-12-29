@@ -145,3 +145,36 @@ fn deleting_the_station_query_does_not_authorize_saving() -> Result<(), Box<dyn 
     assert_eq!(restored.text(), "山林工作室");
     Ok(())
 }
+
+/// <summary>查詢、條件與視窗改變都會使舊建議失效，範圍放寬仍保留跨頁的勾選。</summary>
+#[test]
+fn revision_guards_and_selection() -> Result<(), Box<dyn Error>> {
+    use bricks_components::{PickupRange, PickupStatus, RecordFilters};
+    let dir = tempfile::tempdir()?;
+    let mut app = Workbench::at(Screen::Records, dir.path().into())?;
+    app.dispatch(Command::SelectPage);
+    let count = app.records.prepare_export().ready_count;
+    let mut filters = RecordFilters::default();
+    filters.period = PickupRange::new(20, 21);
+    filters.pickup = Some(PickupStatus::Collected);
+    let old = app.refine_records(filters, true);
+    app.edit("PK-2418");
+    assert!(app.apply_refinement(old).is_err());
+    let fresh = app.refine_records(filters, false);
+    let duplicate = app.refine_records(filters, true);
+    app.apply_refinement(fresh)?;
+    assert!(app.apply_refinement(duplicate).is_err());
+    assert_eq!(app.text(), "PK-2418");
+    assert_eq!(app.records.scope_counts().hidden, count);
+    let stale = app.refine_records(RecordFilters::default(), true);
+    let mut second = Workbench::at(Screen::Records, dir.path().into())?;
+    second.edit("PK-2418");
+    second.apply_refinement(second.refine_records(filters, false))?;
+    assert!(second.apply_refinement(stale).is_err());
+    app.apply_refinement(app.refine_records(RecordFilters::default(), true))?;
+    assert_eq!(app.text(), "");
+    assert_eq!(app.records.scope_counts().matched, 14);
+    assert!(count > 0);
+    assert_eq!(app.records.prepare_export().ready_count, count);
+    Ok(())
+}
