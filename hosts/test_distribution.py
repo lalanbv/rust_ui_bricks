@@ -312,7 +312,10 @@ class IntegratedEvidenceTest(unittest.TestCase):
         """<summary>同名目標、同一目標內的重複成功與截斷的尾段都不可充當新通過。</summary>"""
         rows = verify_integrated.read("catalog").splitlines()[2:]
         groups = verify_integrated.catalog_groups(rows)
-        self.assertEqual(sum(map(len, groups.values())), 263)
+        self.assertEqual(sum(map(len, groups.values())), 264)
+        for case in ("search_commits_only_confirmed_text", "vector_preview_and_motion"):
+            with self.assertRaisesRegex(ValueError, "搜尋組字或向量預覽案例缺漏"):
+                verify_integrated.catalog_groups([row.replace(case, "substitution") for row in rows])
         for case in ("published_motion_is_scoped", "scoped_vectors_do_not_drive_the_window_clock",
                      "scoped_dialog_inherits_motion", "scoped_preview_preserves_manual_pause"):
             with self.assertRaisesRegex(ValueError, "區域動效案例缺漏"):

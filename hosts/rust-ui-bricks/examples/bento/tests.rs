@@ -766,6 +766,42 @@ fn vector_preview_and_motion() -> Result<(), Box<dyn Error>> {
         .ok_or("向量拖曳未載入")?
         .sha256()
         .to_owned();
+    // 搜尋輸入法尚未交付的讀音可能沒有任何結果。取消、確認和失焦都不能誤卸載使用者的動態圖片。
+    f.click_label("搜尋元件")?;
+    let candidate = || Event::Ime(egui::ImeEvent::Preedit("xiangliang".into()));
+    let commit = |text: &str| Event::Ime(egui::ImeEvent::Commit(text.into()));
+    let retained = |f: &Fixture| {
+        let catalog = f.app.catalog.as_ref().expect("圖鑑應持續掛載");
+        assert_eq!(catalog.current(), Some("bricks.vector_preview"));
+        assert_eq!(
+            catalog
+                .vector
+                .image
+                .as_ref()
+                .expect("組字期間不得卸載向量圖")
+                .sha256(),
+            digest
+        );
+    };
+    f.frame(vec![Event::Ime(egui::ImeEvent::Enabled), candidate()]);
+    retained(&f);
+    f.frame(vec![]);
+    retained(&f);
+    f.frame(vec![
+        Event::Ime(egui::ImeEvent::Preedit(String::new())),
+        Event::Ime(egui::ImeEvent::Disabled),
+    ]);
+    retained(&f);
+    f.frame(vec![candidate()]);
+    f.window_frame(false, vec![]);
+    f.window_frame(true, vec![commit("按鈕")]);
+    retained(&f);
+    f.click_label("搜尋元件")?;
+    f.frame(vec![Event::Ime(egui::ImeEvent::Enabled), candidate()]);
+    f.frame(vec![commit("向量"), candidate()]);
+    retained(&f);
+    f.frame(vec![commit("圖片"), Event::Ime(egui::ImeEvent::Disabled)]);
+    retained(&f);
     assert!(
         f.app
             .catalog

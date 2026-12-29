@@ -193,8 +193,11 @@ def catalog_groups(rows):
         report = re.fullmatch(r"test result: ok[.] (\d+) passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in [0-9.]+s", row)
         check(report and int(report[1]) == len(group), "具名測試數量和報告不符 " + row)
         group = None
-    check(group is None and len(groups.get("rust-ui-bricks/catalog", [])) == 12
+    check(group is None and len(groups.get("rust-ui-bricks/catalog", [])) == 13
           and len(groups.get("rust-ui-bricks/egui_bento", [])) == 18, "圖鑑或展廳案例缺漏")
+    check("check::search_commits_only_confirmed_text" in groups["rust-ui-bricks/catalog"]
+          and "bento::tests::vector_preview_and_motion" in groups["rust-ui-bricks/egui_bento"],
+          "搜尋組字或向量預覽案例缺漏")
     check("bento::tests::command_palette_named_focus_cycle" in groups["rust-ui-bricks/egui_bento"],
           "展廳命令焦點案例缺漏")
     for case in ("command_accessible_selection_tracks_results", "command_long_list_focus_scroll_and_commit",
@@ -311,7 +314,7 @@ def comparison():
     })
     checks = [name for cases in groups.values() for name in cases if name in lifecycle_checks]
     check(len(checks) == len(lifecycle_checks) and set(checks) == lifecycle_checks, "拖曳、列表或主題回復證據缺漏")
-    check(len(tests) == len(set(tests)) == 30 and {"check::controlled_station_in_catalog", "check::nested_dialog_in_catalog",
+    check(len(tests) == len(set(tests)) == 31 and {"check::controlled_station_in_catalog", "check::nested_dialog_in_catalog",
           "bento::tests::nested_window_focus_return", "bento::tests::nested_window_shortcuts",
           "bento::tests::command_shortcut_only_on_fresh_input",
           "check::every_preview_uses_workspace_colors", "check::gallery_source_and_links",
@@ -352,7 +355,7 @@ def verify():
     verify_windows.verify(RUN / "windows.csv")
     verify_gtk_memory.verify()
     verify_pressure.verify()
-    print("鏽磚整合紀錄一致。桌面共 263 項，含 233 項程式庫及整合測試、12 項圖鑑、18 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 16 種中斷重開、35 項生命週期案例（含 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
+    print("鏽磚整合紀錄一致。桌面共 264 項，含 233 項程式庫及整合測試、13 項圖鑑、18 項展廳、118 份外部建置、兩份交付物各 10 張畫面、換圖 1,000 次及 84 條核心路徑。另核對 16 種中斷重開、35 項生命週期案例（含 10 項表單重播）、先前 205 項桌面測試與 13 個視窗")
 
 
 if __name__ == "__main__":

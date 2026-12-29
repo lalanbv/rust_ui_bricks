@@ -325,6 +325,67 @@ fn embedded_routes() -> Result<()> {
     Ok(())
 }
 
+/// <summary>從實際搜尋節點重播鍵入、貼上、輔助改值、選字與離開後晚到的確認。兩種欄寬共用相同規則。</summary>
+#[test]
+fn search_commits_only_confirmed_text() -> Result<()> {
+    use egui::ImeEvent::{Commit, Disabled, Enabled, Preedit};
+    use egui::accesskit::{Action, ActionData, ActionRequest};
+    for width in [360., 1120.] {
+        let mut s = Session::new();
+        s.width = width;
+        let tree = s
+            .click("搜尋元件")?
+            .platform_output
+            .accesskit_update
+            .ok_or("缺少搜尋節點")?;
+        let (target, node) = tree
+            .nodes
+            .iter()
+            .find(|(_, n)| n.label() == Some("搜尋元件"))
+            .ok_or("搜尋欄沒有標題")?;
+        assert!(node.supports_action(Action::SetValue));
+        let set_value = |text: &str| {
+            Event::AccessKitActionRequest(ActionRequest {
+                target: *target,
+                action: Action::SetValue,
+                data: Some(ActionData::Value(text.into())),
+            })
+        };
+        for ch in "vector_preview".chars() {
+            s.frame(vec![Event::Text(ch.to_string())]);
+        }
+        assert_eq!(s.catalog.query, "vector_preview");
+        assert_eq!(s.catalog.current(), Some("bricks.vector_preview"));
+        s.frame(vec![set_value("向量")]);
+        assert_eq!(s.catalog.query, "向量");
+        s.frame(vec![Event::Paste("圖片".into())]);
+        assert_eq!(s.catalog.query, "向量圖片");
+        assert_eq!(s.catalog.matches().len(), 1);
+        s.frame(vec![set_value("")]);
+        assert!(s.catalog.focus("bricks.vector_preview"));
+        let candidate = || Event::Ime(Preedit("anniu".into()));
+        s.frame(vec![Event::Ime(Enabled), candidate()]);
+        s.frame(vec![set_value("按鈕")]);
+        assert!(s.catalog.query.is_empty());
+        assert_eq!(s.catalog.current(), Some("bricks.vector_preview"));
+        s.catalog.leave();
+        s.frame(vec![Event::Ime(Commit("舊".into()))]);
+        assert!(s.catalog.query.is_empty());
+        s.frame(vec![Event::Ime(Enabled), candidate()]);
+        s.frame(vec![Event::Ime(Commit("按".into())), candidate()]);
+        assert_eq!(s.catalog.query, "按");
+        s.frame(vec![Event::Ime(Commit("鈕".into())), Event::Ime(Disabled)]);
+        assert_eq!(s.catalog.query, "按鈕");
+        assert_eq!(s.catalog.current(), Some("bricks.button"));
+        s.frame(vec![Event::Ime(Enabled), candidate()]);
+        s.click("清除條件")?;
+        s.click("搜尋元件")?;
+        s.frame(vec![Event::Ime(Commit("舊".into()))]);
+        assert!(s.catalog.query.is_empty());
+    }
+    Ok(())
+}
+
 /// <summary>內嵌應用取得的程式與命令列匯出完全相同。每次建立預覽都應該擁有獨立狀態。</summary>
 #[test]
 fn embedded_programs() -> Result<()> {

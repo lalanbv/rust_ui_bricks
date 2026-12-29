@@ -3,6 +3,65 @@ use crate::{Checked, View, behavior::TagInputEngine, controls::Composition};
 use egui::{Key, Modifiers, RichText, Stroke, TextEdit, vec2};
 use std::hash::Hash;
 
+impl View<'_> {
+    /// <summary>單行即時搜尋。每個搜尋區持有一份組字狀態，只有正式文字會改變查詢及回報變更。</summary>
+    pub fn search_input(
+        &mut self,
+        id: egui::Id,
+        hint: &str,
+        query: &mut String,
+        composition: &mut Composition,
+    ) -> egui::Response {
+        use egui::accesskit::{Action, ActionData};
+        use egui::text::{CCursor, CCursorRange};
+        let ctx = self.ui.ctx().clone();
+        let enabled =
+            self.ui.is_enabled() && ctx.memory(|m| m.allows_interaction(self.ui.layer_id()));
+        if !enabled {
+            composition.cancel();
+        }
+        let composing = enabled && composition.begin(&ctx, &[(id, query)]);
+        // 輔助技術送來的是整個欄位的新值。只接收本欄位的文字，避免轉成全域貼上或送到彈層內的焦點。
+        let mut replacement = None;
+        ctx.input_mut(|input| {
+            let accept = enabled && input.focused && !composing;
+            input.consume_accesskit_action_requests(id, |request| {
+                if request.action != Action::SetValue {
+                    return false;
+                }
+                if accept && let Some(ActionData::Value(text)) = &request.data {
+                    replacement = Some(text.replace(['\r', '\n'], " "));
+                }
+                true
+            });
+        });
+        let mut replaced = false;
+        if let Some(text) = replacement
+            && text != *query
+        {
+            *query = text;
+            // 只移動游標，不丟棄使用者原本的撤銷記錄。位置以字元計算以支援中文。
+            let mut state = TextEdit::load_state(&ctx, id).unwrap_or_default();
+            state
+                .cursor
+                .set_char_range(Some(CCursorRange::one(CCursor::new(query.chars().count()))));
+            state.store(&ctx, id);
+            replaced = true;
+        }
+        let mut response = composition.edit(&ctx, id, query, |text| {
+            self.input_response(id, hint, text, false)
+        });
+        composition.check_focus(&ctx);
+        if replaced {
+            response.mark_changed();
+        }
+        if enabled {
+            ctx.accesskit_node_builder(id, |node| node.add_action(Action::SetValue));
+        }
+        response
+    }
+}
+
 /// <summary>回饋借用當前已確認的原文。只在明確驗證或提交時要求通知，避免每個按鍵都插播。</summary>
 #[derive(Clone, Copy, Default)]
 pub struct FieldFeedback<'a> {

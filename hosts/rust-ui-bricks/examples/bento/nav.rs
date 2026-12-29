@@ -103,7 +103,7 @@ impl Gallery {
         if route != Route::Catalog
             && let Some(catalog) = &mut self.catalog
         {
-            catalog.reset_vector();
+            catalog.leave();
         }
         self.modal = None;
         self.board.cancel();

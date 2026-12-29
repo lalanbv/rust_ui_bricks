@@ -203,10 +203,19 @@ pub enum Action {
     Back,
     Jump(usize),
 }
+/// <summary>只保留目前一組條件的結果。候選字、游標與動畫重繪不必反覆轉換全部範例的大小寫。</summary>
+struct SearchResults {
+    query: String,
+    mode: usize,
+    domain: Option<ComponentCategory>,
+    items: std::sync::Arc<[Entry]>,
+}
 pub struct Catalog {
     embedded: bool,
     gallery: bool,
     pub(crate) query: String,
+    composition: rust_ui_bricks::controls::Composition,
+    results: Option<SearchResults>,
     pub(crate) mode: usize,
     pub(crate) selected: &'static str,
     pub(crate) domain: Option<ComponentCategory>,
@@ -226,6 +235,8 @@ impl Catalog {
             embedded,
             gallery: false,
             query: String::new(),
+            composition: Default::default(),
+            results: None,
             mode: 0,
             selected: "bricks.button",
             domain: None,
@@ -251,17 +262,41 @@ impl Catalog {
 
     /// <summary>回傳目前顯示的元件鍵。沒有相符結果時不回傳已隱藏的先前選取。</summary>
     pub fn current(&self) -> Option<&'static str> {
-        self.matches()
-            .into_iter()
-            .find(|d| d.id == self.selected)
-            .map(|d| d.id)
+        self.contains(self.selected).then_some(self.selected)
+    }
+    /// <summary>外部定位可能發生在重繪前。三個條件完全一致才可借用上一次的清單。</summary>
+    fn cached_results(&self) -> Option<&SearchResults> {
+        self.results.as_ref().filter(|r| {
+            r.mode == self.mode && r.domain == self.domain && r.query == self.query.trim()
+        })
+    }
+    /// <summary>查詢及分類一旦改變，立即以當前條件判斷，避免外部跳轉沿用過期結果。</summary>
+    fn contains(&self, id: &str) -> bool {
+        if let Some(results) = self.cached_results() {
+            return results.items.iter().any(|entry| entry.id == id);
+        }
+        self.matches().iter().any(|entry| entry.id == id)
+    }
+    /// <summary>列表和點擊共用本輪快照。列的回呼能安全改動圖鑑狀態，無需複製每一列。</summary>
+    fn visible_results(&mut self) -> std::sync::Arc<[Entry]> {
+        if let Some(results) = self.cached_results() {
+            return results.items.clone();
+        }
+        let items: std::sync::Arc<[Entry]> = self.matches().into();
+        self.results = Some(SearchResults {
+            query: self.query.trim().to_owned(),
+            mode: self.mode,
+            domain: self.domain,
+            items: items.clone(),
+        });
+        items
     }
     /// <summary>從外部應用或命令列用完整登錄鍵定位。盡量保留分類與搜尋，只有目標被篩掉時才清空。</summary>
     pub fn focus(&mut self, id: &str) -> bool {
         let Some(&item) = entries().iter().find(|d| d.id == id) else {
             return false;
         };
-        if !self.matches().iter().any(|d| d.id == id) {
+        if !self.contains(id) {
             self.reset_filters();
         }
         if self.selected != id || self.preview.is_none() {
@@ -272,9 +307,17 @@ impl Catalog {
     }
     /// <summary>重設搜尋與兩種分類，不改動範例資料。</summary>
     fn reset_filters(&mut self) {
+        self.composition.cancel();
+        self.results = None;
         self.query.clear();
         self.mode = 0;
         self.domain = None;
+    }
+    /// <summary>離開圖鑑時中止組字及釋放圖片。返回後保留正式查詢和分類。</summary>
+    pub fn leave(&mut self) {
+        self.composition.cancel();
+        self.results = None;
+        self.reset_vector();
     }
     /// <summary>離開或重設向量範例時同步釋放紋理和區域選項，保留整個視窗的暫停與定位。</summary>
     pub fn reset_vector(&mut self) {
@@ -338,7 +381,12 @@ impl Catalog {
     fn index(&mut self, view: &mut View<'_>, narrow: bool) -> Option<Entry> {
         view.card("catalog-index", |ui| {
             let id = ui.native().make_persistent_id("catalog-search");
-            let input = ui.input_response(id, "搜尋元件、分類或方法", &mut self.query, false);
+            let input = ui.search_input(
+                id,
+                "搜尋元件、分類或方法",
+                &mut self.query,
+                &mut self.composition,
+            );
             ui.native()
                 .ctx()
                 .accesskit_node_builder(input.id, |node| node.set_label("搜尋元件"));
@@ -362,7 +410,7 @@ impl Catalog {
                 }
             });
             changed |= self.domain != previous;
-            let matches = self.matches();
+            let matches = self.visible_results();
             let Some(first) = matches.first() else {
                 self.reset_vector();
                 if ui.empty_state("沒有相符元件", "換個關鍵字，或顯示全部分類。", "清除篩選")
@@ -389,7 +437,7 @@ impl Catalog {
                 ),
                 if narrow { 116. } else { 432. },
                 |rows| {
-                    for d in &matches {
+                    for d in matches.iter() {
                         let active = d.id == self.selected;
                         let text = egui::RichText::new(d.display_name)
                             .size(13.5)
@@ -459,7 +507,7 @@ impl Catalog {
                     }
                 },
             );
-            matches.into_iter().find(|d| d.id == self.selected)
+            matches.iter().find(|d| d.id == self.selected).copied()
         })
     }
     /// <summary>回報展廳原有的六個跳轉位置。獨立圖鑑不產生不存在的導覽目標。</summary>

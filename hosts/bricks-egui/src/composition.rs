@@ -131,9 +131,11 @@ impl Composition {
                 .events
                 .push(Event::Ime(ImeEvent::Preedit(self.preedit.clone())));
         });
-        let response = draw(&mut text.clone());
+        let mut response = draw(&mut text.clone());
         ctx.input_mut(|input| input.events.retain(|e| !matches!(e, Event::Ime(_))));
         saved.store(ctx, id);
+        // 複本收到候選字時原生編輯器也會回報變更。只保留焦點與點擊等狀態，避免外層依錯誤的變更訊號重選第一項。
+        response.flags.remove(egui::response::Flags::CHANGED);
         response
     }
 
@@ -149,10 +151,15 @@ impl Composition {
 
     /// <summary>撤銷原擁有者並要求重繪。晚到的確認不能套用到剛取得焦點或回填的新內容。</summary>
     fn detach(&mut self, ctx: &Context) {
-        self.detached = true;
-        self.owner = None;
+        self.cancel();
+        ctx.request_repaint();
+    }
+
+    /// <summary>清空或卸載編輯區時丟棄候選字。新一輪組字開始前，忽略原擁有者晚到的確認。</summary>
+    pub fn cancel(&mut self) {
+        self.detached |= self.owner.take().is_some();
+        self.defer = false;
         self.baseline.clear();
         self.preedit.clear();
-        ctx.request_repaint();
     }
 }
