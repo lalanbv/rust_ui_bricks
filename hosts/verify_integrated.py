@@ -199,6 +199,10 @@ def catalog_groups(rows):
           "搜尋組字或向量預覽案例缺漏")
     check("bento::tests::command_palette_named_focus_cycle" in groups["rust-ui-bricks/egui_bento"],
           "展廳命令焦點案例缺漏")
+    check("nested_dialog_restores_one_trigger_per_escape" in groups.get("rust-ui-bricks/panels", []),
+          "雙層對話框與輔助輸入隔離案例缺漏")
+    check("bento::tests::nested_window_focus_return" in groups["rust-ui-bricks/egui_bento"],
+          "展廳輔助點擊、組字位置與逐層復焦案例缺漏")
     for case in ("command_accessible_selection_tracks_results", "command_long_list_focus_scroll_and_commit",
                  "command_focused_row_cannot_activate_a_replacement", "commands_ime_and_stale_item"):
         check(case in groups.get("rust-ui-bricks/reuse", []), "命令焦點案例缺漏 " + case)

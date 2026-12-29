@@ -146,6 +146,8 @@ class IntegratedEvidenceTest(unittest.TestCase):
         """<summary>兩輪各十張、建置數與搬移案例須同時相符，不能只看集合或總數。</summary>"""
         read = verify_integrated.read
         for key, fragment, replacement in (
+                ("catalog", "nested_dialog_restores_one_trigger_per_escape", "another_dialog_case"),
+                ("catalog", "nested_window_focus_return", "another_window_case"),
                 ("consumer", "比對通過 bricks-home-1180.png", "比對通過 bricks-board-1180.png"),
                 ("consumer", "118 份圖鑑", "63 份圖鑑"),
                 ("consumer", "展廳通過 vector_preview_and_motion", "展廳通過 studio_uses_shared_controls"),
