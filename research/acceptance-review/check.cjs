@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const {execFileSync} = require('node:child_process');
 const {pathToFileURL} = require('node:url');
 const {chromium} = require('playwright-core');
 const dir = path.resolve(__dirname, '../../target');
@@ -92,6 +93,105 @@ async function countUnique(page, expected) {
     await page.locator('#back').click();
     assert.ok(await page.isEnabled('#next'));
     await page.locator('#reset').click();
+}
+
+/// <summary>在暫存下載目錄驗證五種檔名與版本。每筆選擇不同結果，經正式解析器檢查後立即釋放檔案。</summary>
+async function checkRecords(page,width) {
+    const hosts=[['egui','Egui'],['GTK4','Gtk4'],['iced','Iced'],['GPUI','Gpui'],['Tauri','Tauri']];
+    const files=[];
+    await page.click('#reset');
+    await page.fill('#query','bricks.dialog');
+    await page.selectOption('#category','浮層');
+    await page.selectOption('#proof','尚未實測');
+    const inputs=page.locator('#fieldChecks input');
+    const options=page.locator('#fieldChecks select');
+    for(const [display,host] of hosts){
+        await page.selectOption('#host',display);
+        if(!await page.locator('summary').count()){continue;}
+        await page.locator('summary').press('Enter');
+        await page.locator('.record').press('Enter');
+        assert.equal(await page.evaluate(()=>document.activeElement.id),'deviceName');
+        assert.equal(await page.inputValue('#deviceName'),'');
+        assert.equal(await options.count(),5);
+        assert.ok(await inputs.first().isDisabled());
+        assert.deepEqual(await options.evaluateAll(fields=>fields.map(f=>f.value)),Array(5).fill(''));
+        await page.click('#exportRecord');
+        assert.match(await page.textContent('#recordError'),/至少一項/);
+        await options.first().selectOption('通過');
+        await options.nth(1).selectOption('未通過');
+        await page.click('#exportRecord');
+        assert.equal(await page.evaluate(()=>document.activeElement.id),'deviceName');
+        await page.fill('#deviceName','隔離測試 '+host);
+        await page.fill('#fontName','測試字型 16');
+        await page.fill('#assistive','測試工具');
+        await inputs.first().fill('鍵盤測試，記錄 A');
+        await inputs.nth(1).fill('讀屏\t測試');
+        await page.click('#exportRecord');
+        assert.equal(await inputs.nth(1).getAttribute('aria-invalid'),'true');
+        await inputs.nth(1).fill('無回應，記錄 B');
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(()=>document.activeElement.classList.contains('record'));
+        await page.locator('.record').click();
+        assert.equal(await inputs.nth(1).inputValue(),'無回應，記錄 B');
+        assert.equal(await options.nth(1).inputValue(),'未通過');
+        assert.equal(await page.locator('#observation').evaluate(el=>el.scrollWidth-el.clientWidth),0);
+        if(width>1000){
+            assert.equal(await page.locator('#observation').evaluate(el=>el.scrollHeight-el.clientHeight),0);
+        }
+        if(host==='Gtk4'){
+            await page.screenshot({path:path.join(dir,'observation-'+width+'.png')});
+        }
+        const pending=page.waitForEvent('download');
+        await page.click('#exportRecord');
+        const download=await pending;
+        try{
+            assert.equal(download.suggestedFilename(),host+'-bricks.dialog.tsv');
+            const text=fs.readFileSync(await download.path(),'utf8');
+            assert.equal(text.split('\n')[1].split('\t')[0],'隔離測試 '+host);
+            assert.deepEqual(text.split('\n').slice(2),['鍵盤\t通過\t鍵盤測試，記錄 A','讀屏\t未通過\t無回應，記錄 B','']);
+            files.push([host,text]);
+        }finally{await download.delete();}
+        await page.click('#closeRecord');
+        await page.waitForFunction(()=>document.activeElement.classList.contains('record'));
+        await checkWidth(page);
+        assert.match(await page.textContent('summary'),/尚未實測/);
+        if(host==='Egui'){
+            // 在同一次按鍵迴圈內重開並等待舊的關閉事件，確定它不能清除新的草稿。
+            await page.evaluate(async()=>{
+                const trigger=document.querySelector('details[open] .record');
+                trigger.click();
+                const closed=new Promise(resolve=>recordDialog.addEventListener('close',resolve,{once:true}));
+                byId('closeRecord').click();
+                trigger.click();
+                await closed;
+            });
+            assert.equal(await page.inputValue('#deviceName'),'隔離測試 '+host);
+            await page.click('#closeRecord');
+        }
+    }
+    // 正式紀錄已存在時保留原檔，僅驗證尚未收件的組合。
+    assert.equal(files.length,await page.evaluate(()=>data.items.filter(row=>row[0]==='bricks.dialog'&&row[13]==='尚未實測').length));
+    for(const [host] of files){
+        await page.selectOption('#host',hosts.find(pair=>pair[1]===host)[0]);
+        await page.locator('summary').press('Enter');
+        await page.locator('.record').click();
+        assert.equal(await page.inputValue('#deviceName'),'隔離測試 '+host);
+        await page.click('#clearRecord');
+        assert.equal(await page.inputValue('#deviceName'),'');
+        assert.equal(await options.first().inputValue(),'');
+        await page.click('#closeRecord');
+        await page.waitForFunction(()=>document.activeElement.classList.contains('record'));
+    }
+    execFileSync('python3',['-B','-c',`
+import json,sys,verify_support
+build=verify_support.fingerprint()
+for host,text in json.load(sys.stdin):
+    stamp=verify_support.identity("bricks.dialog",host,build)
+    if verify_support.missing(stamp,text)!=verify_support.CHECKS[1:]:
+        raise ValueError("未通過與未測項目未正確保留")
+`],{cwd:path.join(__dirname,'../../hosts'),input:JSON.stringify(files)});
+    console.log('觀察單匯出並回讀',files.length,'份，未更動原始證據');
+    await page.click('#reset');
 }
 
 /// <summary>在兩種尺寸實際操作篩選器、鍵盤與分頁，並拒絕任何額外連線與網頁錯誤。</summary>
@@ -187,6 +287,7 @@ async function inspect(browser, width, scheme) {
         assert.ok(verified.count===0||verified.count===356);
         console.log('核對 '+verified.count+' 張元件畫布'+(verified.count?'，每次操作最少 '+verified.minimum+' 個明顯差異像素':''));
     }
+    await checkRecords(page,width);
     await page.selectOption('#proof','待補證據');
     assert.equal(await page.textContent('#count'),'沒有符合的條目');
     assert.equal(await page.locator('summary').count(),0);
@@ -199,7 +300,9 @@ async function inspect(browser, width, scheme) {
     await page.locator('summary').press('Enter');
     assert.match(await page.textContent('details[open] dl'),/旅程備註.+山景.+明暗操作通過/);
     assert.match(await page.textContent('details[open] dl'),/繪製讀回GSK 圖片節點 · 1120 × 1240 像素 · 4 張 · 最大通道差 [012]\/255/);
-    assert.match(await page.textContent('details[open] dl'),/GTK4 0\.11\.5 · macOS 27\.3\.1 arm64.+受限，待驗 鍵盤、讀屏、縮放、減少動效、實際呈現/);
+    assert.match(await page.textContent('details[open] dl'),/GTK4 0\.11\.5 · macOS 27\.3\.1 arm64.+實機觀察/);
+    const expectedStatus=await page.evaluate(()=>data.items.find(row=>row[1]==='多行文字區'&&row[3]==='GTK4')[14]);
+    assert.ok((await page.textContent('details[open] dl')).includes(expectedStatus));
     await checkWidth(page);
     await page.fill('#query','查無此操作');
     assert.equal(await page.textContent('#count'),'沒有符合的條目');

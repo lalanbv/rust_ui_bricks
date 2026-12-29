@@ -28,10 +28,24 @@ dt{color:var(--dim)}dd{margin:0}#results{margin-top:10px;border-top:1px solid va
 @media(max-width:800px){form{grid-template-columns:1fr 1fr}summary{grid-template-columns:minmax(0,1fr) auto 1rem;gap:6px}.tag{display:none}}
 @media(max-width:520px){form,form.cases,dl{grid-template-columns:1fr}dl{gap:3px}dd{margin-bottom:9px}.facts>div{flex-basis:50%}summary{padding:12px 3px;grid-template-columns:1fr 1rem}summary:after{grid-column:2;grid-row:1/3}summary>span{grid-column:1}.pair{margin-top:14px}nav button{flex:auto;padding-inline:8px}}
 #openScreens{margin-inline-start:auto;color:var(--tone);font-weight:600}
-#viewer{color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:clamp(14px,3vw,26px);width:min(880px,94vw);max-width:94vw;max-height:92vh}
-#viewer::backdrop{background:#0a1818b3}
-#viewer .pair{margin-top:0}
-#viewer h2{font-size:1.18rem;margin:0}
+dialog{color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:clamp(14px,3vw,26px);width:min(880px,94vw);max-width:94vw;max-height:92vh}
+dialog::backdrop{background:#0a1818b3}
+dialog .pair{margin-top:0}
+dialog h2{font-size:1.18rem;margin:0}
+#observation{width:min(740px,94vw)}
+#observation .device{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr));margin:10px 0}
+#observation .check{display:grid;grid-template-columns:9rem minmax(0,1fr);gap:12px;border-top:1px solid var(--line);padding:6px 0}
+#observation label{min-width:0}
+#observation .check label:first-child{font-weight:600;color:var(--ink)}
+#observation input:disabled{background:var(--bg);border-style:dashed}
+#observation [aria-invalid=true]{border-color:var(--warm)}
+#observation .actions{margin-top:10px;justify-content:flex-end}
+#recordError{font-size:.88rem;color:var(--warm);line-height:1.35}
+#recordGuide,#recordPrivacy{font-size:.9rem}
+#exportRecord{background:var(--tone);color:var(--paper);border-color:var(--tone);font-weight:600}
+#recordStatus{display:block;font-size:.92rem}
+.record{display:block;margin-top:8px;color:var(--tone);font-weight:600}
+@media(max-width:620px){#observation .device,#observation .check{grid-template-columns:minmax(0,1fr);gap:6px}}
 #viewer figure{margin:14px 0}
 #viewer figcaption{margin-bottom:12px}
 #screenImage{display:block;width:auto;max-width:100%;margin:auto;box-shadow:0 0 0 1px var(--line);border-radius:5px}
@@ -82,7 +96,7 @@ dd code,dd.tests{font-size:.9rem;overflow-wrap:anywhere}
 <label>搜尋<input id="query" type="search" placeholder="名稱、識別或操作" autocomplete="off"></label>
 <label id="categoryLabel"><span id="categoryTitle">分類</span><select id="category"></select></label>
 <label id="hostLabel">框架<select id="host"></select></label>
-<label id="proofLabel">應用流程<select id="proof"><option value="">全部狀態</option><option>待補證據</option><option>有對應流程</option></select></label>
+<label id="proofLabel">驗收狀態<select id="proof"><option value="">全部狀態</option><optgroup label="應用流程"><option>待補證據</option><option>有對應流程</option></optgroup><optgroup label="實機觀察"><option>尚未實測</option><option>部分實測</option><option>實測未通過</option><option>待人工覆核</option></optgroup></select></label>
 </form>
 <div class="pair"><output id="count" aria-live="polite"></output><button type="button" id="reset">清除篩選</button></div>
 <section id="results" aria-label="符合條件的條目" tabindex="-1"></section>
@@ -95,6 +109,21 @@ dd code,dd.tests{font-size:.9rem;overflow-wrap:anywhere}
   <figure><figcaption aria-live="polite"><span id="description"></span><small id="dimensions"></small></figcaption>
     <img id="screenImage" alt="">
   </figure>
+</dialog>
+<dialog id="observation" aria-labelledby="recordTitle" aria-describedby="recordGuide">
+  <div class="pair"><h2 id="recordTitle">實機觀察單</h2><button type="button" id="closeRecord">關閉</button></div>
+  <p id="recordContext"></p>
+  <small id="recordVersion"></small>
+  <p id="recordGuide">核對環境後只填已測項目。重新載入會清除草稿，匯出不會變更驗收狀態。</p>
+  <div class="device">
+    <label>裝置型號<input id="deviceName" autocomplete="off" required></label>
+    <label>字型與大小<input id="fontName" autocomplete="off" required></label>
+    <label>輔助工具與設定<input id="assistive" autocomplete="off" required></label>
+  </div>
+  <div id="fieldChecks"></div>
+  <p id="recordPrivacy">每項請寫明操作、結果與證據位置。只填可隨源碼公開的資料。</p>
+  <output id="recordStatus" role="status"></output>
+  <div class="pair actions"><button type="button" id="clearRecord">清除此筆草稿</button><button type="button" id="exportRecord">匯出觀察單</button></div>
 </dialog>
 <footer>資料源自元件與宿主對照表、原生架構驗收案例及本機驗收記錄。前 24 項案例可查核心重播結果，分組進度與實機缺口另列。本頁不寫入驗收結果。</footer>
 <script type="application/json" id="evidence">@@EVIDENCE@@</script>
@@ -143,6 +172,133 @@ function options(select,values){
   for(const value of new Set(values)){select.add(new Option(value,value));}
 }
 options(host,data.items.map(r=>{return r[3];}));
+const recordDialog=byId('observation'),message=byId('recordStatus');
+const info=['deviceName','fontName','assistive'].map(byId);
+const drafts=new Map();
+let activeRecord=null;
+/// <summary>每項預設未測，只有明確選擇實測結果才可寫入觀察內容。</summary>
+const checks=data.checks.map(name=>{
+  const group=document.createElement('div'),label=document.createElement('label'),details=document.createElement('label');
+  const select=document.createElement('select'),input=document.createElement('input');
+  group.className='check';
+  label.textContent=name;
+  select.autocomplete='off';
+  select.add(new Option('未測',''));
+  for(const outcome of ['通過','未通過']){select.add(new Option(outcome,outcome));}
+  label.append(select);
+  details.textContent='觀察結果與證據位置';
+  input.setAttribute('aria-label',name+'的觀察結果與證據位置');
+  input.autocomplete='off';
+  details.append(input);
+  group.append(label,details);
+  byId('fieldChecks').append(group);
+  select.onchange=()=>{
+    if(input.hasAttribute('aria-invalid')||select.hasAttribute('aria-invalid')){clearRecordError();}
+    input.disabled=!select.value;
+    input.required=Boolean(select.value);
+  };
+  return {name,select,input};
+});
+/// <summary>由鎖定的宿主名稱和元件鍵產生檔名，避免拿畫面上的大小寫或中文譯名替代。</summary>
+function fileName(row){
+  return data.environments[row[3]].stamp[0]+'-'+row[0]+'.tsv';
+}
+/// <summary>同一對話框重用時還原所選元件與宿主的草稿，避免沿用上一筆結果。</summary>
+function restoreRecord(draft){
+  clearRecordError();
+  for(const [i,input] of info.entries()){
+    input.value=draft?draft.info[i]:'';
+  }
+  for(const [i,{select,input}] of checks.entries()){
+    select.value=draft?draft.answers[i][0]:'';
+    input.value=draft?draft.answers[i][1]:'';
+    select.onchange();
+  }
+  message.textContent='';
+}
+/// <summary>同版頁面中每個登錄鍵與宿主只有一筆。重建盤點或重新載入時不保留草稿。</summary>
+function openRecord(row,button){
+  const environment=data.environments[row[3]];
+  const name=fileName(row);
+  activeRecord={row,environment,name,button};
+  byId('recordTitle').textContent=row[1]+' · '+row[3]+' 實機觀察單';
+  byId('recordContext').textContent=row[0]+' · '+row[12]+' · '+environment.backend;
+  byId('recordVersion').textContent=environment.compiler+' · 來源 '+environment.stamp[3].slice(0,12);
+  restoreRecord(drafts.get(name));
+  recordDialog.showModal();
+  recordDialog.scrollTop=0;
+  info[0].focus({preventScroll:true});
+}
+/// <summary>在解除模態之前同步收妥草稿。瀏覽器的關閉事件會延後送達，屆時使用者可能已打開下一筆。</summary>
+function closeRecord(){
+  if(!activeRecord){return;}
+  const {button,name}=activeRecord;
+  const draft={info:info.map(input=>input.value),answers:checks.map(c=>[c.select.value,c.input.value])};
+  const edited=draft.info.some(Boolean)||draft.answers.some(pair=>pair.some(Boolean));
+  if(edited){drafts.set(name,draft);}else{drafts.delete(name);}
+  button.textContent=edited?'繼續填寫觀察單':'填寫實機觀察單';
+  activeRecord=null;
+  recordDialog.close();
+  restoreRecord(null);
+  button.focus({preventScroll:true});
+}
+byId('closeRecord').onclick=closeRecord;
+recordDialog.oncancel=event=>{event.preventDefault();closeRecord();};
+recordDialog.onclose=()=>{if(!recordDialog.open){closeRecord();}};
+recordDialog.oninput=event=>{
+  if(event.target.hasAttribute('aria-invalid')){clearRecordError();}
+  message.textContent='';
+};
+byId('clearRecord').onclick=()=>{
+  restoreRecord(null);
+  info[0].focus();
+};
+/// <summary>切換觀察單或更正欄位時一併移除錯誤與說明關聯。</summary>
+function clearRecordError(){
+  byId('recordError')?.remove();
+  for(const field of recordDialog.querySelectorAll('[aria-invalid]')){
+    field.removeAttribute('aria-invalid');
+    field.removeAttribute('aria-describedby');
+  }
+}
+/// <summary>不允許控制字元分割欄位或新增結果列。只回報第一個錯誤並將焦點交還對應控制項。</summary>
+function recordError(input,reason){
+  const error=document.createElement('small');
+  error.id='recordError';
+  error.setAttribute('role','alert');
+  error.textContent=reason;
+  input.after(error);
+  input.setAttribute('aria-describedby',error.id);
+  input.setAttribute('aria-invalid','true');
+  input.focus();
+}
+/// <summary>只在使用者操作時建立本機檔案。省略未觀察項目，不變動內嵌證據或篩選數字。</summary>
+byId('exportRecord').onclick=()=>{
+  const {row,environment,name}=activeRecord;
+  clearRecordError();
+  message.textContent='';
+  const selected=checks.filter(check=>check.select.value);
+  if(!selected.length){return recordError(checks[0].select,'請先選擇至少一項實測結果。');}
+  for(const input of [...info,...selected.map(c=>c.input)]){
+    if(!input.value.trim()||/[\x00-\x1f\x7f-\x9f\u2028\u2029]/u.test(input.value)){
+      return recordError(input,'請填寫單行內容，不能只有空白或包含定位字元。');
+    }
+  }
+  const [device,font,tool]=info.map(input=>input.value.trim());
+  const rows=[[row[0],...environment.stamp],[device,environment.backend,environment.compiler,font,tool]];
+  for(const {name,select,input} of selected){rows.push([name,select.value,input.value.trim()]);}
+  const text=rows.map(fields=>fields.join('\t')).join('\n')+'\n';
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([text],{type:'text/tab-separated-values;charset=utf-8'}));
+  link.download=name;
+  document.body.append(link);
+  try{link.click();}finally{
+    link.remove();
+    setTimeout(()=>{URL.revokeObjectURL(link.href);},1000);
+  }
+  message.className='trace';
+  message.textContent='已請求下載 '+name+'，共 '+selected.length+' 項。請核對檔案後再交付覆核。';
+};
 /// <summary>四模式比對一致後共用八步。保留交付累計與草稿版次，區分正在儲存及已保存的值。</summary>
 function showSteps(detail){
   const labels=['開啟','提議乙','接受乙','儲存乙','改為丙','乙寫入完成','改為丁','重開'];
@@ -192,13 +348,13 @@ function show(row){
   tag.className='tag';
   tag.textContent=tasks===2?'追溯狀態':tasks?'分組進度':row[2];
   const status=document.createElement('span');
-  status.textContent=tasks?row[2]:row[4];
-  if(!tasks){status.className=row[4]==='待補證據'?'gap':'trace';}
+  status.textContent=tasks?row[2]:row[4]+' · '+row[13];
+  if(!tasks){status.className=row[4]==='待補證據'||row[13]==='實測未通過'?'gap':'trace';}
   summary.append(entry,tag,status);
   const content=document.createElement('dl');
   const fields=tasks===2?[['規格原文',row[6]],['原始文件與行號',row[4]],['對應案例',row[3]],['測試引用',row[7]],['判讀方式',row[8]]]:tasks?[['目前缺口',row[3]],['前置條件',row[4]],['通過條件',row[6]],['必要證據',row[7]],['原規格',row[8]],['原始狀態',row[9]]]:
     [['分類',row[2]],['可重跑操作',row[5]==='—'?'目前沒有登錄可重跑流程':row[5]],['能力推算',row[6]],['材質推算',row[8]],
-     ['明暗操作',row[7]],['驗證環境',row[12]],['實機觀察',row[13]?'受限，待驗 '+row[13]:'資料齊備，待人工覆核'],
+     ['明暗操作',row[7]],['驗證環境',row[12]],['實機觀察',row[14]],
      ['核心層級',row[9]],['核心引擎',row[10]],['規格角色',row[11]]];
   if(tasks===1&&row[10]){
     fields.splice(1,0,['通過的核心測試',row[10]],['重跑這一項',row[0]]);
@@ -213,6 +369,21 @@ function show(row){
       command.append('hosts/run.zsh scenarios ',id);
       desc.append(command);
     }else{desc.textContent=value;}
+    if(key==='實機觀察'){
+      if(row[13]==='尚未實測'){
+        const button=document.createElement('button');
+        button.className='record';
+        button.type='button';
+        button.textContent=drafts.has(fileName(row))?'繼續填寫觀察單':'填寫實機觀察單';
+        button.setAttribute('aria-haspopup','dialog');
+        button.onclick=()=>{openRecord(row,button);};
+        desc.append(button);
+      }else{
+        const note=document.createElement('small');
+        note.textContent=' 請在原始觀察單 '+fileName(row)+' 補充紀錄。';
+        desc.append(note);
+      }
+    }
     content.append(label,desc);
   }
   detail.append(summary,content);
@@ -316,7 +487,7 @@ function render(){
   const term=query.value.trim().toLowerCase();
   const rows=(tasks===2?data.rules:tasks?data.tasks:data.items).filter(r=>{
     if(category.value && category.value!==r[tasks?1:2]){return false;}
-    if(!tasks && ((host.value && host.value!==r[3])||(proof.value && proof.value!==r[4]))){return false;}
+    if(!tasks && ((host.value && host.value!==r[3])||(proof.value && proof.value!==r[4] && proof.value!==r[13]))){return false;}
     return !term||r.some(value=>{return value.toLowerCase().includes(term);});
   });
   if(offset>=rows.length){offset=0;}

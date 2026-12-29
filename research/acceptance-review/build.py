@@ -194,12 +194,8 @@ def requirements(tasks):
     return rows
 
 
-def readbacks():
+def readbacks(reports):
     """<summary>只使用通過同版檢查的五份紀錄。每種宿主分開保存淺色前後與深色前後四次實測。</summary>"""
-    import verify_display
-    import verify_support
-    reports = {host: verify_display.read_report(path) for host, path in verify_display.REPORTS.items()}
-    verify_display.verify_all(reports=reports, system=verify_support.PLATFORM)
     labels = {"Egui": "OpenGL 視窗", "Gtk4": "GSK 圖片節點", "Iced": "tiny-skia 視窗",
               "Gpui": "Metal 場景", "Tauri": "網頁畫布"}
     result = {}
@@ -222,18 +218,24 @@ def render(folder=None, embedded=None):
     from verify_scenarios import trace_rows
     rows = list(records("hosts/evidence/component-coverage.tsv"))
     traces, combinations = verify_coverage(rows)
-    pending = verify_support.audit()
+    reports, observations = verify_support.observations()
+    # 讀回圖與匯出格式共用同一輪檢驗，不另行手填平台、工具鏈及來源指紋。
+    environments = {}
+    for host, report in reports.items():
+        _, version, backend, platform, build, _, compiler = report.splitlines()[0].split("\t")
+        environments[HOSTS[host]] = {"stamp": [host, version, platform, build], "backend": backend, "compiler": compiler}
     verify_catalog((ROOT / "hosts/evidence/catalog-macos-arm64.txt").read_text(encoding="utf-8"))
     document = (ROOT / "hosts/驗收記錄.md").read_text(encoding="utf-8")
     items = [[r["元件識別"], r["名稱"], GROUPS[r["分類"]], HOSTS[r["宿主"]], r["應用流程"],
               r["可重跑操作"], SUPPORT[r["能力推算"]], r["獨立元件驗收"],
               MATERIALS[r["玻璃材質推算"]], LAYERS[r["層級"]], r["核心引擎"], r["規格角色"],
               HOSTS[r["宿主"]] + " " + verify_support.VERSIONS[r["宿主"]] + " · " + verify_support.PLATFORM,
-              "、".join(pending[r["元件識別"], r["宿主"]])] for r in rows]
+              *verify_support.progress(observations[r["元件識別"], r["宿主"]])] for r in rows]
     date = re.search(r"^\d{4}-\d\d-\d\d(?: 至 \d{4}-\d\d-\d\d)?(?= 在 )", document, re.MULTILINE)
     if not date:
         raise ValueError("缺少取樣日期")
-    data = {"frames": frames(folder, embedded), "display": readbacks(), "date": date[0], "items": items,
+    data = {"frames": frames(folder, embedded), "display": readbacks(reports), "date": date[0], "items": items,
+            "environments": environments, "checks": verify_support.CHECKS,
             "tasks": cases(document), "screens": screenshots()}
     data["rules"] = requirements(data["tasks"])
     data["steps"] = [row.split(",")[1:] for row in trace_rows()[:8]]

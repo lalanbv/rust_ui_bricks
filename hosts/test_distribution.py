@@ -6,6 +6,7 @@ from importlib.util import module_from_spec, spec_from_file_location
 from shutil import copyfile
 from subprocess import CalledProcessError, CompletedProcess
 import csv
+import json
 import os
 import plistlib
 from pathlib import Path
@@ -158,6 +159,36 @@ class IntegratedEvidenceTest(unittest.TestCase):
                 verify_integrated, "read", side_effect=lambda name: damaged if name == key else read(name)
             ), self.assertRaises(ValueError):
                 verify_integrated.comparison()
+
+    def test_device_review_reports_only_progress(self):
+        """<summary>以同元件的五個框架驗證離線頁，混合未實測、部分實測、未通過與待覆核，禁止嵌入原始欄位。</summary>"""
+        spec = spec_from_file_location("review", package.ROOT / "research/acceptance-review/build.py")
+        review = module_from_spec(spec)
+        spec.loader.exec_module(review)
+        reports = verify_support.verified_reports()
+        with TemporaryDirectory() as tmp, patch.object(verify_support, "DEVICE", Path(tmp).resolve()):
+            for host, count in (("Egui", 1), ("Gtk4", 2), ("Iced", 5)):
+                fields = reports[host].splitlines()[0].split("\t")
+                stamp = verify_support.identity("bricks.dialog", host, fields[4])
+                lines = [stamp, f"測試機器甲\t{fields[2]}\t{fields[6]}\t測試字型乙\t測試工具丙"]
+                for name in verify_support.CHECKS[:count]:
+                    outcome = "未通過" if host == "Gtk4" and name == "讀屏" else "通過"
+                    lines.append(f"{name}\t{outcome}\t觀察文字丁")
+                (verify_support.DEVICE / f"{host}-bricks.dialog.tsv").write_text("\n".join(lines))
+            html, _ = review.render()
+        for private in ("測試機器甲", "測試字型乙", "測試工具丙", "觀察文字丁"):
+            self.assertNotIn(private, html)
+        data = json.loads(html.partition('<script type="application/json" id="evidence">')[2].partition("</script>")[0])
+        states = {row[3]: row[13] for row in data["items"] if row[0] == "bricks.dialog"}
+        self.assertEqual(states, {"egui": "部分實測", "GTK4": "實測未通過", "iced": "待人工覆核",
+                                  "GPUI": "尚未實測", "Tauri": "尚未實測"})
+        self.assertEqual(sum(row[13] == "尚未實測" for row in data["items"]), 442)
+        self.assertEqual(data["checks"], list(verify_support.CHECKS))
+        for host, report in reports.items():
+            info = data["environments"][review.HOSTS[host]]
+            fields = report.splitlines()[0].split("\t")
+            self.assertEqual(info["stamp"], [host, fields[1], fields[3], fields[4]])
+            self.assertEqual([info["backend"], info["compiler"]], [fields[2], fields[6]])
 
     def test_nested_delivery_keeps_references(self):
         """<summary>交付位置的上層目錄可以叫 target，只有工程內部的同名重建目錄才排除。</summary>"""
