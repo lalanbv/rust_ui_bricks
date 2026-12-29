@@ -238,6 +238,12 @@ def verify(root):
     (project / "src/main.rs").write_text(rows)
     cargo(project, "build", "--locked", "-q")
     print("獨立清單已用應用自己的資料建置")
+    # 在停用預設功能的外部專案直接編譯文件中的搜尋欄，不借用圖鑑或工作台的相依。
+    search = guide.split("## 即時搜尋\n", 1)[1].split("\n## ", 1)[0]
+    snippet = search.split(fence + "rust\n", 1)[1].split(fence, 1)[0]
+    (project / "src/main.rs").write_text(snippet)
+    cargo(project, "build", "--locked", "-q")
+    print("精簡專案已用單一相依建置即時搜尋與組字範例")
     # 消費者一律關閉工作台。逐份編譯從圖鑑輸出的完整程式，避免預覽能用、複製到外部卻缺少相依。
     bins = project / "src/bin"
     cargo(root, "run", "-q", "--locked", "--no-default-features", "--example", "catalog",

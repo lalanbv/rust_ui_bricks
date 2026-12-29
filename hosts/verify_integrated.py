@@ -233,6 +233,8 @@ def comparison():
     expected = {sha256((EVIDENCE / name).read_bytes()).hexdigest() + "  " + name for name in names}
     check(len(checksums) == len(expected) and set(checksums) == expected, "畫面或配對資料已變更")
     data = read("consumer")
+    check(data.splitlines().count("精簡專案已用單一相依建置即時搜尋與組字範例") == 1,
+          "缺少精簡專案搜尋建置紀錄")
     check(data.splitlines().count("新專案已用單一相依完成分層主題載入、發布與原生繪製")==1, "缺少分層主題外部範例執行紀錄")
     check(data.splitlines().count("新專案已用單一相依完成跨頁選取、凍結及確認") == 1, "缺少跨頁選取範例執行紀錄")
     check(data.splitlines().count("新專案已用單一相依完成受控排序及拒絕重複發布") == 1, "缺少受控排序範例執行紀錄")

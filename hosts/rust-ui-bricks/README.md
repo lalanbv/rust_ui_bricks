@@ -62,6 +62,32 @@ fn main() -> AppResult {
 }
 ```
 
+## 即時搜尋
+
+圖鑑使用 `View::search_input`（即時搜尋欄）。每個搜尋區各自持有一份 `Composition`（組字狀態）。候選字只顯示在欄內，程式可以用 `changed()`（正式內容變更）決定何時更新結果。清除條件或離開頁面時呼叫 `cancel()`（取消組字），阻止舊輸入法稍後送來的確認覆寫新內容。
+
+```rust
+use rust_ui_bricks::{controls::Composition, prelude::*};
+
+/// <summary>應用只持有正式關鍵字和組字狀態，選字期間保留原結果。</summary>
+fn main() -> AppResult {
+    let mut query = String::new();
+    let mut composition = Composition::default();
+    let mut count = 3;
+    run("鏽磚搜尋", move |ui| {
+        let id = ui.native().make_persistent_id("search");
+        let input = ui.search_input(id, "搜尋元件", &mut query, &mut composition);
+        if input.changed() {
+            count = ["按鈕", "向量圖片", "行程卡"].iter()
+                .filter(|name| name.contains(query.trim())).count();
+        }
+        ui.note(&format!("{count} 項結果"));
+    })
+}
+```
+
+系統輔助工具可對可用的搜尋欄整欄改值，組字期間保留原輸入。搜尋不會自動增刪底線。圖鑑僅保留最新一組查詢、層級和分類的結果。首次篩選、文字編輯、建立輔助節點和繪製會使用記憶體。
+
 ## 區域減少動效
 
 在「向量圖片與標誌動畫」開啟「此區減少動效」，預覽會停在靜止影格，導覽列仍保留原來的播放設定。若要逐幀查看，開啟「暫停此視窗的向量動畫以定位」再拖曳時間。這個手動暫停會影響同一視窗的其他向量圖。
