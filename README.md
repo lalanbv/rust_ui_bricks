@@ -150,6 +150,8 @@ hosts/run.zsh egui records
 
 [離線驗收盤點](research/acceptance-review/README.md)可依框架、分類、操作與證據狀態搜尋元件，並核對 36 項原始案例。執行 `python3 -B research/acceptance-review/build.py` 後，直接開啟 `target/rust-ui-bricks/驗收盤點.html`。
 
+要查實機進度，在「元件與框架」篩選尚未實測、部分實測、實測未通過或待人工覆核。展開未測的配對即可[填寫與匯出觀察單](research/acceptance-review/README.md#填寫與覆核觀察單)。執行 `python3 -B hosts/verify_support.py` 可核對同版繪製環境與各組缺項。
+
 要檢查每項的核心證據，可在「原始案例」中搜尋 `ARCH-01` 至 `ARCH-24`，依名稱查看本輪通過的測試。執行 `hosts/run.zsh scenarios ARCH-01` 可重播四種呈現模式的八步流程。省略編號將逐一重播全部 38 個相關測試，詳見[核對方式與驗收邊界](research/acceptance-review/README.md#計數與核對)。
 
 打開離線盤點的「查看桌面畫面」，可查看 [egui 實際畫面](hosts/evidence/egui)及窄窗操作。預設尺寸的紀錄列表與卡片可直接打開首屏全部六筆明細。[視窗尺寸與縮放的驗證](hosts/驗收記錄.md#視窗尺寸與縮放)
