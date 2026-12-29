@@ -534,6 +534,7 @@ impl CommandPalette {
                     .inner_margin(20),
             )
             .show(ctx, |body| {
+                crate::modal_access(body, "快速命令");
                 body.set_width((ctx.content_rect().width() - 84.).clamp(160., 460.));
                 if inherited {
                     body.style_mut().animation_time = 0.;

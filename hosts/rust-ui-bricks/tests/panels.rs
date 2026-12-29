@@ -196,8 +196,65 @@ fn nested_dialog_restores_one_trigger_per_escape() -> Result<()> {
         }
     });
     w.click("編輯名稱")?;
+    // 保留外層關閉的精確節點識別。內層也有同名按鈕，僅檢查標題或滑鼠座標無法分辨兩筆請求。
+    let outer_close = w
+        .frame(vec![])
+        .platform_output
+        .accesskit_update
+        .ok_or("外層輔助樹")?
+        .nodes
+        .into_iter()
+        .find(|(_, node)| node.label() == Some("關閉"))
+        .ok_or("外層關閉")?
+        .0;
     w.click("挑選建議名稱")?;
     w.rect("雪山日出")?;
+    use rust_ui_bricks::egui::accesskit::{Action, ActionRequest, Role};
+    let request = |target, action| {
+        Event::AccessKitActionRequest(ActionRequest {
+            action,
+            target,
+            data: None,
+        })
+    };
+    let tree = w
+        .frame(vec![])
+        .platform_output
+        .accesskit_update
+        .ok_or("內層輔助樹")?;
+    let node = |label| {
+        tree.nodes
+            .iter()
+            .find(|(_, n)| n.label() == Some(label))
+            .ok_or("對話框缺少節點")
+    };
+    let background = node("背景操作")?.0;
+    let save = node("套用名稱")?.0;
+    let sunrise = node("雪山日出")?.0;
+    let (_, dialog) = node("建議名稱")?;
+    assert_eq!(dialog.role(), Role::Dialog);
+    assert!(dialog.is_modal() && !dialog.is_hidden() && !dialog.children().is_empty());
+    for label in ["背景操作", "套用名稱", "重新命名"] {
+        assert!(node(label)?.1.is_hidden(), "{label} 未遮蔽");
+    }
+    assert!(!node("雪山日出")?.1.is_hidden());
+    w.frame(vec![request(outer_close, Action::Click)]);
+    w.rect("雪山日出")?;
+    let blocked = w.frame(vec![
+        request(background, Action::Click),
+        request(save, Action::Click),
+        request(outer_close, Action::Focus),
+    ]);
+    assert_ne!(
+        blocked
+            .platform_output
+            .accesskit_update
+            .ok_or("遮罩焦點")?
+            .focus,
+        outer_close
+    );
+    w.rect("雪山日出")?;
+    assert_eq!(w.state, (false, vec![], 0));
     w.click("背景操作")?;
     assert_eq!(w.state, (false, vec![], 0));
     assert!(w.rect("雪山日出").is_err());
@@ -220,6 +277,16 @@ fn nested_dialog_restores_one_trigger_per_escape() -> Result<()> {
     w.rect("套用名稱")?;
     w.click("套用名稱")?;
     assert_eq!(w.state, (true, vec![true], 0));
+    // 有效的內層操作仍須交付。移除最後一層後，背景也能收到新的要求。
+    w.click("編輯名稱")?;
+    w.click("挑選建議名稱")?;
+    w.frame(vec![request(sunrise, Action::Click)]);
+    w.rect("套用名稱")?;
+    assert!(w.rect("雪山日出").is_err());
+    w.frame(vec![request(save, Action::Click)]);
+    assert!(w.rect("套用名稱").is_err());
+    w.frame(vec![request(background, Action::Click)]);
+    assert_eq!(w.state, (true, vec![true, true], 1));
     Ok(())
 }
 /// <summary>OVL-12、OVL-14。元件離開一個完整繪製回合再以同鍵返回，不應自己開窗。</summary>
@@ -915,8 +982,8 @@ fn scoped_vectors_do_not_drive_the_window_clock() -> Result<()> {
             ..Default::default()
         };
         raw.viewports
-            .get_mut(&egui::ViewportId::ROOT)
-            .unwrap()
+            .entry(egui::ViewportId::ROOT)
+            .or_default()
             .focused = Some(true);
         let output = ctx.run(raw, |ctx| {
             show(ctx, &mut Theme::Frost, |ui| {

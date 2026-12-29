@@ -120,6 +120,8 @@ impl Fixture {
 #[test]
 fn nested_window_focus_return() -> Result<(), Box<dyn Error>> {
     for (width, scale) in [(450., 1.), (760., 1.5), (1180., 2.)] {
+        modal_from_access_click(width, scale, false)?;
+        modal_from_access_click(width, scale, true)?;
         let mut f = Fixture::new()?;
         f.viewport = vec2(width, 952.);
         f.scale = scale;
@@ -162,6 +164,61 @@ fn nested_window_focus_return() -> Result<(), Box<dyn Error>> {
     }
     Ok(())
 }
+/// <summary>輔助工具可以直接點擊，未必先要求按鈕聚焦。從空閒或編輯狀態進入都要立即交接。</summary>
+fn modal_from_access_click(width: f32, scale: f32, editing: bool) -> Result<(), Box<dyn Error>> {
+    use egui::accesskit::{Action, ActionRequest};
+    let mut f = Fixture::new()?;
+    f.viewport = vec2(width, 952.);
+    f.scale = scale;
+    if editing {
+        f.app.start_at("catalog")?;
+        f.frame(vec![]);
+        f.click_label("搜尋元件")?;
+        f.frame(vec![Event::Paste("模態對話框".into())]);
+        f.focus_is("搜尋元件");
+        assert!(f.frame(vec![]).platform_output.ime.is_some());
+    } else {
+        f.app.start_at("bricks.dialog")?;
+    }
+    for label in ["編輯名稱", "挑選建議名稱"] {
+        f.frame(vec![]);
+        let tree = f
+            .frame(vec![])
+            .platform_output
+            .accesskit_update
+            .ok_or("缺少視窗節點")?;
+        let target = tree
+            .nodes
+            .iter()
+            .find(|(_, n)| n.label() == Some(label) && !n.is_hidden())
+            .ok_or("缺少模態入口")?
+            .0;
+        let opened = f.frame(vec![Event::AccessKitActionRequest(ActionRequest {
+            target,
+            action: Action::Click,
+            data: None,
+        })]);
+        assert!(
+            opened.platform_output.ime.is_none(),
+            "打開 {label} 時殘留輸入法"
+        );
+        f.focus_is("關閉");
+    }
+    for (mods, next) in [(Modifiers::NONE, "雪山日出"), (Modifiers::SHIFT, "關閉")] {
+        assert!(f.chord_output(Key::Tab, mods).ime.is_none());
+        f.focus_is(next);
+    }
+    f.press(Key::Escape);
+    f.focus_is("挑選建議名稱");
+    f.press(Key::Escape);
+    f.focus_is("編輯名稱");
+    // 真正進入文字欄位後，新的編輯器仍可使用輸入法。
+    f.press(Key::Enter);
+    f.press(Key::Tab);
+    f.focus_is("行程名稱");
+    assert!(f.frame(vec![]).platform_output.ime.is_some());
+    Ok(())
+}
 /// <summary>OVL-08。子層與父層皆不可讓全域快速命令覆蓋，全部收起後才可使用。</summary>
 #[test]
 fn nested_window_shortcuts() -> Result<(), Box<dyn Error>> {
@@ -202,6 +259,40 @@ fn command_palette_named_focus_cycle() -> Result<(), Box<dyn Error>> {
         f.app.start_at("catalog")?;
         f.frame(vec![]);
         f.chord(Key::K, Modifiers::COMMAND);
+        // 直接重播背景搜尋欄的輔助請求。窄窗、寬窗及不同倍率必須經過同一份模態隔離。
+        use egui::accesskit::{Action, ActionData, ActionRequest, Role};
+        let tree = f
+            .frame(vec![])
+            .platform_output
+            .accesskit_update
+            .ok_or("缺少命令面板節點")?;
+        let (search, field) = tree
+            .nodes
+            .iter()
+            .find(|(_, n)| n.label() == Some("搜尋元件"))
+            .ok_or("圖鑑搜尋")?;
+        assert!(field.is_hidden());
+        assert!(tree.nodes.iter().any(|(_, n)| n.role() == Role::Dialog
+            && n.label() == Some("快速命令")
+            && n.is_modal()
+            && !n.is_hidden()
+            && !n.children().is_empty()));
+        let denied = f.frame(vec![Event::AccessKitActionRequest(ActionRequest {
+            action: Action::SetValue,
+            target: *search,
+            data: Some(ActionData::Value("不應寫入背景".into())),
+        })]);
+        let current = denied
+            .platform_output
+            .accesskit_update
+            .ok_or("缺少圖鑑節點")?;
+        assert_ne!(current.focus, *search);
+        assert!(
+            current
+                .nodes
+                .iter()
+                .any(|(id, n)| id == search && n.is_hidden() && n.value() == field.value())
+        );
         f.press(Key::ArrowDown);
         assert!(f.frame(vec![]).platform_output.ime.is_some());
         let leave = f.chord_output(Key::Tab, Modifiers::NONE);

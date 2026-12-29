@@ -59,7 +59,7 @@ mod feedback;
 mod gestures;
 mod hierarchy;
 mod panels;
-pub use panels::MenuDecoration;
+pub use panels::{MenuDecoration, modal_access};
 mod play;
 pub use hierarchy::TreeEvent;
 pub use play::DialogueEvent;

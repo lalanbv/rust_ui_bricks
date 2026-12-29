@@ -1,4 +1,5 @@
 //! 相同色盤、焦點回復和視口限制的彈層。每個觸發器以所在容器與資料鍵隔離。
+mod access;
 use crate::{
     View,
     behavior::{MenuEngine, MenuItemSpec},
@@ -7,6 +8,11 @@ use crate::{
 };
 use egui::{Align2, Frame, Key, Modifiers, Response, Stroke, vec2};
 use std::{collections::HashMap, hash::Hash, time::Duration};
+
+/// <summary>在自訂 egui 模態內容開頭呼叫，讓輔助技術只能操作頂層。內建對話框與命令面板自動套用。</summary>
+pub fn modal_access(ui: &egui::Ui, title: &str) {
+    access::enter(ui, title, false);
+}
 
 /// <summary>命令的標記獨立於焦點和可執行性。停用項也可以是已選的危險操作。</summary>
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -264,6 +270,10 @@ impl View<'_> {
         if !active {
             return None;
         }
+        // 輔助點擊可以略過聚焦事件。先把焦點從背景移到入口，內容若自行聚焦會優先於預設關閉鍵。
+        if opening {
+            trigger.request_focus();
+        }
         guard_ime(&ctx);
         let t = self.t;
         let size = ctx.content_rect().size();
@@ -285,6 +295,7 @@ impl View<'_> {
             .frame(surface(t, 18))
             .backdrop_color(Ink::from_black_alpha(82))
             .show(&ctx, |ui| {
+                access::enter(ui, title, kind == Kind::Alert);
                 if inherited {
                     ui.style_mut().animation_time = 0.;
                 }
@@ -316,15 +327,6 @@ impl View<'_> {
                     result
                 })
             });
-        ctx.accesskit_node_builder(response.response.id, |n| {
-            n.set_role(if kind == Kind::Alert {
-                egui::accesskit::Role::AlertDialog
-            } else {
-                egui::accesskit::Role::Dialog
-            });
-            n.set_label(title);
-            n.set_modal();
-        });
         let dismiss = response.should_close();
         if close || response.inner.is_some() || (dismiss && kind != Kind::Alert) {
             slot.keep(&ctx, LayerState::Restore);

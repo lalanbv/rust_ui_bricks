@@ -296,7 +296,7 @@ impl Gallery {
                     ui.style_mut().visuals = t.visuals();
                     ui.spacing_mut().item_spacing = vec2(10., 10.);
                     ui.spacing_mut().interact_size.y = 30.;
-                    ui.heading(match panel {
+                    let title = match panel {
                         Panel::Commands => "快速命令",
                         Panel::Summary => "行程摘要",
                         Panel::Columns => "欄位顯隱",
@@ -304,7 +304,9 @@ impl Gallery {
                         Panel::Refund => "退票申請",
                         Panel::Trip(i) => trip::PLAN[i].1,
                         Panel::Destination(i) => PLACES[i].0,
-                    });
+                    };
+                    rust_ui_bricks::modal_access(ui, title);
+                    ui.heading(title);
                     ui.separator();
                     match panel {
                         Panel::Commands => {
