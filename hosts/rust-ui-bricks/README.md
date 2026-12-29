@@ -249,6 +249,10 @@ fn main() -> Result<(), BricksError> {
 
 在圖鑑搜尋 `bricks.dialog`，點「編輯名稱」再點「挑選建議名稱」。內層可選取「湖畔散步」填入草稿。按退出鍵時只關閉最上層，焦點會回到呼叫它的按鈕。外層按「套用名稱」才會變更正式名稱。可直接複製[雙層對話框範例](examples/catalog_ui/samples/dialog.rs)。
 
+內建對話框、確認框、抽屜、底部動作表與快速命令會把標題和模態角色掛在包含控制項的容器。輔助技術送出的點擊、焦點或編輯請求，必須命中該視口上一輪公開的最上層或其前景選單。內層已開啟時，舊的外層「關閉」不能再觸發。最後一層離開後，背景控制項恢復可操作。
+
+使用自訂 `egui::Modal`（原生模態視窗）時，在內容閉包開頭呼叫 `rust_ui_bricks::modal_access(ui, title)`。把同一個標題交給 `ui.heading(title)`，可參考[整合應用的模態視窗](examples/bento/nav.rs)。只在實際顯示模態內容時呼叫。一般面板和非模態提示不用呼叫。自訂視窗仍由應用決定何時關閉與復焦。鏽磚會在輔助功能啟用時維護節點索引，重用走訪空間。初次建立和容量成長會配置記憶體。
+
 若應用另有全域快捷鍵，可參考[展廳導覽](examples/bento/nav.rs)的 `command_shortcut`。自訂命令面板每幀呼叫 `CommandPalette::open_shortcut`，由元件檢查前景、連發、模態層與彈出選單。回傳真值時面板已開啟，直接呼叫 `content` 繪製即可。
 
 取消時呼叫 `dismiss(ctx, modal.response.layer_id)`，下一輪在來源控制項繪製後呼叫 `restore_focus(ctx)`。這次機會只保留一個繪製回合。若已換頁、卸載或主動撤銷，改用 `close()` 直接捨棄來源。使用內建 `ui.commands` 時元件會自行處理。可參考[六種焦點結果](tests/reuse.rs)。
